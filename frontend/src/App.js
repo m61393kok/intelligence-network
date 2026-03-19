@@ -1,53 +1,226 @@
-import { useEffect } from "react";
-import "@/App.css";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import axios from "axios";
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Toaster } from './components/ui/sonner';
+import { toast } from 'sonner';
 
+// API Configuration
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
 
-const Home = () => {
-  const helloWorldApi = async () => {
-    try {
-      const response = await axios.get(`${API}/`);
-      console.log(response.data.message);
-    } catch (e) {
-      console.error(e, `errored out requesting / api`);
-    }
-  };
+// Auth Context
+const AuthContext = createContext(null);
 
-  useEffect(() => {
-    helloWorldApi();
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};
+
+// Auth Provider Component
+const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  const checkAuth = useCallback(async () => {
+    // CRITICAL: If returning from OAuth callback, skip the /me check.
+    // AuthCallback will exchange the session_id and establish the session first.
+    if (window.location.hash?.includes('session_id=')) {
+      setLoading(false);
+      return;
+    }
+
+    try {
+      const response = await fetch(`${API}/auth/me`, {
+        credentials: 'include'
+      });
+      if (response.ok) {
+        const userData = await response.json();
+        setUser(userData);
+      } else {
+        setUser(null);
+      }
+    } catch (error) {
+      console.error('Auth check failed:', error);
+      setUser(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    checkAuth();
+  }, [checkAuth]);
+
+  const login = () => {
+    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
+    const redirectUrl = window.location.origin + '/dashboard';
+    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+  };
+
+  const logout = async () => {
+    try {
+      await fetch(`${API}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include'
+      });
+    } catch (error) {
+      console.error('Logout error:', error);
+    }
+    setUser(null);
+    window.location.href = '/';
+  };
+
   return (
-    <div>
-      <header className="App-header">
-        <a
-          className="App-link"
-          href="https://emergent.sh"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <img src="https://avatars.githubusercontent.com/in/1201222?s=120&u=2686cf91179bbafbc7a71bfbc43004cf9ae1acea&v=4" />
-        </a>
-        <p className="mt-5">Building something incredible ~!</p>
-      </header>
+    <AuthContext.Provider value={{ user, setUser, loading, login, logout, checkAuth }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};
+
+// Auth Callback Component
+const AuthCallback = () => {
+  const { setUser } = useAuth();
+  const navigate = useNavigate();
+  const hasProcessed = React.useRef(false);
+
+  useEffect(() => {
+    if (hasProcessed.current) return;
+    hasProcessed.current = true;
+
+    const processAuth = async () => {
+      const hash = window.location.hash;
+      const sessionIdMatch = hash.match(/session_id=([^&]+)/);
+      
+      if (sessionIdMatch) {
+        const sessionId = sessionIdMatch[1];
+        
+        try {
+          const response = await fetch(`${API}/auth/session`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ session_id: sessionId }),
+            credentials: 'include'
+          });
+          
+          if (response.ok) {
+            const userData = await response.json();
+            setUser(userData);
+            toast.success('Welcome to THE WALL STREET INTELLIGENCE');
+            navigate('/dashboard', { replace: true, state: { user: userData } });
+          } else {
+            toast.error('Authentication failed');
+            navigate('/', { replace: true });
+          }
+        } catch (error) {
+          console.error('Auth callback error:', error);
+          toast.error('Authentication failed');
+          navigate('/', { replace: true });
+        }
+      } else {
+        navigate('/', { replace: true });
+      }
+    };
+
+    processAuth();
+  }, [navigate, setUser]);
+
+  return (
+    <div className="min-h-screen bg-obsidian flex items-center justify-center">
+      <div className="text-center">
+        <div className="w-12 h-12 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+        <p className="text-zinc-400 font-mono text-sm">Authenticating...</p>
+      </div>
     </div>
+  );
+};
+
+// Protected Route Component
+const ProtectedRoute = ({ children }) => {
+  const { user, loading } = useAuth();
+  const location = useLocation();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-obsidian flex items-center justify-center">
+        <div className="w-12 h-12 border-2 border-gold border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
+  }
+
+  if (!user && !location.state?.user) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+};
+
+// Lazy load pages
+const Landing = React.lazy(() => import('./pages/Landing'));
+const Dashboard = React.lazy(() => import('./pages/Dashboard'));
+const Topics = React.lazy(() => import('./pages/Topics'));
+const Scripts = React.lazy(() => import('./pages/Scripts'));
+const Clips = React.lazy(() => import('./pages/Clips'));
+const Voice = React.lazy(() => import('./pages/Voice'));
+const Publishing = React.lazy(() => import('./pages/Publishing'));
+const Premium = React.lazy(() => import('./pages/Premium'));
+const Analytics = React.lazy(() => import('./pages/Analytics'));
+
+// Loading Fallback
+const PageLoader = () => (
+  <div className="min-h-screen bg-obsidian flex items-center justify-center">
+    <div className="text-center">
+      <div className="w-12 h-12 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+      <p className="text-zinc-400 font-mono text-sm">Loading...</p>
+    </div>
+  </div>
+);
+
+// App Router
+const AppRouter = () => {
+  const location = useLocation();
+
+  // Check URL fragment for session_id during render (not in useEffect)
+  if (location.hash?.includes('session_id=')) {
+    return <AuthCallback />;
+  }
+
+  return (
+    <React.Suspense fallback={<PageLoader />}>
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/topics" element={<ProtectedRoute><Topics /></ProtectedRoute>} />
+        <Route path="/scripts" element={<ProtectedRoute><Scripts /></ProtectedRoute>} />
+        <Route path="/clips" element={<ProtectedRoute><Clips /></ProtectedRoute>} />
+        <Route path="/voice" element={<ProtectedRoute><Voice /></ProtectedRoute>} />
+        <Route path="/publishing" element={<ProtectedRoute><Publishing /></ProtectedRoute>} />
+        <Route path="/premium" element={<ProtectedRoute><Premium /></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </React.Suspense>
   );
 };
 
 function App() {
   return (
-    <div className="App">
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<Home />}>
-            <Route index element={<Home />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </div>
+    <BrowserRouter>
+      <AuthProvider>
+        <AppRouter />
+        <Toaster 
+          position="top-right"
+          toastOptions={{
+            style: {
+              background: '#0A0A0A',
+              border: '1px solid rgba(255, 215, 0, 0.2)',
+              color: '#ffffff',
+            },
+          }}
+        />
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 
