@@ -60,28 +60,28 @@ const Analytics = () => {
       label: 'Total Episodes', 
       value: analytics?.totals?.episodes || 0, 
       icon: Mic, 
-      color: 'text-gold',
+      color: 'text-white',
       change: '+12%'
     },
     { 
       label: 'Topics Generated', 
       value: analytics?.totals?.topics || 0, 
       icon: TrendingUp, 
-      color: 'text-emerald-500',
+      color: 'text-zinc-300',
       change: '+8%'
     },
     { 
       label: 'Viral Clips', 
       value: analytics?.totals?.clips || 0, 
       icon: Scissors, 
-      color: 'text-amber-500',
+      color: 'text-zinc-400',
       change: '+24%'
     },
     { 
       label: 'Premium Content', 
       value: analytics?.totals?.premium_content || 0, 
       icon: Crown, 
-      color: 'text-rose-500',
+      color: 'text-zinc-200',
       change: '+15%'
     }
   ];
@@ -115,7 +115,7 @@ const Analytics = () => {
                 <CardContent className="p-6">
                   <div className="flex items-center justify-between mb-4">
                     <stat.icon className={`w-8 h-8 ${stat.color}`} />
-                    <span className="font-mono text-xs text-emerald-500">{stat.change}</span>
+                    <span className="font-mono text-xs text-zinc-300">{stat.change}</span>
                   </div>
                   <p className="font-mono text-3xl text-white" data-testid={`analytics-${stat.label.toLowerCase().replace(' ', '-')}`}>
                     {loading ? '—' : stat.value}
@@ -135,7 +135,7 @@ const Analytics = () => {
           <Card className="bg-card border-white/10">
             <CardHeader>
               <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                <TrendingUp className="w-4 h-4 text-gold" />
+                <TrendingUp className="w-4 h-4 text-white" />
                 Content Growth
               </CardTitle>
             </CardHeader>
@@ -195,7 +195,7 @@ const Analytics = () => {
           <Card className="bg-card border-white/10">
             <CardHeader>
               <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-gold" />
+                <BarChart3 className="w-4 h-4 text-white" />
                 Platform Distribution
               </CardTitle>
             </CardHeader>
@@ -234,7 +234,7 @@ const Analytics = () => {
           <Card className="bg-card border-white/10 lg:col-span-2">
             <CardHeader>
               <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                <Mic className="w-4 h-4 text-gold" />
+                <Mic className="w-4 h-4 text-white" />
                 Recent Episodes
               </CardTitle>
             </CardHeader>
@@ -247,8 +247,8 @@ const Analytics = () => {
                       className="flex items-center justify-between p-4 bg-obsidian rounded-sm border border-white/5"
                     >
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-sm bg-gold/10 flex items-center justify-center">
-                          <Mic className="w-4 h-4 text-gold" />
+                        <div className="w-10 h-10 rounded-sm bg-white/10 flex items-center justify-center">
+                          <Mic className="w-4 h-4 text-white" />
                         </div>
                         <div>
                           <p className="font-body text-white truncate max-w-[300px]">
@@ -284,7 +284,7 @@ const Analytics = () => {
           <Card className="bg-card border-white/10">
             <CardHeader>
               <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                <Eye className="w-4 h-4 text-gold" />
+                <Eye className="w-4 h-4 text-white" />
                 Engagement
               </CardTitle>
             </CardHeader>
@@ -309,8 +309,8 @@ const Analytics = () => {
                 </div>
               </div>
 
-              <div className="mt-4 p-3 bg-amber-500/10 border border-amber-500/20 rounded-sm">
-                <p className="font-mono text-xs text-amber-500">
+              <div className="mt-4 p-3 bg-zinc-500/10 border border-amber-500/20 rounded-sm">
+                <p className="font-mono text-xs text-zinc-400">
                   Connect platform APIs for real engagement data
                 </p>
               </div>

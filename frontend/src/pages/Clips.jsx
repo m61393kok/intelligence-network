@@ -162,7 +162,7 @@ const Clips = () => {
               <Button 
                 onClick={extractClips}
                 disabled={extracting || !selectedEpisode}
-                className="btn-gold px-6 py-3 rounded-sm"
+                className="btn-primary px-6 py-3 rounded-sm"
                 data-testid="extract-clips-btn"
               >
                 {extracting ? (
@@ -184,7 +184,7 @@ const Clips = () => {
         {/* Clips Grid */}
         {loading ? (
           <div className="flex items-center justify-center py-20">
-            <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin"></div>
+            <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
           </div>
         ) : clips.length > 0 ? (
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -195,10 +195,10 @@ const Clips = () => {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.4, delay: idx * 0.05 }}
               >
-                <Card className="bg-card border-white/10 hover:border-gold/30 transition-colors h-full">
+                <Card className="bg-card border-white/10 hover:border-white/30 transition-colors h-full">
                   <CardHeader className="pb-2">
                     <div className="flex items-start justify-between">
-                      <Badge className="bg-amber-500/10 text-amber-500 font-mono text-xs">
+                      <Badge className="bg-zinc-500/10 text-zinc-400 font-mono text-xs">
                         <Video className="w-3 h-3 mr-1" />
                         {clip.duration}s
                       </Badge>
@@ -219,8 +219,8 @@ const Clips = () => {
                     {/* Hook */}
                     <div className="mb-4">
                       <div className="flex items-center gap-2 mb-2">
-                        <Zap className="w-4 h-4 text-gold" />
-                        <span className="font-mono text-xs text-gold uppercase">Hook</span>
+                        <Zap className="w-4 h-4 text-white" />
+                        <span className="font-mono text-xs text-white uppercase">Hook</span>
                       </div>
                       <p className="font-body text-sm text-white italic">
                         "{clip.hook}"

@@ -194,12 +194,12 @@ const Publishing = () => {
                         onClick={() => togglePlatform(platform.id)}
                         className={`flex items-center gap-3 p-4 rounded-sm border transition-colors ${
                           isSelected 
-                            ? 'bg-gold/10 border-gold/30 text-gold' 
+                            ? 'bg-white/10 border-white/30 text-white' 
                             : 'bg-obsidian border-white/10 text-zinc-400 hover:border-white/20'
                         }`}
                       >
                         <div className={`w-10 h-10 rounded-sm flex items-center justify-center ${
-                          isSelected ? 'bg-gold/20' : 'bg-white/5'
+                          isSelected ? 'bg-white/20' : 'bg-white/5'
                         }`}>
                           <Icon className="w-5 h-5" />
                         </div>
@@ -212,7 +212,7 @@ const Publishing = () => {
                           </p>
                         </div>
                         {isSelected && (
-                          <Check className="w-5 h-5 text-gold" />
+                          <Check className="w-5 h-5 text-white" />
                         )}
                       </button>
                     );
@@ -223,7 +223,7 @@ const Publishing = () => {
                   <Button 
                     onClick={publishEpisode}
                     disabled={publishing || !selectedEpisode || selectedPlatforms.length === 0}
-                    className="btn-gold px-8 py-3 rounded-sm"
+                    className="btn-primary px-8 py-3 rounded-sm"
                     data-testid="publish-btn"
                   >
                     {publishing ? (
@@ -243,9 +243,9 @@ const Publishing = () => {
             </Card>
 
             {/* API Configuration Notice */}
-            <Card className="bg-amber-500/10 border-amber-500/30">
+            <Card className="bg-zinc-500/10 border-amber-500/30">
               <CardContent className="p-4">
-                <p className="font-mono text-sm text-amber-500">
+                <p className="font-mono text-sm text-zinc-400">
                   <strong>Note:</strong> Actual publishing requires platform API credentials. 
                   Currently, episodes are queued for manual publishing or future automation.
                 </p>
@@ -258,14 +258,14 @@ const Publishing = () => {
             <Card className="bg-card border-white/10 sticky top-4">
               <CardHeader>
                 <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-gold" />
+                  <Clock className="w-4 h-4 text-white" />
                   Publishing Queue
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 {loading ? (
                   <div className="flex justify-center py-8">
-                    <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin"></div>
+                    <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                   </div>
                 ) : publishQueue.length > 0 ? (
                   <div className="space-y-3">

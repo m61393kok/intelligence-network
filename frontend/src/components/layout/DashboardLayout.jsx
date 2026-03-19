@@ -33,7 +33,7 @@ const DashboardLayout = ({ children }) => {
   const [sidebarOpen, setSidebarOpen] = React.useState(false);
 
   return (
-    <div className="min-h-screen bg-obsidian">
+    <div className="min-h-screen bg-black">
       {/* Mobile Menu Button */}
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -52,7 +52,7 @@ const DashboardLayout = ({ children }) => {
         {/* Logo */}
         <div className="p-6 border-b border-white/10">
           <Link to="/dashboard" className="block" data-testid="sidebar-logo">
-            <h1 className="font-display text-gold text-lg tracking-wide">THE WALL STREET</h1>
+            <h1 className="font-display text-white text-lg tracking-wide">THE WALL STREET</h1>
             <p className="font-headline text-xs text-zinc-400 uppercase tracking-widest mt-1">INTELLIGENCE</p>
           </Link>
         </div>
@@ -70,7 +70,7 @@ const DashboardLayout = ({ children }) => {
                 data-testid={`nav-${item.label.toLowerCase().replace(' ', '-')}`}
                 className={`flex items-center gap-3 px-4 py-3 rounded-sm transition-all ${
                   isActive 
-                    ? 'bg-gold/10 text-gold border-l-2 border-gold' 
+                    ? 'bg-white/10 text-white border-l-2 border-white' 
                     : 'text-zinc-400 hover:text-white hover:bg-white/5'
                 }`}
               >
@@ -86,10 +86,10 @@ const DashboardLayout = ({ children }) => {
           {user && (
             <div className="flex items-center gap-3 mb-4">
               {user.picture ? (
-                <img src={user.picture} alt={user.name} className="w-10 h-10 rounded-full" />
+                <img src={user.picture} alt={user.name} className="w-10 h-10 rounded-full grayscale" />
               ) : (
-                <div className="w-10 h-10 rounded-full bg-gold/20 flex items-center justify-center">
-                  <span className="text-gold font-bold">{user.name?.charAt(0)}</span>
+                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center">
+                  <span className="text-white font-bold">{user.name?.charAt(0)}</span>
                 </div>
               )}
               <div className="flex-1 min-w-0">

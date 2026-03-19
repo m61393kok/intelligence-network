@@ -86,9 +86,9 @@ const Topics = () => {
   };
 
   const getScoreColor = (score) => {
-    if (score >= 80) return 'text-emerald-500';
-    if (score >= 60) return 'text-amber-500';
-    return 'text-rose-500';
+    if (score >= 80) return 'text-zinc-300';
+    if (score >= 60) return 'text-zinc-400';
+    return 'text-zinc-200';
   };
 
   return (
@@ -107,7 +107,7 @@ const Topics = () => {
           <Button 
             onClick={generateTopics}
             disabled={generating || selectedCategories.length === 0}
-            className="btn-gold px-6 py-3 rounded-sm flex items-center gap-2"
+            className="btn-primary px-6 py-3 rounded-sm flex items-center gap-2"
             data-testid="generate-topics-btn"
           >
             {generating ? (
@@ -147,7 +147,7 @@ const Topics = () => {
                         onClick={() => setTopicCount(num)}
                         className={`px-3 py-2 rounded-sm font-mono text-sm transition-colors ${
                           topicCount === num 
-                            ? 'bg-gold text-black' 
+                            ? 'bg-white text-black' 
                             : 'bg-white/5 text-zinc-400 hover:bg-white/10'
                         }`}
                       >
@@ -184,7 +184,7 @@ const Topics = () => {
           <div className="lg:col-span-3 space-y-4">
             {loading ? (
               <div className="flex items-center justify-center py-20">
-                <div className="w-8 h-8 border-2 border-gold border-t-transparent rounded-full animate-spin"></div>
+                <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
               </div>
             ) : topics.length > 0 ? (
               topics.map((topic, idx) => (
@@ -194,7 +194,7 @@ const Topics = () => {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: idx * 0.05 }}
                 >
-                  <Card className="bg-card border-white/10 hover:border-gold/30 transition-colors">
+                  <Card className="bg-card border-white/10 hover:border-white/30 transition-colors">
                     <CardContent className="p-6">
                       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
                         {/* Content */}
@@ -204,7 +204,7 @@ const Topics = () => {
                               {topic.category}
                             </Badge>
                             <span className={`font-mono text-xs ${
-                              topic.status === 'scripted' ? 'text-emerald-500' : 'text-zinc-500'
+                              topic.status === 'scripted' ? 'text-zinc-300' : 'text-zinc-500'
                             }`}>
                               {topic.status}
                             </span>
@@ -268,7 +268,7 @@ const Topics = () => {
                   <Button 
                     onClick={generateTopics}
                     disabled={generating}
-                    className="btn-gold px-6 py-3 rounded-sm"
+                    className="btn-primary px-6 py-3 rounded-sm"
                     data-testid="generate-first-topics"
                   >
                     <Sparkles className="w-4 h-4 mr-2" />

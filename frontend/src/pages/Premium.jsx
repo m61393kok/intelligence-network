@@ -106,7 +106,7 @@ const Premium = () => {
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-2xl lg:text-3xl text-white flex items-center gap-3" data-testid="premium-title">
-              <Crown className="w-8 h-8 text-gold" />
+              <Crown className="w-8 h-8 text-white" />
               Premium Vault
             </h1>
             <p className="font-body text-zinc-400 mt-1">
@@ -124,7 +124,7 @@ const Premium = () => {
             <Card className="bg-card border-white/10">
               <CardHeader>
                 <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-gold" />
+                  <Sparkles className="w-4 h-4 text-white" />
                   Generate Deep Dive
                 </CardTitle>
               </CardHeader>
@@ -150,7 +150,7 @@ const Premium = () => {
                 <Button 
                   onClick={generatePremium}
                   disabled={generating || !selectedEpisode}
-                  className="w-full btn-gold py-3 rounded-sm"
+                  className="w-full btn-primary py-3 rounded-sm"
                   data-testid="generate-premium-btn"
                 >
                   {generating ? (
@@ -179,7 +179,7 @@ const Premium = () => {
                 <ScrollArea className="h-[300px]">
                   {loading ? (
                     <div className="flex justify-center py-8">
-                      <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin"></div>
+                      <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                     </div>
                   ) : premiumContent.length > 0 ? (
                     <div className="space-y-2">
@@ -189,13 +189,13 @@ const Premium = () => {
                           onClick={() => setSelectedContent(content)}
                           className={`w-full text-left p-3 rounded-sm transition-colors ${
                             selectedContent?.content_id === content.content_id
-                              ? 'bg-gold/10 border border-gold/30'
+                              ? 'bg-white/10 border border-white/30'
                               : 'bg-obsidian border border-white/5 hover:border-white/20'
                           }`}
                         >
                           <div className="flex items-center gap-2 mb-1">
-                            <Lock className="w-3 h-3 text-gold" />
-                            <Badge className="bg-gold/10 text-gold text-xs font-mono">
+                            <Lock className="w-3 h-3 text-white" />
+                            <Badge className="bg-white/10 text-white text-xs font-mono">
                               PREMIUM
                             </Badge>
                           </div>
@@ -225,8 +225,8 @@ const Premium = () => {
                     <div className="flex items-start justify-between">
                       <div>
                         <div className="flex items-center gap-2 mb-2">
-                          <Crown className="w-5 h-5 text-gold" />
-                          <Badge className="bg-gold/10 text-gold font-mono text-xs">
+                          <Crown className="w-5 h-5 text-white" />
+                          <Badge className="bg-white/10 text-white font-mono text-xs">
                             PREMIUM DEEP DIVE
                           </Badge>
                         </div>
@@ -245,7 +245,7 @@ const Premium = () => {
                         {/* Deep Dive Content */}
                         <div>
                           <div className="flex items-center gap-2 mb-4">
-                            <BookOpen className="w-5 h-5 text-gold" />
+                            <BookOpen className="w-5 h-5 text-white" />
                             <h3 className="font-headline text-lg text-white uppercase tracking-wide">
                               Deep Dive Analysis
                             </h3>
@@ -261,7 +261,7 @@ const Premium = () => {
                         {selectedContent.frameworks?.length > 0 && (
                           <div>
                             <div className="flex items-center gap-2 mb-4">
-                              <Lightbulb className="w-5 h-5 text-gold" />
+                              <Lightbulb className="w-5 h-5 text-white" />
                               <h3 className="font-headline text-lg text-white uppercase tracking-wide">
                                 Actionable Frameworks
                               </h3>
@@ -273,7 +273,7 @@ const Premium = () => {
                                   className="p-4 bg-obsidian rounded-sm border border-white/10"
                                 >
                                   <div className="flex items-start gap-3">
-                                    <span className="font-mono text-gold text-sm">{idx + 1}.</span>
+                                    <span className="font-mono text-white text-sm">{idx + 1}.</span>
                                     <p className="font-body text-zinc-300">{framework}</p>
                                   </div>
                                 </div>
@@ -286,7 +286,7 @@ const Premium = () => {
                         {selectedContent.insights?.length > 0 && (
                           <div>
                             <div className="flex items-center gap-2 mb-4">
-                              <CheckCircle className="w-5 h-5 text-emerald-500" />
+                              <CheckCircle className="w-5 h-5 text-zinc-300" />
                               <h3 className="font-headline text-lg text-white uppercase tracking-wide">
                                 Hidden Insights
                               </h3>
@@ -295,9 +295,9 @@ const Premium = () => {
                               {selectedContent.insights.map((insight, idx) => (
                                 <div 
                                   key={idx}
-                                  className="flex items-start gap-3 p-3 bg-emerald-500/5 border border-emerald-500/20 rounded-sm"
+                                  className="flex items-start gap-3 p-3 bg-zinc-600/5 border border-emerald-500/20 rounded-sm"
                                 >
-                                  <CheckCircle className="w-4 h-4 text-emerald-500 mt-0.5 flex-shrink-0" />
+                                  <CheckCircle className="w-4 h-4 text-zinc-300 mt-0.5 flex-shrink-0" />
                                   <p className="font-body text-sm text-zinc-300">{insight}</p>
                                 </div>
                               ))}

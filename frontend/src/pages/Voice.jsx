@@ -153,7 +153,7 @@ const Voice = () => {
             <Card className="bg-card border-white/10">
               <CardHeader>
                 <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                  <Mic className="w-4 h-4 text-gold" />
+                  <Mic className="w-4 h-4 text-white" />
                   Voice Selection
                 </CardTitle>
               </CardHeader>
@@ -189,7 +189,7 @@ const Voice = () => {
             <Card className="bg-card border-white/10">
               <CardHeader>
                 <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                  <Settings className="w-4 h-4 text-gold" />
+                  <Settings className="w-4 h-4 text-white" />
                   Voice Settings
                 </CardTitle>
               </CardHeader>
@@ -197,7 +197,7 @@ const Voice = () => {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="font-mono text-xs text-zinc-500 uppercase">Stability</label>
-                    <span className="font-mono text-xs text-gold">{(stability[0] * 100).toFixed(0)}%</span>
+                    <span className="font-mono text-xs text-white">{(stability[0] * 100).toFixed(0)}%</span>
                   </div>
                   <Slider
                     value={stability}
@@ -214,7 +214,7 @@ const Voice = () => {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="font-mono text-xs text-zinc-500 uppercase">Similarity</label>
-                    <span className="font-mono text-xs text-gold">{(similarity[0] * 100).toFixed(0)}%</span>
+                    <span className="font-mono text-xs text-white">{(similarity[0] * 100).toFixed(0)}%</span>
                   </div>
                   <Slider
                     value={similarity}
@@ -242,9 +242,9 @@ const Voice = () => {
                   <button
                     key={idx}
                     onClick={() => setText(sample.text)}
-                    className="w-full text-left p-3 bg-obsidian rounded-sm border border-white/5 hover:border-gold/30 transition-colors"
+                    className="w-full text-left p-3 bg-obsidian rounded-sm border border-white/5 hover:border-white/30 transition-colors"
                   >
-                    <p className="font-mono text-xs text-gold mb-1">{sample.label}</p>
+                    <p className="font-mono text-xs text-white mb-1">{sample.label}</p>
                     <p className="font-body text-sm text-zinc-400 line-clamp-2">{sample.text}</p>
                   </button>
                 ))}
@@ -276,7 +276,7 @@ const Voice = () => {
                   <Button 
                     onClick={generateAudio}
                     disabled={generating || !text.trim() || !selectedVoice}
-                    className="btn-gold px-6 py-3 rounded-sm"
+                    className="btn-primary px-6 py-3 rounded-sm"
                     data-testid="generate-audio-btn"
                   >
                     {generating ? (
@@ -315,7 +315,7 @@ const Voice = () => {
                     <div className="flex items-center justify-center gap-4 p-8 bg-obsidian rounded-sm border border-white/10">
                       <Button
                         onClick={togglePlayback}
-                        className="w-16 h-16 rounded-full bg-gold hover:bg-amber-500 text-black"
+                        className="w-16 h-16 rounded-full bg-white hover:bg-zinc-500 text-black"
                         data-testid="play-audio-btn"
                       >
                         {isPlaying ? (
@@ -350,9 +350,9 @@ const Voice = () => {
 
             {/* API Key Notice */}
             {voices.some(v => v.voice_id === '21m00Tcm4TlvDq8ikWAM') && (
-              <Card className="bg-amber-500/10 border-amber-500/30">
+              <Card className="bg-zinc-500/10 border-amber-500/30">
                 <CardContent className="p-4">
-                  <p className="font-mono text-sm text-amber-500">
+                  <p className="font-mono text-sm text-zinc-400">
                     <strong>Note:</strong> ElevenLabs API key not configured. 
                     Add ELEVENLABS_API_KEY to backend environment for full voice generation.
                   </p>

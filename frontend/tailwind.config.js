@@ -49,21 +49,21 @@ module.exports = {
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',
         gold: {
-          DEFAULT: '#FFD700',
-          muted: '#C5A059',
-          dark: '#B8860B'
+          DEFAULT: '#ffffff',
+          muted: '#aaaaaa',
+          dark: '#888888'
         },
         amber: {
-          DEFAULT: '#F59E0B',
-          500: '#F59E0B'
+          DEFAULT: '#cccccc',
+          500: '#cccccc'
         },
         emerald: {
-          DEFAULT: '#10B981',
-          500: '#10B981'
+          DEFAULT: '#dddddd',
+          500: '#dddddd'
         },
         rose: {
-          DEFAULT: '#E11D48',
-          500: '#E11D48'
+          DEFAULT: '#999999',
+          500: '#999999'
         },
         chart: {
           '1': 'hsl(var(--chart-1))',

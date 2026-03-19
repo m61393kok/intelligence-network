@@ -147,7 +147,7 @@ const Scripts = () => {
             <Card className="bg-card border-white/10">
               <CardHeader>
                 <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-gold" />
+                  <Sparkles className="w-4 h-4 text-white" />
                   Generate New Script
                 </CardTitle>
               </CardHeader>
@@ -198,7 +198,7 @@ const Scripts = () => {
                 <Button 
                   onClick={generateScript}
                   disabled={generating || !topicTitle.trim()}
-                  className="w-full btn-gold py-3 rounded-sm"
+                  className="w-full btn-primary py-3 rounded-sm"
                   data-testid="generate-script-btn"
                 >
                   {generating ? (
@@ -227,7 +227,7 @@ const Scripts = () => {
                 <ScrollArea className="h-[300px]">
                   {loading ? (
                     <div className="flex justify-center py-8">
-                      <div className="w-6 h-6 border-2 border-gold border-t-transparent rounded-full animate-spin"></div>
+                      <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                     </div>
                   ) : episodes.length > 0 ? (
                     <div className="space-y-2">
@@ -237,7 +237,7 @@ const Scripts = () => {
                           onClick={() => setSelectedEpisode(ep)}
                           className={`w-full text-left p-3 rounded-sm transition-colors ${
                             selectedEpisode?.episode_id === ep.episode_id
-                              ? 'bg-gold/10 border border-gold/30'
+                              ? 'bg-white/10 border border-white/30'
                               : 'bg-obsidian border border-white/5 hover:border-white/20'
                           }`}
                         >

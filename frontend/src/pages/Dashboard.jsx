@@ -47,32 +47,32 @@ const Dashboard = () => {
       label: 'Episodes', 
       value: analytics?.totals?.episodes || 0, 
       icon: Mic, 
-      color: 'text-gold',
-      bg: 'bg-gold/10',
+      color: 'text-white',
+      bg: 'bg-white/10',
       link: '/scripts'
     },
     { 
       label: 'Topics', 
       value: analytics?.totals?.topics || 0, 
       icon: TrendingUp, 
-      color: 'text-emerald-500',
-      bg: 'bg-emerald-500/10',
+      color: 'text-zinc-300',
+      bg: 'bg-zinc-700/30',
       link: '/topics'
     },
     { 
       label: 'Viral Clips', 
       value: analytics?.totals?.clips || 0, 
       icon: Scissors, 
-      color: 'text-amber-500',
-      bg: 'bg-amber-500/10',
+      color: 'text-zinc-400',
+      bg: 'bg-zinc-600/30',
       link: '/clips'
     },
     { 
       label: 'Premium Content', 
       value: analytics?.totals?.premium_content || 0, 
       icon: Crown, 
-      color: 'text-rose-500',
-      bg: 'bg-rose-500/10',
+      color: 'text-zinc-200',
+      bg: 'bg-zinc-500/20',
       link: '/premium'
     }
   ];
@@ -98,7 +98,7 @@ const Dashboard = () => {
             </p>
           </div>
           <Link to="/topics">
-            <Button className="btn-gold px-6 py-3 rounded-sm flex items-center gap-2" data-testid="new-episode-btn">
+            <Button className="btn-primary px-6 py-3 rounded-sm flex items-center gap-2" data-testid="new-episode-btn">
               <Plus size={18} />
               New Episode
             </Button>
@@ -118,7 +118,7 @@ const Dashboard = () => {
               transition={{ duration: 0.4, delay: idx * 0.1 }}
             >
               <Link to={stat.link}>
-                <Card className="bg-card border-white/10 hover:border-gold/30 transition-colors cursor-pointer">
+                <Card className="bg-card border-white/10 hover:border-white/30 transition-colors cursor-pointer">
                   <CardContent className="p-6">
                     <div className={`w-12 h-12 rounded-sm ${stat.bg} flex items-center justify-center mb-4`}>
                       <stat.icon className={`w-6 h-6 ${stat.color}`} />
@@ -150,20 +150,20 @@ const Dashboard = () => {
                 transition={{ duration: 0.4, delay: 0.4 + idx * 0.1 }}
               >
                 <Link to={action.link}>
-                  <Card className="bg-card border-white/10 hover:border-gold/30 transition-all cursor-pointer group">
+                  <Card className="bg-card border-white/10 hover:border-white/30 transition-all cursor-pointer group">
                     <CardContent className="p-6 flex items-start gap-4">
-                      <div className="w-10 h-10 rounded-sm bg-white/5 flex items-center justify-center group-hover:bg-gold/10 transition-colors">
-                        <action.icon className="w-5 h-5 text-zinc-400 group-hover:text-gold transition-colors" />
+                      <div className="w-10 h-10 rounded-sm bg-white/5 flex items-center justify-center group-hover:bg-white/10 transition-colors">
+                        <action.icon className="w-5 h-5 text-zinc-400 group-hover:text-white transition-colors" />
                       </div>
                       <div className="flex-1">
-                        <p className="font-body text-white group-hover:text-gold transition-colors">
+                        <p className="font-body text-white group-hover:text-white transition-colors">
                           {action.label}
                         </p>
                         <p className="font-mono text-xs text-zinc-500 mt-1">
                           {action.desc}
                         </p>
                       </div>
-                      <ArrowRight className="w-5 h-5 text-zinc-600 group-hover:text-gold transition-colors" />
+                      <ArrowRight className="w-5 h-5 text-zinc-600 group-hover:text-white transition-colors" />
                     </CardContent>
                   </Card>
                 </Link>
@@ -177,7 +177,7 @@ const Dashboard = () => {
           <Card className="bg-card border-white/10">
             <CardHeader>
               <CardTitle className="font-headline text-white uppercase tracking-wider flex items-center gap-2">
-                <Mic className="w-5 h-5 text-gold" />
+                <Mic className="w-5 h-5 text-white" />
                 Recent Episodes
               </CardTitle>
             </CardHeader>
@@ -190,8 +190,8 @@ const Dashboard = () => {
                       className="flex items-center justify-between p-4 bg-obsidian rounded-sm border border-white/5"
                     >
                       <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-sm bg-gold/10 flex items-center justify-center">
-                          <Play className="w-4 h-4 text-gold" />
+                        <div className="w-10 h-10 rounded-sm bg-white/10 flex items-center justify-center">
+                          <Play className="w-4 h-4 text-white" />
                         </div>
                         <div>
                           <p className="font-body text-sm text-white truncate max-w-[200px]">
@@ -229,7 +229,7 @@ const Dashboard = () => {
           <Card className="bg-card border-white/10">
             <CardHeader>
               <CardTitle className="font-headline text-white uppercase tracking-wider flex items-center gap-2">
-                <Zap className="w-5 h-5 text-gold" />
+                <Zap className="w-5 h-5 text-white" />
                 Production Workflow
               </CardTitle>
             </CardHeader>
@@ -244,16 +244,16 @@ const Dashboard = () => {
                 ].map((item, idx) => (
                   <Link to={item.link} key={idx}>
                     <div className="flex items-center gap-4 p-3 rounded-sm hover:bg-white/5 transition-colors group cursor-pointer">
-                      <div className="w-8 h-8 rounded-full bg-gold/10 flex items-center justify-center">
-                        <span className="font-mono text-sm text-gold">{item.step}</span>
+                      <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center">
+                        <span className="font-mono text-sm text-white">{item.step}</span>
                       </div>
                       <div className="flex-1">
-                        <p className="font-body text-white group-hover:text-gold transition-colors">
+                        <p className="font-body text-white group-hover:text-white transition-colors">
                           {item.title}
                         </p>
                         <p className="font-mono text-xs text-zinc-500">{item.desc}</p>
                       </div>
-                      <ArrowRight className="w-4 h-4 text-zinc-600 group-hover:text-gold transition-colors" />
+                      <ArrowRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
                     </div>
                   </Link>
                 ))}
