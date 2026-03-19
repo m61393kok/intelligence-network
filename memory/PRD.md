@@ -1,0 +1,125 @@
+# THE WALL STREET INTELLIGENCE - Product Requirements Document
+
+## Project Overview
+**Name:** THE WALL STREET INTELLIGENCE  
+**Type:** AI-Powered Podcast Network Platform  
+**Created:** March 19, 2026  
+**Last Updated:** March 19, 2026
+
+## Original Problem Statement
+Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for elite listeners (founders, investors, AI operators, global strategists). Features include:
+- AI topic generation and ranking
+- Episode script generation with dual hosts (Alex Mercer & Sophie Kade)
+- Viral clip extraction for social media
+- Premium deep dive content for subscribers
+- ElevenLabs TTS integration
+- Multi-platform publishing automation
+- User authentication
+- Analytics dashboard
+
+## User Personas
+1. **Content Creator/Podcaster** - Wants to automate podcast production
+2. **Media Company** - Needs scalable content generation
+3. **Individual Creator** - Seeking AI assistance for quality content
+4. **Premium Subscriber** - Wants exclusive insights and frameworks
+
+## Core Requirements (Static)
+- GPT-5.2 via Emergent LLM for content generation
+- ElevenLabs for voice synthesis (when API key provided)
+- Google OAuth via Emergent Auth
+- MongoDB for data persistence
+- React frontend with Tailwind CSS
+- FastAPI backend
+
+## What's Been Implemented ✅
+### March 19, 2026 - MVP Release
+- **Landing Page:** Premium Wall Street aesthetic with hero, features, hosts, CTA
+- **Authentication:** Google OAuth via Emergent Auth with session management
+- **Topic Generator:** AI-powered trending topic generation with virality/strategic scoring
+- **Script Studio:** Dual-host episode script generation (Alex Mercer & Sophie Kade)
+- **Clip Lab:** Viral clip extraction with hooks and hashtags
+- **Voice Studio:** TTS interface with ElevenLabs integration (preset voices without API)
+- **Publishing Hub:** Multi-platform publishing queue (Spotify, YouTube, TikTok, etc.)
+- **Premium Vault:** Deep dive content generation with frameworks and insights
+- **Analytics Dashboard:** Content overview with charts and metrics
+- **Dashboard:** Command center with quick actions and workflow guide
+
+## Tech Stack
+- **Frontend:** React 19, Tailwind CSS, Framer Motion, Recharts, Shadcn/UI
+- **Backend:** FastAPI, Motor (async MongoDB), httpx
+- **AI:** OpenAI GPT-5.2 via Emergent LLM Key
+- **Voice:** ElevenLabs (mocked without API key)
+- **Auth:** Emergent Google OAuth
+- **Database:** MongoDB
+
+## Architecture
+```
+/app
+├── backend/
+│   ├── server.py          # FastAPI app with all endpoints
+│   ├── requirements.txt   # Python dependencies
+│   └── .env               # Environment variables
+├── frontend/
+│   ├── src/
+│   │   ├── App.js         # Main app with routing & auth
+│   │   ├── pages/         # All page components
+│   │   └── components/    # Shared components
+│   └── package.json
+└── memory/
+    └── PRD.md             # This file
+```
+
+## API Endpoints
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | /api/health | Health check |
+| POST | /api/auth/session | Exchange OAuth session |
+| GET | /api/auth/me | Get current user |
+| POST | /api/auth/logout | Logout user |
+| POST | /api/topics/generate | Generate AI topics |
+| GET | /api/topics | List topics |
+| POST | /api/episodes/generate | Generate episode script |
+| GET | /api/episodes | List episodes |
+| GET | /api/episodes/{id} | Get single episode |
+| POST | /api/clips/extract | Extract viral clips |
+| GET | /api/clips | List clips |
+| POST | /api/premium/generate | Generate premium content |
+| GET | /api/premium | List premium content |
+| POST | /api/tts/generate | Generate TTS audio |
+| GET | /api/voices | List available voices |
+| POST | /api/publish | Queue for publishing |
+| GET | /api/publish/queue | Get publishing queue |
+| GET | /api/analytics/overview | Analytics overview |
+
+## Prioritized Backlog
+
+### P0 - Critical (Completed)
+- [x] Landing page
+- [x] User authentication
+- [x] Topic generation
+- [x] Script generation
+- [x] Clip extraction
+- [x] Basic analytics
+
+### P1 - Important (Next Phase)
+- [ ] ElevenLabs API key configuration UI
+- [ ] Audio file storage in MongoDB GridFS
+- [ ] Episode audio generation workflow
+- [ ] Real-time progress indicators for AI generation
+
+### P2 - Nice to Have
+- [ ] Spotify API integration for actual publishing
+- [ ] YouTube API integration
+- [ ] TikTok API integration
+- [ ] Patreon/Substack integration for premium delivery
+- [ ] Real engagement analytics from platforms
+- [ ] Custom voice cloning
+- [ ] Scheduled episode generation
+- [ ] Multi-language support
+
+## Next Action Items
+1. Add ElevenLabs API key configuration in settings
+2. Implement full audio generation pipeline
+3. Add episode audio player in dashboard
+4. Connect real platform APIs for publishing
+5. Add engagement tracking from Spotify/YouTube
