@@ -44,6 +44,17 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - **Analytics Dashboard:** Content overview with charts and metrics
 - **Dashboard:** Command center with quick actions and workflow guide
 
+### March 19, 2026 - Design Update
+- **Black & White Theme:** Pure monochrome color scheme (black background, white/gray text)
+- **Animated AI Hosts:** Realistic movement animations using Framer Motion
+  - Breathing animations (subtle scale)
+  - Eye blinking (random intervals)
+  - Head tilts (subtle rotation)
+  - Speaking animations (mouth movement simulation)
+  - Live indicator with pulse effect
+- **Host Avatars:** Alex Mercer & Sophie Kade with grayscale filters
+- **Interactive Demo:** Play button activates host conversation simulation
+
 ## Tech Stack
 - **Frontend:** React 19, Tailwind CSS, Framer Motion, Recharts, Shadcn/UI
 - **Backend:** FastAPI, Motor (async MongoDB), httpx
