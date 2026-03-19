@@ -1,0 +1,170 @@
+{
+  "identity": {
+    "name": "THE WALL STREET INTELLIGENCE",
+    "persona": "E1 - The Anti-AI Designer",
+    "aesthetic": "Jewel & Luxury meets Performance Pro",
+    "tone": "Authoritative, Cinematic, Kinetic, Exclusive, 'Inside Information'",
+    "theme_mode": "dark"
+  },
+  "typography": {
+    "font_family": {
+      "heading": "\"Cinzel\", serif",
+      "subheading": "\"Barlow Condensed\", sans-serif",
+      "body": "\"Manrope\", sans-serif",
+      "mono": "\"JetBrains Mono\", monospace"
+    },
+    "installation_guide": [
+      "@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700;900&family=Barlow+Condensed:wght@400;600;800&family=Manrope:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');"
+    ],
+    "rules": [
+      "Use 'Cinzel' ONLY for H1/Hero titles and 'The Wall Street Intelligence' branding. Letter-spacing: -0.02em.",
+      "Use 'Barlow Condensed' for section headers (H2, H3), news tickers, and 'Breaking News' labels. Uppercase preferred for these.",
+      "Use 'JetBrains Mono' for all data points, stock prices, timestamps, and AI analysis outputs.",
+      "Use 'Manrope' for standard body text and UI elements (buttons, inputs).",
+      "Never use default 'Inter' for headings."
+    ]
+  },
+  "colors": {
+    "palette": {
+      "background": {
+        "default": "#050505",
+        "card": "#0A0A0A",
+        "subtle": "#121212"
+      },
+      "primary": {
+        "gold": "#FFD700",
+        "amber": "#F59E0B",
+        "muted_gold": "#C5A059"
+      },
+      "secondary": {
+        "emerald": "#10B981",
+        "rose": "#E11D48",
+        "blue_steel": "#475569"
+      },
+      "text": {
+        "primary": "#FFFFFF",
+        "secondary": "#A1A1AA",
+        "muted": "#52525B"
+      },
+      "border": {
+        "subtle": "rgba(255, 255, 255, 0.08)",
+        "highlight": "rgba(255, 215, 0, 0.3)"
+      }
+    },
+    "usage_rules": [
+      "Backgrounds must be #050505 (Obsidian), not pure #000000.",
+      "Use Gold/Amber sparingly for high-value actions (Subscribe, Premium Analysis) or active states.",
+      "Use Emerald/Rose ONLY for financial sentiment (Bull/Bear market indicators).",
+      "Borders should be 1px solid with 8-12% opacity white.",
+      "Gradients should be subtle 'glows' behind elements, not full background fills."
+    ]
+  },
+  "layout": {
+    "grid_system": {
+      "marketing": "Mode A: Tetris Grid (Asymmetrical, 'Art Gallery' feel). Mix col-span-4, col-span-8, and col-span-full.",
+      "dashboard": "Mode B: High Density Bento Grid. 1px gap or 1px borders between cells. No whitespace leaks."
+    },
+    "spacing": {
+      "container_padding": "p-6 md:p-12 lg:p-24",
+      "element_gap": "gap-8 or gap-12 for breathing room",
+      "internal_card_padding": "p-6 or p-8 (Crucial for text not touching borders)"
+    },
+    "surfaces": {
+      "cards": "Flat #0A0A0A background with 1px border-white/10. On hover: border-gold/40 transition.",
+      "glass": "backdrop-blur-xl bg-black/40 border-b border-white/5 (For Sticky Nav only)."
+    }
+  },
+  "components": {
+    "cards": {
+      "style": "Sharp edges (rounded-sm or rounded-none). 'Tracing Beam' effect on hover.",
+      "content_layout": "Title (Cinzel) -> Badge (Mono) -> Description (Manrope) -> Footer (Data points in Mono)."
+    },
+    "buttons": {
+      "primary": "bg-gold text-black font-bold uppercase tracking-wider rounded-sm hover:bg-amber-400 transition-colors",
+      "secondary": "border border-white/20 text-white hover:border-gold/50 hover:text-gold transition-colors",
+      "ghost": "text-zinc-400 hover:text-white hover:bg-white/5"
+    },
+    "inputs": {
+      "style": "bg-transparent border-b border-white/20 focus:border-gold rounded-none px-0 py-4 text-lg transition-all placeholder:text-zinc-600"
+    },
+    "visual_enhancers": {
+      "noise": "Overlay a fixed 'noise' texture at 3% opacity on the body background to prevent digital banding.",
+      "marquee": "Use a slow-scrolling horizontal ticker for stock prices/headlines at the top or bottom."
+    }
+  },
+  "motion": {
+    "principles": [
+      "Slow, cinematic pans (60s duration) for background images.",
+      "Staggered entrance for dashboard cards (0.05s delay per item).",
+      "Text reveal: Characters fade in from bottom.",
+      "Hover states: Instant color change, but slow transform."
+    ],
+    "library": "framer-motion"
+  },
+  "images": {
+    "hero_background": {
+      "url": "https://images.unsplash.com/photo-1764735904830-28f8826828ca?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2NzB8MHwxfHNlYXJjaHwxfHx3YWxsJTIwc3RyZWV0JTIwYnVsbCUyMHN0YXR1ZSUyMG5pZ2h0fGVufDB8fHx8MTc3MzkwOTMxMnww&ixlib=rb-4.1.0&q=85",
+      "alt": "Wall Street Bull at Night - Cinematic",
+      "usage": "Landing Page Hero Background (Darkened by overlay)"
+    },
+    "skyline": {
+      "url": "https://images.unsplash.com/photo-1631116618155-6074e787a30b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Nzh8MHwxfHNlYXJjaHw0fHxuZXclMjB5b3JrJTIwc2t5bGluZSUyMG5pZ2h0fGVufDB8fHx8MTc3MzkwOTMxNHww&ixlib=rb-4.1.0&q=85",
+      "alt": "NY Skyline at Night",
+      "usage": "Section Background or Footer"
+    },
+    "studio_microphone": {
+      "url": "https://images.unsplash.com/photo-1554941426-a965fb2b9258?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2OTV8MHwxfHNlYXJjaHw0fHxtb2Rlcm4lMjBwb2RjYXN0JTIwc3R1ZGlvJTIwZGFyayUyMG1pY3JvcGhvbmV8ZW58MHx8fHwxNzczOTA5MzEyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Dark Podcast Mic",
+      "usage": "Script/Voice Studio Feature Card"
+    },
+    "data_abstract": {
+      "url": "https://images.unsplash.com/photo-1773266110858-acb9b6c43b15?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjV8MHwxfHNlYXJjaHw0fHxzdG9jayUyMG1hcmtldCUyMGNoYXJ0JTIwZGFyayUyMGdyZWVuJTIwcmVkfGVufDB8fHx8MTc3MzkwOTMyM3ww&ixlib=rb-4.1.0&q=85",
+      "alt": "Stock Data Screen",
+      "usage": "Analytics Dashboard Background or Card"
+    },
+    "gold_abstract": {
+      "url": "https://images.unsplash.com/photo-1760978632119-5069b6c9fb68?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDJ8MHwxfHNlYXJjaHwxfHxhYnN0cmFjdCUyMGdvbGQlMjBkYXRhJTIwdmlzdWFsaXphdGlvbiUyMGRhcmt8ZW58MHx8fHwxNzczOTA5MzIyfDA&ixlib=rb-4.1.0&q=85",
+      "alt": "Abstract Gold Texture",
+      "usage": "Premium Vault Background"
+    },
+    "people": [
+      {
+        "url": "https://images.unsplash.com/photo-1769636929231-3cd7f853d038?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTZ8MHwxfHNlYXJjaHw0fHxidXNpbmVzcyUyMG1hbiUyMHBvcnRyYWl0JTIwZGFyayUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3NzM5MDkzMTZ8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Host Alex Mercer",
+        "usage": "Host Avatar"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1758599543125-0a927f1d7a3b?crop=entropy&cs=srgb&fm=jpg&ixid=M3w8NjAzNDR8MHwxfHNlYXJjaHwxfHxidXNpbmVzcyUyMHdvbWFuJTIwcG9ydHJhaXQlMjBwcm9mZXNzaW9uYWwlMjBkYXJrfGVufDB8fHx8MTc3MzkwOTMxNnww&ixlib=rb-4.1.0&q=85",
+        "alt": "Host Sophie Kade",
+        "usage": "Host Avatar"
+      }
+    ]
+  },
+  "accessibility": {
+    "contrast": "Ensure Gold/Amber text is ONLY used on very dark backgrounds. Use White for body text.",
+    "focus_states": "Visible Gold outline (2px) on focus.",
+    "prefers_reduced_motion": "Disable parallax and smooth scroll for users with this preference."
+  },
+  "instructions_to_main_agent": [
+    "Install 'lucide-react' for icons.",
+    "Install 'framer-motion' for animations.",
+    "Install 'recharts' for financial charts.",
+    "Install 'clsx' and 'tailwind-merge' for class handling.",
+    "Setup Tailwind config to include the custom colors and fonts defined above.",
+    "Use 'sonner' for toast notifications (styled dark/gold).",
+    "DO NOT use gradients for backgrounds. Use solid dark colors with noise overlays.",
+    "DO NOT center text by default. Left-align for authority.",
+    "Create a 'TickerTape' component for the top of the dashboard."
+  ],
+  "universal_guidelines": [
+    "You tend to converge toward generic outputs. Avoid this.",
+    "Dark colors look good when used independently without gradients.",
+    "Don't make generic centered layouts.",
+    "Create depth through layered design elements with z-index hierarchy.",
+    "Use glass-morphism effects with backdrop filters (12-24px blur) for floating elements only.",
+    "Every interaction needs micro-animations - hover states, transitions.",
+    "Use 2-3x more spacing than feels comfortable.",
+    "Subtle grain textures, noise overlays, custom cursors.",
+    "Main agent relies on these image URLs. Missing categories = placeholder text which is FORBIDDEN."
+  ]
+}
