@@ -126,3 +126,83 @@ def render_video(mp3_bytes: bytes, out_path: str):
                         "-i", str(audio), "-vf", "scale=1080:1080,pad=1920:1080:420:0:black,format=yuv420p",
                         "-c:v", "libx264", "-tune", "stillimage", "-preset", "veryfast", "-r", "1",
                         "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out_path], check=True)
+
+
+FONT_DIR = Path(__file__).parent / "assets"
+
+
+def _duration_f(path: Path) -> float:
+    r = subprocess.run([FFMPEG, "-i", str(path)], capture_output=True, text=True)
+    m = re.search(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)", r.stderr)
+    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+
+
+async def synthesize_lines(lines: list) -> tuple:
+    """lines: [(speaker, text)] -> (mp3_bytes, cues[(start, end, text)])"""
+    from emergentintegrations.llm.openai import OpenAITextToSpeech
+    tts = OpenAITextToSpeech(api_key=os.environ["EMERGENT_LLM_KEY"])
+    parts = await asyncio.gather(*[tts.generate_speech(text=t, model="tts-1-hd", voice=VOICE_MAP.get(s.upper(), "echo"))
+                                   for s, t in lines])
+    return await asyncio.to_thread(_build_cues, parts, lines)
+
+
+def _build_cues(parts: list, lines: list) -> tuple:
+    cues, t0 = [], 0.0
+    with tempfile.TemporaryDirectory() as d:
+        listing = []
+        for i, b in enumerate(parts):
+            p = Path(d) / f"l{i:03d}.mp3"
+            p.write_bytes(b)
+            listing.append(f"file '{p}'")
+            dur = _duration_f(p)
+            words = lines[i][1].split()
+            total_chars = sum(len(w) + 1 for w in words) or 1
+            cursor = t0
+            for j in range(0, len(words), 3):
+                chunk = words[j:j + 3]
+                span = dur * sum(len(w) + 1 for w in chunk) / total_chars
+                cues.append((cursor, cursor + span, " ".join(chunk)))
+                cursor += span
+            t0 += dur
+        (Path(d) / "list.txt").write_text("\n".join(listing))
+        out = Path(d) / "out.mp3"
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(Path(d) / "list.txt"),
+                        "-c:a", "libmp3lame", "-b:a", "160k", "-ar", "44100", str(out)], check=True)
+        return out.read_bytes(), cues
+
+
+def _ass_time(t: float) -> str:
+    return f"{int(t // 3600)}:{int(t % 3600 // 60):02d}:{t % 60:05.2f}"
+
+
+def render_vertical_clip(mp3_bytes: bytes, cues: list, hook: str, out_path: str):
+    """1080x1920 MP4: brand header, cover art, big 3-word captions synced to the audio."""
+    esc = lambda s: s.replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", " ")
+    end = cues[-1][1] if cues else 30
+    events = [f"Dialogue: 0,{_ass_time(0)},{_ass_time(end)},Brand,,0,0,0,,THE WALL STREET INTELLIGENCE",
+              f"Dialogue: 0,{_ass_time(0)},{_ass_time(end)},Hook,,0,0,0,,{esc(hook.upper())}"]
+    events += [f"Dialogue: 1,{_ass_time(s)},{_ass_time(e)},Caption,,0,0,0,,{esc(t.upper())}" for s, e, t in cues]
+    ass = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+WrapStyle: 0
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Brand,FreeSans,40,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,6,0,1,0,0,8,60,60,110,1
+Style: Hook,FreeSans,58,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,1,4,0,8,80,80,200,1
+Style: Caption,FreeSans,104,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,0,0,1,8,3,2,60,60,250,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+""" + "\n".join(events) + "\n"
+    with tempfile.TemporaryDirectory() as d:
+        audio, sub = Path(d) / "a.mp3", Path(d) / "c.ass"
+        audio.write_bytes(mp3_bytes)
+        sub.write_text(ass, encoding="utf-8")
+        subprocess.run([FFMPEG, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=black:s=1080x1920:r=30",
+                        "-loop", "1", "-i", str(COVER_PATH), "-i", str(audio),
+                        "-filter_complex", f"[1:v]scale=1080:1080,format=yuv420p[c];[0:v][c]overlay=0:380:shortest=1,ass={sub}:fontsdir={FONT_DIR}[v]",
+                        "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+                        "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", out_path], check=True)

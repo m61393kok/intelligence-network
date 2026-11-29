@@ -5,7 +5,7 @@ import { Button } from '../ui/button';
 import { Switch } from '../ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '../ui/dialog';
 import { toast } from 'sonner';
-import { Bell, CalendarDays, Loader2, Mic, Sparkles, ExternalLink } from 'lucide-react';
+import { Bell, CalendarDays, Loader2, Mic, Sparkles, ExternalLink, Download } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const opts = { credentials: 'include' };
@@ -19,21 +19,44 @@ const Title = ({ icon: Icon, children }) => (
   <CardTitle className="text-white uppercase tracking-[0.2em] text-xs flex items-center gap-2"><Icon className="w-4 h-4" />{children}</CardTitle>
 );
 
+const ClipRow = ({ b, isAdmin, onMake }) => {
+  if (b.clip_status === 'processing') return <p className="text-xs flex items-center gap-2" data-testid="clip-processing"><Loader2 className="w-3 h-3 animate-spin" /> Cutting the 30-second vertical clip…</p>;
+  if (b.clip_status === 'ready') return (
+    <div className="flex flex-wrap items-center gap-2" data-testid="clip-ready">
+      <a href={`${API}/media/clips/${b.episode_id}.mp4`} data-testid="clip-download-btn"
+        className="inline-flex items-center gap-2 border border-black px-3 py-2 text-[11px] uppercase tracking-[0.2em] hover:bg-black hover:text-white transition-colors">
+        <Download className="w-3.5 h-3.5" /> 30s clip for TikTok & Shorts
+      </a>
+      {b.clip_shorts_url && <a href={b.clip_shorts_url} target="_blank" rel="noreferrer" data-testid="clip-shorts-link" className="text-[11px] underline underline-offset-4">Live on Shorts</a>}
+    </div>
+  );
+  if (!isAdmin) return null;
+  return (
+    <button onClick={onMake} data-testid="clip-make-btn" className="text-[11px] uppercase tracking-[0.2em] underline underline-offset-4 text-left">
+      {b.clip_status === 'failed' ? 'Clip failed — try again' : 'Make 30-second clip'}
+    </button>
+  );
+};
+
 export const BriefingCard = ({ isAdmin }) => {
   const [data, setData] = useState({ briefings: [], recording: false });
   const load = useCallback(() => fetch(`${API}/briefings?limit=1`, opts).then((r) => r.json()).then(setData).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
+  const clipBusy = data.briefings[0]?.clip_status === 'processing';
   useEffect(() => {
-    if (!data.recording) return;
+    if (!data.recording && !clipBusy) return;
     const t = setInterval(load, 8000);
     return () => clearInterval(t);
-  }, [data.recording, load]);
+  }, [data.recording, clipBusy, load]);
+  const makeClip = async () => {
+    try { await send(`${API}/briefings/${data.briefings[0].episode_id}/clip`, 'POST'); toast.success('Cutting a 30-second clip…'); load(); } catch (e) { toast.error(e.message); }
+  };
   const record = async () => {
     try { await send(`${API}/briefings/run`, 'POST', { slot: 'briefing-0830' }); toast.success('Recording a fresh briefing…'); load(); } catch (e) { toast.error(e.message); }
   };
   const b = data.briefings[0];
   return (
-    <div className="border border-white bg-white text-black p-6 flex flex-col lg:flex-row lg:items-center gap-6" data-testid="briefing-card">
+    <div className="border border-white bg-white text-black p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center gap-6 min-w-0" data-testid="briefing-card">
       <div className="flex-1 min-w-0">
         <p className="text-[10px] uppercase tracking-[0.35em] flex items-center gap-2"><Mic className="w-3.5 h-3.5" /> Market Open Briefing · weekdays 8:30 & 9:00 AM ET</p>
         {b ? (
@@ -44,8 +67,9 @@ export const BriefingCard = ({ isAdmin }) => {
         ) : <h2 className="text-xl font-bold mt-2">The first briefing lands before tomorrow's opening bell.</h2>}
         {data.recording && <p className="text-xs mt-2 flex items-center gap-2" data-testid="briefing-recording"><Loader2 className="w-3 h-3 animate-spin" /> Alex & Sophie are recording a new briefing…</p>}
       </div>
-      <div className="flex flex-col gap-3 lg:w-96">
+      <div className="flex flex-col gap-3 w-full lg:w-96">
         {b?.audio_status === 'ready' && <audio data-testid="briefing-audio" controls preload="none" className="w-full" src={`${API}/media/episodes/${b.episode_id}.mp3`} />}
+        {b && <ClipRow b={b} isAdmin={isAdmin} onMake={makeClip} />}
         {isAdmin && (
           <Button data-testid="briefing-record-btn" onClick={record} disabled={data.recording}
             className="rounded-none bg-black text-white hover:bg-zinc-800 uppercase tracking-[0.2em] text-xs">Record briefing now</Button>
@@ -55,7 +79,38 @@ export const BriefingCard = ({ isAdmin }) => {
   );
 };
 
+const PreviewDialog = ({ p, onClose }) => (
+  <Dialog open={!!p} onOpenChange={(o) => !o && onClose()}>
+    <DialogContent className="bg-black border-white/20 max-w-2xl max-h-[85vh] overflow-y-auto" data-testid="earnings-preview-dialog">
+      <DialogHeader><DialogTitle className="text-white flex items-center gap-2"><CalendarDays className="w-4 h-4" /> Earnings preview</DialogTitle></DialogHeader>
+      {p?.loading ? (
+        <div className="py-12 text-center text-zinc-400 text-sm"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-3 text-white" />Writing the preview…</div>
+      ) : p && (
+        <div className="space-y-5 text-sm" data-testid="earnings-preview-content">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{p.symbol} · reports {p.date} · EPS est {p.eps_estimate != null ? p.eps_estimate.toFixed(2) : '—'}</p>
+            <h3 className="text-xl font-bold text-white mt-1">{p.headline}</h3>
+          </div>
+          <p className="text-zinc-200 leading-relaxed">{p.setup}</p>
+          <section><p className="text-xs uppercase tracking-[0.2em] text-zinc-500 mb-1">What to watch</p>
+            <ul className="space-y-1">{p.what_to_watch.map((w) => <li key={w} className="text-white border-l border-white/40 pl-3">{w}</li>)}</ul></section>
+          <div className="grid sm:grid-cols-2 gap-3">
+            <div className="border border-white/20 p-3"><p className="text-xs uppercase tracking-[0.2em] text-zinc-500 mb-1">Bull case</p><p className="text-zinc-200">{p.bull_case}</p></div>
+            <div className="border border-white/20 p-3"><p className="text-xs uppercase tracking-[0.2em] text-zinc-500 mb-1">Bear case</p><p className="text-zinc-200">{p.bear_case}</p></div>
+          </div>
+          <p className="text-[10px] text-zinc-600">AI preview for information only — not investment advice.</p>
+        </div>
+      )}
+    </DialogContent>
+  </Dialog>
+);
+
 export const EarningsCard = ({ refreshKey }) => {
+  const [preview, setPreview] = useState(null);
+  const openPreview = async (symbol) => {
+    setPreview({ loading: true });
+    try { setPreview(await send(`${API}/markets/earnings/${encodeURIComponent(symbol)}/preview`, 'GET')); } catch (e) { setPreview(null); toast.error(e.message); }
+  };
   const [items, setItems] = useState(null);
   useEffect(() => { fetch(`${API}/markets/earnings`, opts).then((r) => r.json()).then((d) => setItems(d.items || [])).catch(() => setItems([])); }, [refreshKey]);
   const hour = (h) => ({ bmo: 'Before open', amc: 'After close', dmh: 'During market' }[h] || 'Time TBD');
@@ -64,43 +119,58 @@ export const EarningsCard = ({ refreshKey }) => {
       <CardHeader className="pb-2"><Title icon={CalendarDays}>Earnings this week · watchlist</Title></CardHeader>
       <CardContent>
         {items === null ? <p className="text-xs text-zinc-500">Loading…</p> : items.length ? items.map((e) => (
-          <div key={`${e.symbol}-${e.date}`} className="flex items-center gap-3 py-2.5 border-b border-white/5 text-sm" data-testid={`earnings-row-${e.symbol}`}>
+          <div key={`${e.symbol}-${e.date}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 border-b border-white/5 text-sm" data-testid={`earnings-row-${e.symbol}`}>
             <span className="font-mono font-semibold text-white w-16">{e.symbol}</span>
             <span className="text-zinc-300 flex-1">{new Date(`${e.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · {hour(e.hour)}</span>
-            <span className="font-mono text-xs text-zinc-400">EPS est {e.epsEstimate ?? '—'}{e.epsActual != null && ` · act ${e.epsActual}`}</span>
+            <span className="font-mono text-xs text-zinc-400">EPS est {e.epsEstimate != null ? e.epsEstimate.toFixed(2) : '—'}{e.epsActual != null && ` · act ${e.epsActual}`}</span>
+            {e.epsActual == null && <ExplainButton onClick={() => openPreview(e.symbol)} testId={`earnings-preview-btn-${e.symbol}`} label="Preview" />}
           </div>
         )) : <p className="text-sm text-zinc-400" data-testid="earnings-empty">None of your watchlist stocks report earnings this week.</p>}
       </CardContent>
+      <PreviewDialog p={preview} onClose={() => setPreview(null)} />
     </Card>
   );
 };
+
+const ALERT_ROWS = [
+  { key: 'briefing_email', label: 'Morning briefing email — weekdays at 8:30 AM ET' },
+  { key: 'enabled', label: 'Price alerts — watchlist stocks that moved 5%+, after the 4 PM close' },
+  { key: 'earnings_email', label: 'Earnings previews — the evening before a watchlist stock reports' },
+];
 
 export const AlertsPanel = () => {
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { fetch(`${API}/alerts/settings`, opts).then((r) => r.json()).then(setS).catch(() => {}); }, []);
   if (!s) return null;
-  const toggle = async (enabled) => {
-    try { await send(`${API}/alerts/settings`, 'PUT', { enabled }); setS({ ...s, enabled }); toast.success(enabled ? 'Price alerts on' : 'Price alerts off'); } catch (e) { toast.error(e.message); }
+  const toggle = async (key, value) => {
+    try { setS(await send(`${API}/alerts/settings`, 'PUT', { [key]: value })); toast.success(value ? 'Email turned on' : 'Email turned off'); } catch (e) { toast.error(e.message); }
   };
   const preview = async () => {
     setBusy(true);
     try { const d = await send(`${API}/alerts/preview`, 'POST'); toast.success(`Preview sent to ${d.to}`); } catch (e) { toast.error(e.message); } finally { setBusy(false); }
   };
   return (
-    <div className="flex flex-wrap items-center gap-4 border border-white/10 p-4 text-sm" data-testid="alerts-panel">
-      <Bell className="w-4 h-4 text-white" />
-      <span className="flex-1 text-zinc-300 min-w-[200px]">Email me a summary of watchlist stocks that move 5%+ — sent after the 4 PM close</span>
+    <div className="border border-white/10 p-4 text-sm space-y-3 mb-2" data-testid="alerts-panel">
+      <div className="flex items-center gap-2 text-white text-xs uppercase tracking-[0.2em]"><Bell className="w-4 h-4" /> Email me <span className="text-zinc-500 normal-case tracking-normal">· {s.email}</span></div>
       {s.eligible ? (
         <>
-          <Switch checked={s.enabled} onCheckedChange={toggle} data-testid="alerts-toggle" />
+          {ALERT_ROWS.map(({ key, label }) => (
+            <label key={key} className="flex items-center justify-between gap-4 text-zinc-300 cursor-pointer">
+              <span className="min-w-0">{label}</span>
+              <Switch checked={!!s[key]} onCheckedChange={(v) => toggle(key, v)} data-testid={key === 'enabled' ? 'alerts-toggle' : `${key.replace('_', '-')}-toggle`} />
+            </label>
+          ))}
           <Button size="sm" variant="outline" onClick={preview} disabled={busy} data-testid="alerts-preview-btn"
             className="rounded-none border-white/30 bg-transparent text-white hover:bg-white hover:text-black text-xs">
-            {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Send preview'}
+            {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : 'Send price alert preview'}
           </Button>
         </>
       ) : (
-        <Link to="/membership" data-testid="alerts-upgrade-link" className="text-xs uppercase tracking-[0.2em] bg-white text-black px-3 py-2 hover:bg-zinc-200">Members only · Unlock</Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-zinc-400">Morning briefing, price alert and earnings preview emails are member benefits.</span>
+          <Link to="/membership" data-testid="alerts-upgrade-link" className="text-xs uppercase tracking-[0.2em] bg-white text-black px-3 py-2 hover:bg-zinc-200">Unlock</Link>
+        </div>
       )}
     </div>
   );
@@ -141,9 +211,9 @@ export const useExplainer = () => {
   return { explain, dialog };
 };
 
-export const ExplainButton = ({ onClick, testId }) => (
+export const ExplainButton = ({ onClick, testId, label = 'Explain' }) => (
   <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); onClick(); }} data-testid={testId}
     className="inline-flex items-center gap-1 text-[10px] uppercase tracking-[0.2em] border border-white/30 text-white px-2 py-1 hover:bg-white hover:text-black transition-colors shrink-0">
-    <Sparkles className="w-3 h-3" /> Explain
+    <Sparkles className="w-3 h-3" /> {label}
   </button>
 );

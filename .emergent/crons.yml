@@ -23,3 +23,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/price-alerts"
     method: POST
     enabled: true
+  - name: earnings-previews
+    description: "Writes AI previews for watchlist stocks reporting tomorrow and emails opted-in members at 6pm ET"
+    cron: "0 18 * * 0-4"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/earnings-previews"
+    method: POST
+    enabled: true

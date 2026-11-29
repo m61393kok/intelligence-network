@@ -123,7 +123,7 @@ const DashboardLayout = ({ children }) => {
       )}
 
       {/* Main Content */}
-      <main className="lg:ml-64 min-h-screen">
+      <main className="lg:ml-64 min-h-screen pt-14 lg:pt-0 overflow-x-hidden">
         {children}
       </main>
     </div>

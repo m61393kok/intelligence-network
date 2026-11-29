@@ -34,6 +34,7 @@ logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
 )
 logger = logging.getLogger(__name__)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 # ============== MODELS ==============
 
@@ -1260,7 +1261,7 @@ async def _claim_run(key: str) -> bool:
 async def _finish_run(key: str, status: str, **extra):
     await db.automation_runs.update_one({"key": key}, {"$set": {"status": status, "finished_at": datetime.now(timezone.utc).isoformat(), **extra}})
 
-async def run_briefing(slot: str, run_key: str):
+async def run_briefing(slot: str, run_key: str, base_url: str = ""):
     title_prefix, words = BRIEFING_SLOTS[slot]
     ny_now = datetime.now(NY)
     try:
@@ -1304,6 +1305,10 @@ async def run_briefing(slot: str, run_key: str):
         logger.error(f"Briefing {slot} failed: {e}")
         await db.episodes.delete_many({"kind": "briefing", "slot": slot, "audio_status": {"$ne": "ready"}, "in_feed": {"$ne": True}})
         await _finish_run(run_key, "failed", error=str(e)[:300])
+        return
+    if slot == "briefing-0830" and not run_key.startswith("manual-") and base_url:
+        await _send_briefing_emails(ep, data.get("summary", ""), heads, base_url)
+    await make_briefing_clip(ep["episode_id"])
 
 def _slot_for_now(schedule_id: Optional[str]) -> str:
     if schedule_id in BRIEFING_SLOTS:
@@ -1325,21 +1330,21 @@ async def cron_briefing(request: Request, background_tasks: BackgroundTasks):
     run_key = f"{slot}:{datetime.now(NY).date().isoformat()}"
     if not await _claim_run(run_key):
         return {"accepted": True, "duplicate": True}
-    background_tasks.add_task(run_briefing, slot, run_key)
+    background_tasks.add_task(run_briefing, slot, run_key, public_base(request))
     return {"accepted": True, "slot": slot}
 
 class BriefingRunRequest(BaseModel):
     slot: str = "briefing-0830"
 
 @api_router.post("/briefings/run")
-async def run_briefing_now(req: BriefingRunRequest, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+async def run_briefing_now(req: BriefingRunRequest, request: Request, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
     if req.slot not in BRIEFING_SLOTS:
         raise HTTPException(400, "Unknown briefing slot")
     if await db.automation_runs.find_one({"key": {"$regex": "^manual-"}, "status": "running"}):
         raise HTTPException(409, "A briefing is already being recorded")
     run_key = f"manual-{req.slot}:{uuid.uuid4().hex[:8]}"
     await _claim_run(run_key)
-    background_tasks.add_task(run_briefing, req.slot, run_key)
+    background_tasks.add_task(run_briefing, req.slot, run_key, public_base(request))
     return {"accepted": True, "run_key": run_key}
 
 @api_router.get("/briefings")
@@ -1351,21 +1356,25 @@ async def list_briefings(limit: int = 10, user: User = Depends(require_auth)):
 # ---- Price alerts ----
 
 class AlertSettings(BaseModel):
-    enabled: bool
+    enabled: Optional[bool] = None
+    briefing_email: Optional[bool] = None
+    earnings_email: Optional[bool] = None
 
 @api_router.get("/alerts/settings")
 async def get_alert_settings(user: User = Depends(require_auth)):
     access = await get_access(user)
-    doc = await db.alert_settings.find_one({"user_id": user.user_id}, {"_id": 0})
-    return {"enabled": bool(doc and doc.get("enabled")), "eligible": access["has_vault_access"],
+    doc = await db.alert_settings.find_one({"user_id": user.user_id}, {"_id": 0}) or {}
+    return {"enabled": bool(doc.get("enabled")), "briefing_email": bool(doc.get("briefing_email")),
+            "earnings_email": bool(doc.get("earnings_email")), "eligible": access["has_vault_access"],
             "threshold": ALERT_THRESHOLD, "email": user.email}
 
 @api_router.put("/alerts/settings")
 async def put_alert_settings(req: AlertSettings, user: User = Depends(require_auth)):
-    if req.enabled and not (await get_access(user))["has_vault_access"]:
-        raise HTTPException(403, "Price alerts are a member benefit")
-    await db.alert_settings.update_one({"user_id": user.user_id}, {"$set": {"user_id": user.user_id, "enabled": req.enabled}}, upsert=True)
-    return {"enabled": req.enabled}
+    updates = req.model_dump(exclude_none=True)
+    if any(updates.values()) and not (await get_access(user))["has_vault_access"]:
+        raise HTTPException(403, "Email alerts are a member benefit")
+    await db.alert_settings.update_one({"user_id": user.user_id}, {"$set": {"user_id": user.user_id, **updates}}, upsert=True)
+    return await get_alert_settings(user)
 
 def _alert_email(name: str, movers: list, base_url: str, preview: bool) -> tuple:
     rows = "".join(
@@ -1462,6 +1471,8 @@ async def send_alert_preview(request: Request, user: User = Depends(require_auth
 async def watchlist_earnings(user: User = Depends(require_auth)):
     watch = set(await _watchlist(user))
     items = [e for e in await markets.earnings_week() if e["symbol"] in watch]
+    have = {d["key"] async for d in db.earnings_previews.find({"key": {"$in": [f"{e['symbol']}:{e['date']}" for e in items]}}, {"key": 1})}
+    items = [{**e, "has_preview": f"{e['symbol']}:{e['date']}" in have} for e in items]
     return {"items": sorted(items, key=lambda e: (e["date"], e.get("hour") or "")), "watchlist": sorted(watch)}
 
 class ExplainRequest(BaseModel):
@@ -1503,6 +1514,191 @@ async def explain_filing(req: ExplainRequest, user: User = Depends(require_auth)
     await db.filing_explainers.update_one({"url": url}, {"$setOnInsert": doc}, upsert=True)
     await db.explain_log.insert_one({"user_id": user.user_id, "url": url, "date": datetime.now(NY).date().isoformat()})
     return doc
+
+# ---- Briefing clips, briefing emails, earnings previews ----
+
+async def _member_recipients(setting_field: str):
+    async for setting in db.alert_settings.find({setting_field: True}, {"_id": 0}):
+        user_doc = await db.users.find_one({"user_id": setting["user_id"]}, {"_id": 0})
+        if not user_doc:
+            continue
+        user = User(**user_doc)
+        if (await get_access(user))["has_vault_access"]:
+            yield user
+
+def _email_shell(kicker: str, title: str, inner: str, base_url: str, cta: str, why: str) -> str:
+    return (f'<table role="presentation" width="100%" style="background:#000"><tr><td style="padding:32px;font-family:Arial,sans-serif;color:#fff">'
+            f'<p style="font-size:11px;letter-spacing:3px;color:#888;margin:0 0 8px">THE WALL STREET INTELLIGENCE · {html_escape(kicker)}</p>'
+            f'<h1 style="font-size:22px;margin:0 0 16px;line-height:1.3">{html_escape(title)}</h1>{inner}'
+            f'<p style="margin-top:24px"><a href="{html_escape(base_url)}/markets" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">{html_escape(cta)}</a></p>'
+            f'<p style="font-size:11px;color:#666;margin-top:24px">Sent by THE WALL STREET INTELLIGENCE because you {html_escape(why)}. '
+            f'Turn it off any time on the Markets page. Not investment advice.</p></td></tr></table>')
+
+async def _send_briefing_emails(ep: dict, summary: str, heads: list, base_url: str):
+    date = datetime.now(NY).date().isoformat()
+    items = "".join(f'<li style="margin:0 0 8px;color:#ddd">{html_escape(h["headline"])} <span style="color:#777">· {html_escape(h["source"])}</span></li>' for h in heads[:5])
+    inner = (f'<p style="color:#ccc">{html_escape(summary)}</p>'
+             f'<p style="font-size:11px;letter-spacing:2px;color:#888;margin:20px 0 8px">TOP HEADLINES</p><ul style="padding-left:18px;margin:0">{items}</ul>')
+    html = _email_shell("MARKET OPEN BRIEFING", ep["title"], inner, base_url, "Play the briefing", "turned on the morning briefing email")
+    async for user in _member_recipients("briefing_email"):
+        if await db.alert_log.find_one({"user_id": user.user_id, "date": date, "kind": "briefing"}):
+            continue
+        try:
+            await mailer.send_email(to=user.email, subject=f"Before the bell: {ep['title']}"[:150], html=html)
+            await db.alert_log.insert_one({"user_id": user.user_id, "date": date, "kind": "briefing", "sent_at": datetime.now(timezone.utc).isoformat()})
+        except mailer.EmailUnavailable as e:
+            logger.warning(f"Briefing email not sent to {user.user_id}: {e}")
+        await asyncio.sleep(0.5)
+
+async def make_briefing_clip(episode_id: str):
+    ep = await db.episodes.find_one({"episode_id": episode_id}, {"_id": 0})
+    await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"clip_status": "processing", "clip_error": None}})
+    try:
+        system = ("You cut viral 30-second vertical clips for THE WALL STREET INTELLIGENCE. Hosts: ALEX MERCER and SOPHIE KADE. "
+                  "Use only facts from the briefing. Punchy, curiosity-driven, no investment advice.")
+        prompt = ("From this briefing script, write a 30-second clip (70-80 spoken words total, 3-5 lines) built around the single "
+                  "strongest moment, opening with a scroll-stopping hook. Return ONLY JSON: "
+                  '{"hook": "on-screen hook, max 6 words", "title": "Shorts title, max 70 chars", '
+                  '"lines": [{"speaker": "ALEX MERCER", "text": "..."}]}\n\nBRIEFING:\n' + ep["full_script"][:9000])
+        data = _parse_llm_json(await generate_with_llm(system, prompt))
+        lines = [(l["speaker"], l["text"]) for l in data["lines"] if l.get("text")]
+        mp3, cues = await media.synthesize_lines(lines)
+        with tempfile.TemporaryDirectory() as d:
+            out = f"{d}/clip.mp4"
+            await asyncio.to_thread(media.render_vertical_clip, mp3, cues, data.get("hook", ""), out)
+            video = open(out, "rb").read()
+        path = f"{media.APP_PREFIX}/clips/{episode_id}/{uuid.uuid4().hex}.mp4"
+        result = await asyncio.to_thread(media.put_object, path, video, "video/mp4")
+        updates = {"clip_status": "ready", "clip_path": result["path"], "clip_title": data.get("title", ep["title"])[:90],
+                   "clip_hook": data.get("hook", ""), "clip_duration": round(cues[-1][1], 1) if cues else None}
+        await db.episodes.update_one({"episode_id": episode_id}, {"$set": updates})
+    except Exception as e:
+        logger.error(f"Clip failed for {episode_id}: {e}")
+        await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"clip_status": "failed", "clip_error": str(e)[:300]}})
+        return
+    yt = await db.integrations.find_one({"name": "youtube"})
+    if yt and youtube_client.credentials_configured():
+        try:
+            with tempfile.TemporaryDirectory() as d:
+                out = f"{d}/clip.mp4"
+                open(out, "wb").write(video)
+                vid = await asyncio.to_thread(youtube_client.upload_video, yt["refresh_token"], out,
+                                              f"{updates['clip_title']} #Shorts", f"{updates['clip_title']}\n\n{PODCAST_DESCRIPTION}\n\n#Shorts #WallStreet #Markets",
+                                              ["Shorts", "Wall Street", "markets", "AI", "stocks"])
+            await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"clip_shorts_url": f"https://youtube.com/shorts/{vid}"}})
+        except Exception as e:
+            logger.error(f"Shorts upload failed for {episode_id}: {e}")
+            await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"clip_shorts_error": str(e)[:300]}})
+
+@api_router.post("/briefings/{episode_id}/clip")
+async def create_briefing_clip(episode_id: str, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+    ep = await db.episodes.find_one({"episode_id": episode_id, "kind": "briefing"}, {"_id": 0, "clip_status": 1, "episode_id": 1})
+    if not ep:
+        raise HTTPException(404, "Briefing not found")
+    if ep.get("clip_status") == "processing":
+        raise HTTPException(409, "Clip is already being made")
+    await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"clip_status": "processing"}})
+    background_tasks.add_task(make_briefing_clip, episode_id)
+    return {"clip_status": "processing"}
+
+@api_router.get("/media/clips/{episode_id}.mp4")
+async def download_clip(episode_id: str, user: User = Depends(require_auth)):
+    ep = await db.episodes.find_one({"episode_id": episode_id, "clip_status": "ready"}, {"_id": 0, "clip_path": 1, "briefing_date": 1})
+    if not ep:
+        raise HTTPException(404, "Clip not found")
+    data, _ = await asyncio.to_thread(media.get_object, ep["clip_path"])
+    return Response(data, media_type="video/mp4",
+                    headers={"Content-Disposition": f'attachment; filename="wsi-briefing-clip-{ep.get("briefing_date", "")}.mp4"'})
+
+async def _earnings_preview(symbol: str, report: dict) -> dict:
+    key = f"{symbol}:{report['date']}"
+    existing = await db.earnings_previews.find_one({"key": key}, {"_id": 0})
+    if existing:
+        return existing
+    q, news, prof = await asyncio.gather(markets.quote(symbol), markets.company_news(symbol), markets.profile(symbol))
+    rev = report.get("revenueEstimate")
+    facts = (f"Company: {prof.get('name') or q.get('name') or symbol} ({symbol}), industry {prof.get('finnhubIndustry') or 'n/a'}.\n"
+             f"Reports: {report['date']} ({ {'bmo': 'before the open', 'amc': 'after the close'}.get(report.get('hour'), 'time TBD') }), fiscal Q{report.get('quarter')} {report.get('year')}.\n"
+             f"Consensus EPS estimate: {report.get('epsEstimate')}; revenue estimate: {f'${rev/1e9:.2f}B' if rev else 'n/a'}.\n"
+             f"Stock: {q.get('price')} ({q.get('pct') if q.get('pct') is None else round(q['pct'], 2)}% last session).\n"
+             "Recent headlines:\n" + "\n".join(f"- {n['headline']}" for n in news[:12]))
+    system = ("You write sharp earnings previews for THE WALL STREET INTELLIGENCE. Use only the facts provided; never invent "
+              "numbers or guidance. Neutral, not investment advice.")
+    prompt = ("Write the earnings preview. Return ONLY JSON: {\"headline\": \"max 12 words\", \"setup\": \"2-3 sentences\", "
+              "\"what_to_watch\": [\"3-5 short bullets\"], \"bull_case\": \"1-2 sentences\", \"bear_case\": \"1-2 sentences\"}\n\n" + facts)
+    data = _parse_llm_json(await generate_with_llm(system, prompt))
+    doc = {"key": key, "symbol": symbol, "date": report["date"], "hour": report.get("hour"),
+           "eps_estimate": report.get("epsEstimate"), "revenue_estimate": rev,
+           "headline": str(data.get("headline", "")), "setup": str(data.get("setup", "")),
+           "what_to_watch": [str(w) for w in (data.get("what_to_watch") or [])][:5],
+           "bull_case": str(data.get("bull_case", "")), "bear_case": str(data.get("bear_case", "")),
+           "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.earnings_previews.update_one({"key": key}, {"$setOnInsert": doc}, upsert=True)
+    return doc
+
+@api_router.get("/markets/earnings/{symbol}/preview")
+async def earnings_preview(symbol: str, user: User = Depends(require_auth)):
+    symbol = _clean_symbol(symbol)
+    report = next((e for e in await markets.earnings_week() if e["symbol"] == symbol), None)
+    if not report:
+        raise HTTPException(404, f"{symbol} has no earnings scheduled this week")
+    try:
+        return await _earnings_preview(symbol, report)
+    except Exception as e:
+        logger.error(f"Earnings preview {symbol} failed: {e}")
+        raise HTTPException(502, "Could not generate the preview — please try again")
+
+async def run_earnings_previews(run_key: str, base_url: str):
+    tomorrow = (datetime.now(NY) + timedelta(days=1)).date().isoformat()
+    sent = 0
+    try:
+        watched = set(markets.DEFAULT_WATCHLIST)
+        async for w in db.watchlists.find({}, {"_id": 0, "symbols": 1}):
+            watched |= set(w.get("symbols", []))
+        reports = {e["symbol"]: e for e in await markets.earnings_week() if e.get("date") == tomorrow and e["symbol"] in watched}
+        previews = {}
+        for sym, rep in reports.items():
+            try:
+                previews[sym] = await _earnings_preview(sym, rep)
+            except Exception as e:
+                logger.warning(f"Preview {sym} failed: {e}")
+        async for user in _member_recipients("earnings_email"):
+            doc = await db.watchlists.find_one({"user_id": user.user_id}, {"_id": 0})
+            mine = [previews[s] for s in (doc["symbols"] if doc else markets.DEFAULT_WATCHLIST) if s in previews]
+            if not mine or await db.alert_log.find_one({"user_id": user.user_id, "date": tomorrow, "kind": "earnings"}):
+                continue
+            inner = "".join(
+                f'<div style="border-top:1px solid #222;padding:16px 0"><p style="margin:0;font-weight:bold;font-size:16px">{html_escape(p["symbol"])} · {html_escape(p["headline"])}</p>'
+                f'<p style="color:#ccc;margin:8px 0">{html_escape(p["setup"])}</p>'
+                f'<ul style="padding-left:18px;margin:0;color:#ddd">' + "".join(f"<li>{html_escape(w)}</li>" for w in p["what_to_watch"]) + "</ul></div>"
+                for p in mine)
+            title = f"Reporting tomorrow: {', '.join(p['symbol'] for p in mine)}"
+            html = _email_shell("EARNINGS PREVIEW", title, inner, base_url, "Open full previews", "turned on earnings preview emails")
+            try:
+                await mailer.send_email(to=user.email, subject=title, html=html)
+                await db.alert_log.insert_one({"user_id": user.user_id, "date": tomorrow, "kind": "earnings", "sent_at": datetime.now(timezone.utc).isoformat()})
+                sent += 1
+            except mailer.EmailUnavailable as e:
+                logger.warning(f"Earnings email not sent to {user.user_id}: {e}")
+            await asyncio.sleep(0.5)
+        await _finish_run(run_key, "done", previews=list(previews), sent=sent)
+    except Exception as e:
+        logger.error(f"Earnings previews failed: {e}")
+        await _finish_run(run_key, "failed", error=str(e)[:300])
+
+@api_router.post("/cron/earnings-previews")
+async def cron_earnings_previews(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    try:
+        await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid body")
+    run_key = f"earnings-previews:{datetime.now(NY).date().isoformat()}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(run_earnings_previews, run_key, public_base(request))
+    return {"accepted": True}
 
 # ============== HEALTH CHECK ==============
 

@@ -23,19 +23,19 @@ const IndexCard = ({ q, i }) => (
   <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
     className="border border-white/10 bg-zinc-950 p-5" data-testid={`index-card-${q.symbol}`}>
     <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{q.name} · {q.symbol}</p>
-    <p className="text-3xl font-bold text-white font-mono mt-2">{fmtPrice(q.price)}</p>
+    <p className="text-2xl sm:text-3xl font-bold text-white font-mono mt-2 truncate">{fmtPrice(q.price)}</p>
     <p className={`font-mono text-sm mt-1 ${q.pct >= 0 ? 'text-white' : 'text-zinc-500'}`}>{q.change != null && (q.change >= 0 ? '+' : '')}{q.change?.toFixed(2)} ({fmtPct(q.pct)})</p>
   </motion.div>
 );
 
 const QuoteRow = ({ q, onOpen, onRemove }) => (
   <div className="flex items-center gap-3 py-3 border-b border-white/5 group" data-testid={`watch-row-${q.symbol}`}>
-    <button onClick={() => onOpen(q.symbol)} className="flex-1 flex items-center gap-3 text-left" data-testid={`open-company-${q.symbol}`}>
-      <span className="font-mono font-semibold text-white w-16">{q.symbol}</span>
-      <span className="text-sm text-zinc-400 flex-1 truncate">{q.name}</span>
+    <button onClick={() => onOpen(q.symbol)} className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3 text-left" data-testid={`open-company-${q.symbol}`}>
+      <span className="font-mono font-semibold text-white w-14 sm:w-16 shrink-0">{q.symbol}</span>
+      <span className="text-sm text-zinc-400 flex-1 truncate min-w-0">{q.name}</span>
       {q.exchange && <span className="text-[9px] uppercase tracking-widest text-zinc-500 border border-white/10 px-1.5 hidden sm:inline">{q.exchange}</span>}
-      <span className="font-mono text-white w-24 text-right">{fmtPrice(q.price)}</span>
-      <span className={`font-mono text-sm w-20 text-right ${q.pct >= 0 ? 'text-white' : 'text-zinc-500'}`}>{fmtPct(q.pct)}</span>
+      <span className="font-mono text-white w-20 sm:w-24 text-right shrink-0">{fmtPrice(q.price)}</span>
+      <span className={`font-mono text-sm w-16 sm:w-20 text-right shrink-0 ${q.pct >= 0 ? 'text-white' : 'text-zinc-500'}`}>{fmtPct(q.pct)}</span>
     </button>
     {onRemove && <button onClick={() => onRemove(q.symbol)} data-testid={`remove-watch-${q.symbol}`} className="text-zinc-600 hover:text-white transition-colors"><X className="w-4 h-4" /></button>}
   </div>
@@ -59,7 +59,7 @@ const NewsStream = () => {
   }, [source]);
   const sources = ['all', ...news.sources.filter((s) => s !== 'Finnhub' || news.finnhub_configured)];
   return (
-    <Card className="bg-card border-white/10" data-testid="news-stream">
+    <Card className="bg-card border-white/10 min-w-0" data-testid="news-stream">
       <CardHeader className="pb-2 space-y-3">
         <Title icon={Newspaper}>Live financial news</Title>
         <Tabs value={source} onValueChange={setSource}>
@@ -97,7 +97,7 @@ const Filings = ({ onExplain }) => {
           <a key={f.url} href={f.url} target="_blank" rel="noreferrer" data-testid={`filing-item-${i}`} className="block py-3 border-b border-white/5 hover:bg-white/[0.03] px-1">
             <div className="flex justify-between text-[10px] font-mono text-zinc-500"><span className="text-white">{f.form}</span><span>{f.filed?.slice(0, 16).replace('T', ' ')}</span></div>
             <div className="flex items-center justify-between gap-3 mt-1">
-              <p className="text-sm text-white">{f.company}</p>
+              <p className="text-sm text-white min-w-0 truncate">{f.company}</p>
               <ExplainButton onClick={() => onExplain(f.url)} testId={`explain-filing-${i}`} />
             </div>
             {f.items?.length > 0 && <p className="text-xs text-zinc-500 mt-1 truncate">{f.items.join(' · ')}</p>}
@@ -131,7 +131,7 @@ export default function Markets() {
 
   return (
     <DashboardLayout>
-      <div className="p-6 lg:p-8 border-b border-white/10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+      <div className="p-4 sm:p-6 lg:p-8 border-b border-white/10 flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl lg:text-3xl text-white" data-testid="markets-title">Markets & News</h1>
           <p className="text-zinc-400 mt-1">Live NYSE and Nasdaq prices, headlines and SEC filings</p>
@@ -142,19 +142,19 @@ export default function Markets() {
           <Button size="icon" variant="ghost" onClick={load} data-testid="markets-refresh-btn" className="text-zinc-400 hover:text-white"><RefreshCw className="w-4 h-4" /></Button>
         </div>
       </div>
-      <div className="p-6 lg:p-8 space-y-6">
+      <div className="p-4 sm:p-6 lg:p-8 space-y-6">
         <BriefingCard isAdmin={!!user?.is_admin} />
         {data && !data.configured && (
           <div className="border border-white/20 p-4 text-sm text-zinc-300" data-testid="finnhub-missing">Live prices switch on once the Finnhub key is added. Headlines and SEC filings are already live.</div>
         )}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{(data?.indexes || []).map((q, i) => <IndexCard key={q.symbol} q={q} i={i} />)}</div>
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6 min-w-0">
             <Card className="bg-card border-white/10" data-testid="watchlist">
-              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-4">
+              <CardHeader className="pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <Title>Your watchlist</Title>
-                <form onSubmit={add} className="flex gap-2">
-                  <Input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Add ticker (AMD)" data-testid="watchlist-input" className="bg-black border-white/10 h-9 w-44 font-mono text-white" />
+                <form onSubmit={add} className="flex gap-2 w-full sm:w-auto">
+                  <Input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Add ticker (AMD)" data-testid="watchlist-input" className="bg-black border-white/10 h-9 flex-1 sm:w-44 font-mono text-white" />
                   <Button type="submit" size="icon" data-testid="watchlist-add-btn" className="h-9 w-9 rounded-none bg-white text-black hover:bg-zinc-200"><Plus className="w-4 h-4" /></Button>
                 </form>
               </CardHeader>
@@ -163,7 +163,7 @@ export default function Markets() {
                 {(data?.watchlist || []).map((q) => <QuoteRow key={q.symbol} q={q} onOpen={setOpenSymbol} onRemove={remove} />)}
               </CardContent>
             </Card>
-            <div className="grid md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Movers title="Top gainers" icon={TrendingUp} list={data?.gainers || []} onOpen={setOpenSymbol} testId="top-gainers" />
               <Movers title="Top losers" icon={TrendingDown} list={data?.losers || []} onOpen={setOpenSymbol} testId="top-losers" />
             </div>
