@@ -50,19 +50,27 @@ def get_object(path: str) -> tuple:
 def parse_script(script: str, max_chars: int = 3800) -> list:
     """Return [(voice, text)] segments, merging consecutive lines of one speaker."""
     segments = []
-    for line in script.splitlines():
-        line = re.sub(r"^\s*\[\d{1,2}:\d{2}(:\d{2})?\]\s*", "", line).strip()
-        m = re.match(r"^\**([A-Z][A-Z .'-]+?)\**\s*:\s*(.+)$", line)
-        if not m:
-            continue
-        speaker, text = m.group(1).strip(), re.sub(r"\[[^\]]*\]", "", m.group(2)).strip()
-        if not text or speaker.startswith("AUDIO") or speaker.startswith("SFX"):
-            continue
-        voice = VOICE_MAP.get(speaker, "echo")
+    current = None
+
+    def push(voice, text):
         if segments and segments[-1][0] == voice and len(segments[-1][1]) + len(text) < max_chars:
             segments[-1] = (voice, segments[-1][1] + " " + text)
         else:
             segments.append((voice, text[:max_chars]))
+
+    for line in script.splitlines():
+        line = re.sub(r"^\s*\[\d{1,2}:\d{2}(:\d{2})?\]\s*", "", line).strip()
+        m = re.match(r"^\**([A-Z][A-Z .'-]+?)\**\s*:\s*(.*)$", line)
+        if m:
+            speaker, text = m.group(1).strip(), m.group(2)
+            current = None if speaker.startswith(("AUDIO", "SFX")) else VOICE_MAP.get(speaker, "echo")
+        elif current and line and not line.startswith("["):
+            text = line
+        else:
+            continue
+        text = re.sub(r"\[[^\]]*\]", "", text).strip()
+        if current and text:
+            push(current, text)
     return segments
 
 

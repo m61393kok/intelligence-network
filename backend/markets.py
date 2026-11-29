@@ -264,3 +264,37 @@ async def company_filings(symbol: str) -> list:
     except Exception as e:
         logger.warning(f"SEC company filings {symbol} failed: {e}")
         return []
+
+
+async def earnings_week() -> list:
+    async def load():
+        today = datetime.now(timezone.utc).date()
+        start = today - timedelta(days=today.weekday())
+        data = await finnhub_get("/calendar/earnings", {"from": str(start), "to": str(start + timedelta(days=6))})
+        return data.get("earningsCalendar", [])
+    try:
+        return await cached("earnings:week", 21600, load)
+    except Exception as e:
+        logger.warning(f"earnings calendar failed: {e}")
+        return []
+
+
+SEC_DOC_RE = re.compile(r"^https://www\.sec\.gov/Archives/edgar/data/\d+/[\w\-./]+$")
+
+
+async def filing_text(url: str, max_chars: int = 24000) -> str:
+    r = await _sec_get(url)
+    html = r.text
+    if url.endswith("-index.htm") or url.endswith("-index.html"):
+        links = re.findall(r'href="(?:/ix\?doc=)?(/Archives/edgar/data/[^"]+?\.htm)"', html, re.I)
+        docs = [l for l in links if "-index" not in l.lower()]
+        if not docs:
+            raise ValueError("Primary document not found")
+        html = (await _sec_get("https://www.sec.gov" + docs[0])).text
+    text = re.sub(r"(?is)<ix:header>.*?</ix:header>", " ", html)
+    text = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", text)
+    text = re.sub(r"(?s)<[^>]+>", " ", text)
+    text = re.sub(r"&nbsp;|&#160;", " ", text)
+    text = re.sub(r"&amp;", "&", text)
+    text = re.sub(r"\s+", " ", text).strip()
+    return text[:max_chars]

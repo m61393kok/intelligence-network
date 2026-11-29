@@ -9,6 +9,8 @@ import { motion } from 'framer-motion';
 import { Plus, X, Newspaper, FileText, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
 import { fmtPct, fmtPrice } from '../components/MarketTicker';
 import { CompanySheet, NewsRow } from '../components/markets/CompanySheet';
+import { AlertsPanel, BriefingCard, EarningsCard, ExplainButton, useExplainer } from '../components/markets/Automation';
+import { useAuth } from '../App';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const opts = { credentials: 'include' };
@@ -73,7 +75,7 @@ const NewsStream = () => {
   );
 };
 
-const Filings = () => {
+const Filings = ({ onExplain }) => {
   const [form, setForm] = useState('8-K');
   const [items, setItems] = useState([]);
   useEffect(() => {
@@ -94,7 +96,10 @@ const Filings = () => {
         {items.map((f, i) => (
           <a key={f.url} href={f.url} target="_blank" rel="noreferrer" data-testid={`filing-item-${i}`} className="block py-3 border-b border-white/5 hover:bg-white/[0.03] px-1">
             <div className="flex justify-between text-[10px] font-mono text-zinc-500"><span className="text-white">{f.form}</span><span>{f.filed?.slice(0, 16).replace('T', ' ')}</span></div>
-            <p className="text-sm text-white mt-1">{f.company}</p>
+            <div className="flex items-center justify-between gap-3 mt-1">
+              <p className="text-sm text-white">{f.company}</p>
+              <ExplainButton onClick={() => onExplain(f.url)} testId={`explain-filing-${i}`} />
+            </div>
             {f.items?.length > 0 && <p className="text-xs text-zinc-500 mt-1 truncate">{f.items.join(' · ')}</p>}
           </a>
         ))}
@@ -108,6 +113,8 @@ export default function Markets() {
   const [data, setData] = useState(null);
   const [symbol, setSymbol] = useState('');
   const [openSymbol, setOpenSymbol] = useState(null);
+  const { user } = useAuth();
+  const { explain, dialog } = useExplainer();
   const load = useCallback(() => fetch(`${API}/markets/overview`, opts).then((r) => r.json()).then(setData).catch(() => {}), []);
   useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
 
@@ -136,6 +143,7 @@ export default function Markets() {
         </div>
       </div>
       <div className="p-6 lg:p-8 space-y-6">
+        <BriefingCard isAdmin={!!user?.is_admin} />
         {data && !data.configured && (
           <div className="border border-white/20 p-4 text-sm text-zinc-300" data-testid="finnhub-missing">Live prices switch on once the Finnhub key is added. Headlines and SEC filings are already live.</div>
         )}
@@ -146,22 +154,27 @@ export default function Markets() {
               <CardHeader className="pb-2 flex flex-row items-center justify-between gap-4">
                 <Title>Your watchlist</Title>
                 <form onSubmit={add} className="flex gap-2">
-                  <Input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Add ticker e.g. AMD" data-testid="watchlist-input" className="bg-black border-white/10 h-9 w-40 font-mono text-white" />
+                  <Input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Add ticker (AMD)" data-testid="watchlist-input" className="bg-black border-white/10 h-9 w-44 font-mono text-white" />
                   <Button type="submit" size="icon" data-testid="watchlist-add-btn" className="h-9 w-9 rounded-none bg-white text-black hover:bg-zinc-200"><Plus className="w-4 h-4" /></Button>
                 </form>
               </CardHeader>
-              <CardContent>{(data?.watchlist || []).map((q) => <QuoteRow key={q.symbol} q={q} onOpen={setOpenSymbol} onRemove={remove} />)}</CardContent>
+              <CardContent>
+                <AlertsPanel />
+                {(data?.watchlist || []).map((q) => <QuoteRow key={q.symbol} q={q} onOpen={setOpenSymbol} onRemove={remove} />)}
+              </CardContent>
             </Card>
             <div className="grid md:grid-cols-2 gap-6">
               <Movers title="Top gainers" icon={TrendingUp} list={data?.gainers || []} onOpen={setOpenSymbol} testId="top-gainers" />
               <Movers title="Top losers" icon={TrendingDown} list={data?.losers || []} onOpen={setOpenSymbol} testId="top-losers" />
             </div>
-            <Filings />
+            <EarningsCard refreshKey={(data?.watchlist || []).map((q) => q.symbol).join(',')} />
+            <Filings onExplain={explain} />
           </div>
           <NewsStream />
         </div>
       </div>
-      <CompanySheet symbol={openSymbol} onClose={() => setOpenSymbol(null)} />
+      <CompanySheet symbol={openSymbol} onClose={() => setOpenSymbol(null)} onExplain={explain} />
+      {dialog}
     </DashboardLayout>
   );
 }

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '../ui/sheet';
 import { ExternalLink, FileText, Loader2 } from 'lucide-react';
 import { fmtPct, fmtPrice } from '../MarketTicker';
+import { ExplainButton } from './Automation';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export const timeAgo = (ts) => {
@@ -20,7 +21,7 @@ export const NewsRow = ({ item, testId }) => (
   </a>
 );
 
-export const CompanySheet = ({ symbol, onClose }) => {
+export const CompanySheet = ({ symbol, onClose, onExplain }) => {
   const [data, setData] = useState(null);
   useEffect(() => {
     if (!symbol) return;
@@ -47,7 +48,10 @@ export const CompanySheet = ({ symbol, onClose }) => {
                 <a key={f.url} href={f.url} target="_blank" rel="noreferrer" data-testid="company-filing"
                   className="flex items-center justify-between py-2 border-b border-white/5 text-sm text-white hover:underline">
                   <span className="flex items-center gap-2"><FileText className="w-4 h-4" />{f.form}</span>
-                  <span className="font-mono text-xs text-zinc-500">{f.filed}</span>
+                  <span className="flex items-center gap-3">
+                    <span className="font-mono text-xs text-zinc-500">{f.filed}</span>
+                    {onExplain && <ExplainButton onClick={() => onExplain(f.url)} testId={`company-explain-${f.form}-${f.filed}`} />}
+                  </span>
                 </a>
               )) : <p className="text-sm text-zinc-500">No recent filings found.</p>}
             </section>

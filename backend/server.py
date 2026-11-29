@@ -1222,6 +1222,283 @@ async def company_detail(symbol: str, user: User = Depends(require_auth)):
     return {"quote": q, "profile": {k: prof.get(k) for k in ("name", "exchange", "finnhubIndustry", "marketCapitalization", "weburl", "logo")},
             "news": news, "filings": filings}
 
+# ============== AUTOMATION: BRIEFINGS, ALERTS, EARNINGS, EXPLAINERS ==============
+import hmac
+from html import escape as html_escape
+from zoneinfo import ZoneInfo
+from pymongo.errors import DuplicateKeyError
+import mailer
+
+NY = ZoneInfo("America/New_York")
+BRIEFING_SLOTS = {"briefing-0830": ("Market Open Briefing", 650), "briefing-0900": ("Pre-Bell Update", 380)}
+ALERT_THRESHOLD = 5.0
+
+def _parse_llm_json(text: str):
+    s = text.strip()
+    if s.startswith("```"):
+        s = s.split("```")[1]
+        s = s[4:] if s.startswith("json") else s
+    return json.loads(s[s.find("{"): s.rfind("}") + 1])
+
+def _check_cron(request: Request):
+    secret = os.environ.get("WEBHOOK_CRON_SECRET", "")
+    auth = request.headers.get("authorization", "")
+    token = auth[7:] if auth.lower().startswith("bearer ") else ""
+    if not secret or not token or not hmac.compare_digest(token, secret):
+        raise HTTPException(401, "Unauthorized")
+
+async def _claim_run(key: str) -> bool:
+    try:
+        await db.automation_runs.insert_one({"key": key, "status": "running", "started_at": datetime.now(timezone.utc).isoformat()})
+        return True
+    except DuplicateKeyError:
+        return False
+
+async def _finish_run(key: str, status: str, **extra):
+    await db.automation_runs.update_one({"key": key}, {"$set": {"status": status, "finished_at": datetime.now(timezone.utc).isoformat(), **extra}})
+
+async def run_briefing(slot: str, run_key: str):
+    title_prefix, words = BRIEFING_SLOTS[slot]
+    ny_now = datetime.now(NY)
+    try:
+        heads, idx, universe, earnings = await asyncio.gather(
+            markets.headlines("all", 18), markets.quotes([i["symbol"] for i in markets.INDEXES]),
+            markets.quotes(list(markets.UNIVERSE.keys())), markets.earnings_week())
+        priced = sorted([q for q in universe if q.get("pct") is not None], key=lambda q: q["pct"], reverse=True)
+        today_earn = [e for e in earnings if e.get("date") == ny_now.date().isoformat() and e["symbol"] in markets.UNIVERSE]
+        fmt = lambda q: f"{q['symbol']} ({q['name']}) {q['price']} ({q['pct']:+.2f}%)" if q.get("pct") is not None else q["symbol"]
+        context = (f"Date: {ny_now:%A, %B %d, %Y}, {ny_now:%I:%M %p} New York time.\n"
+                   f"Index ETFs at last close: {'; '.join(fmt(q) for q in idx)}\n"
+                   f"Biggest movers last session: {'; '.join(fmt(q) for q in priced[:4])} | laggards: {'; '.join(fmt(q) for q in priced[-3:])}\n"
+                   f"Earnings today: {', '.join(e['symbol'] + ' (' + (e.get('hour') or 'tbd') + ')' for e in today_earn) or 'none among tracked names'}\n"
+                   "Headlines:\n" + "\n".join(f"- [{h['source']}] {h['headline']}" for h in heads))
+        system = ("You write tight, authoritative pre-market briefings for THE WALL STREET INTELLIGENCE podcast, hosted by "
+                  "ALEX MERCER (calm strategic analyst) and SOPHIE KADE (sharp, provocative analyst). Use only facts in the provided "
+                  "data; never invent prices or numbers. No investment advice.")
+        user_msg = (f"Write the {title_prefix} for this morning, about {words} words of spoken dialogue.\n{context}\n\n"
+                    "Every spoken line must start with 'ALEX MERCER:' or 'SOPHIE KADE:' on its own line. Open with the show name, "
+                    "cover what moved, the 3 stories that matter before the 9:30 bell, and what to watch today. "
+                    'Return ONLY JSON: {"title": "...", "summary": "one-sentence summary", "script": "..."}')
+        data = _parse_llm_json(await generate_with_llm(system, user_msg))
+        episode = Episode(title=f"{title_prefix} · {ny_now:%b %d}: {data['title']}"[:180], full_script=data["script"],
+                          status="draft", created_by="autopilot").model_dump()
+        episode.update(created_at=episode["created_at"].isoformat(), kind="briefing", slot=slot,
+                       briefing_date=ny_now.date().isoformat(), summary=data.get("summary", ""), audio_status="processing")
+        await db.episodes.insert_one(episode)
+        await _produce_audio(episode["episode_id"])
+        ep = await db.episodes.find_one({"episode_id": episode["episode_id"]}, {"_id": 0})
+        if ep.get("audio_status") != "ready":
+            raise RuntimeError(ep.get("audio_error") or "audio failed")
+        now = datetime.now(timezone.utc).isoformat()
+        await db.episodes.update_one({"episode_id": ep["episode_id"]}, {"$set": {
+            "in_feed": True, "feed_published_at": now, "status": "published", "publish_platforms": ["Spotify", "Apple Podcasts"]}})
+        await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
+            "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
+            "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})
+        await _finish_run(run_key, "done", episode_id=ep["episode_id"])
+    except Exception as e:
+        logger.error(f"Briefing {slot} failed: {e}")
+        await _finish_run(run_key, "failed", error=str(e)[:300])
+
+def _slot_for_now(schedule_id: Optional[str]) -> str:
+    if schedule_id in BRIEFING_SLOTS:
+        return schedule_id
+    return "briefing-0830" if datetime.now(NY).hour < 9 else "briefing-0900"
+
+@api_router.post("/cron/briefing")
+async def cron_briefing(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    try:
+        envelope = await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid body")
+    slot = _slot_for_now((envelope or {}).get("schedule_id"))
+    status = await markets.market_status()
+    if status.get("holiday"):
+        return {"accepted": False, "reason": f"market holiday: {status['holiday']}"}
+    run_key = f"{slot}:{datetime.now(NY).date().isoformat()}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(run_briefing, slot, run_key)
+    return {"accepted": True, "slot": slot}
+
+class BriefingRunRequest(BaseModel):
+    slot: str = "briefing-0830"
+
+@api_router.post("/briefings/run")
+async def run_briefing_now(req: BriefingRunRequest, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+    if req.slot not in BRIEFING_SLOTS:
+        raise HTTPException(400, "Unknown briefing slot")
+    if await db.automation_runs.find_one({"key": {"$regex": "^manual-"}, "status": "running"}):
+        raise HTTPException(409, "A briefing is already being recorded")
+    run_key = f"manual-{req.slot}:{uuid.uuid4().hex[:8]}"
+    await _claim_run(run_key)
+    background_tasks.add_task(run_briefing, req.slot, run_key)
+    return {"accepted": True, "run_key": run_key}
+
+@api_router.get("/briefings")
+async def list_briefings(limit: int = 10, user: User = Depends(require_auth)):
+    items = await db.episodes.find({"kind": "briefing"}, {"_id": 0, "full_script": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    running = await db.automation_runs.count_documents({"key": {"$regex": "briefing"}, "status": "running"})
+    return {"briefings": items, "recording": running > 0}
+
+# ---- Price alerts ----
+
+class AlertSettings(BaseModel):
+    enabled: bool
+
+@api_router.get("/alerts/settings")
+async def get_alert_settings(user: User = Depends(require_auth)):
+    access = await get_access(user)
+    doc = await db.alert_settings.find_one({"user_id": user.user_id}, {"_id": 0})
+    return {"enabled": bool(doc and doc.get("enabled")), "eligible": access["has_vault_access"],
+            "threshold": ALERT_THRESHOLD, "email": user.email}
+
+@api_router.put("/alerts/settings")
+async def put_alert_settings(req: AlertSettings, user: User = Depends(require_auth)):
+    if req.enabled and not (await get_access(user))["has_vault_access"]:
+        raise HTTPException(403, "Price alerts are a member benefit")
+    await db.alert_settings.update_one({"user_id": user.user_id}, {"$set": {"user_id": user.user_id, "enabled": req.enabled}}, upsert=True)
+    return {"enabled": req.enabled}
+
+def _alert_email(name: str, movers: list, base_url: str, preview: bool) -> tuple:
+    rows = "".join(
+        f'<tr><td style="padding:10px 8px;border-bottom:1px solid #222;font-weight:bold">{html_escape(q["symbol"])}</td>'
+        f'<td style="padding:10px 8px;border-bottom:1px solid #222;color:#aaa">{html_escape(str(q.get("name") or ""))}</td>'
+        f'<td style="padding:10px 8px;border-bottom:1px solid #222;text-align:right">{q["price"]:,.2f}</td>'
+        f'<td style="padding:10px 8px;border-bottom:1px solid #222;text-align:right;font-weight:bold">{q["pct"]:+.2f}%</td></tr>'
+        for q in movers)
+    big = [q for q in movers if abs(q["pct"]) >= ALERT_THRESHOLD]
+    subject = (f"{len(big)} watchlist stock{'s' if len(big) != 1 else ''} moved 5%+ today" if big
+               else "Your watchlist today (preview)")
+    intro = ("These watchlist stocks moved 5% or more in today's session." if big
+             else "None of your watchlist stocks moved 5% or more today. Here is how they closed.")
+    html = (f'<table role="presentation" width="100%" style="background:#000"><tr><td style="padding:32px;font-family:Arial,sans-serif;color:#fff">'
+            f'<p style="font-size:11px;letter-spacing:3px;color:#888;margin:0 0 8px">THE WALL STREET INTELLIGENCE · PRICE ALERTS</p>'
+            f'<h1 style="font-size:22px;margin:0 0 16px">{html_escape(subject)}</h1>'
+            f'<p style="color:#ccc">Hi {html_escape(name)}, {intro}</p>'
+            f'<table role="presentation" width="100%" style="border-collapse:collapse;color:#fff;font-size:14px">{rows}</table>'
+            f'<p style="margin-top:24px"><a href="{html_escape(base_url)}/markets" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">Open Markets &amp; News</a></p>'
+            f'<p style="font-size:11px;color:#666;margin-top:24px">Sent by THE WALL STREET INTELLIGENCE because you turned on price alerts. '
+            f'Turn them off any time on the Markets page. Not investment advice.</p></td></tr></table>')
+    return subject, html
+
+async def _user_movers(user_id: str) -> list:
+    doc = await db.watchlists.find_one({"user_id": user_id}, {"_id": 0})
+    symbols = doc["symbols"] if doc else list(markets.DEFAULT_WATCHLIST)
+    quotes_ = [q for q in await markets.quotes(symbols) if q.get("pct") is not None and q.get("price")]
+    return sorted(quotes_, key=lambda q: abs(q["pct"]), reverse=True)
+
+async def run_price_alerts(run_key: str, base_url: str):
+    date = datetime.now(NY).date().isoformat()
+    sent = 0
+    try:
+        async for setting in db.alert_settings.find({"enabled": True}, {"_id": 0}):
+            user_doc = await db.users.find_one({"user_id": setting["user_id"]}, {"_id": 0})
+            if not user_doc or await db.alert_log.find_one({"user_id": setting["user_id"], "date": date, "kind": "daily"}):
+                continue
+            user = User(**user_doc)
+            if not (await get_access(user))["has_vault_access"]:
+                continue
+            big = [q for q in await _user_movers(user.user_id) if abs(q["pct"]) >= ALERT_THRESHOLD]
+            if not big:
+                continue
+            subject, html = _alert_email(user.name, big, base_url, preview=False)
+            try:
+                await mailer.send_email(to=user.email, subject=subject, html=html)
+                await db.alert_log.insert_one({"user_id": user.user_id, "date": date, "kind": "daily", "symbols": [q["symbol"] for q in big],
+                                               "sent_at": datetime.now(timezone.utc).isoformat()})
+                sent += 1
+            except mailer.EmailUnavailable as e:
+                logger.warning(f"Alert email not sent to {user.user_id}: {e}")
+            await asyncio.sleep(1)
+        await _finish_run(run_key, "done", sent=sent)
+    except Exception as e:
+        logger.error(f"Price alerts failed: {e}")
+        await _finish_run(run_key, "failed", error=str(e)[:300], sent=sent)
+
+@api_router.post("/cron/price-alerts")
+async def cron_price_alerts(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    try:
+        await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid body")
+    run_key = f"price-alerts:{datetime.now(NY).date().isoformat()}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(run_price_alerts, run_key, public_base(request))
+    return {"accepted": True}
+
+@api_router.post("/alerts/preview")
+async def send_alert_preview(request: Request, user: User = Depends(require_auth)):
+    if not (await get_access(user))["has_vault_access"]:
+        raise HTTPException(403, "Price alerts are a member benefit")
+    since = (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat()
+    if await db.alert_log.find_one({"user_id": user.user_id, "kind": "preview", "sent_at": {"$gt": since}}):
+        raise HTTPException(429, "A preview was just sent — check your inbox")
+    movers = await _user_movers(user.user_id)
+    if not movers:
+        raise HTTPException(503, "Live prices are unavailable right now")
+    subject, html = _alert_email(user.name, movers, public_base(request), preview=True)
+    try:
+        await mailer.send_email(to=user.email, subject=subject, html=html)
+    except mailer.EmailUnavailable:
+        raise HTTPException(503, "Email is temporarily unavailable")
+    await db.alert_log.insert_one({"user_id": user.user_id, "kind": "preview", "date": datetime.now(NY).date().isoformat(),
+                                   "sent_at": datetime.now(timezone.utc).isoformat()})
+    return {"sent": True, "to": user.email}
+
+# ---- Earnings & filing explainers ----
+
+@api_router.get("/markets/earnings")
+async def watchlist_earnings(user: User = Depends(require_auth)):
+    watch = set(await _watchlist(user))
+    items = [e for e in await markets.earnings_week() if e["symbol"] in watch]
+    return {"items": sorted(items, key=lambda e: (e["date"], e.get("hour") or "")), "watchlist": sorted(watch)}
+
+class ExplainRequest(BaseModel):
+    url: str
+
+@api_router.post("/markets/filings/explain")
+async def explain_filing(req: ExplainRequest, user: User = Depends(require_auth)):
+    url = req.url.strip()
+    if not markets.SEC_DOC_RE.match(url):
+        raise HTTPException(400, "Only SEC EDGAR filing links can be explained")
+    cached_doc = await db.filing_explainers.find_one({"url": url}, {"_id": 0})
+    if cached_doc:
+        return cached_doc
+    if not is_admin(user):
+        today = datetime.now(NY).date().isoformat()
+        used = await db.explain_log.count_documents({"user_id": user.user_id, "date": today})
+        if used >= 25:
+            raise HTTPException(429, "Daily explainer limit reached — try again tomorrow")
+    try:
+        text = await markets.filing_text(url)
+    except Exception as e:
+        logger.warning(f"Filing fetch failed {url}: {e}")
+        raise HTTPException(502, "Could not read this filing from the SEC right now")
+    system = ("You explain SEC filings to smart non-lawyers in plain English for THE WALL STREET INTELLIGENCE. "
+              "Be accurate, concise and neutral. Only use facts in the filing. Not investment advice.")
+    prompt = ("Explain this SEC filing. Return ONLY JSON with keys: headline (max 14 words), form, company, "
+              "what_happened (2-3 sentences), why_it_matters (2-3 sentences), key_numbers (list of up to 5 short strings, "
+              "empty if none), takeaway (one sentence).\n\nFILING TEXT:\n" + text)
+    try:
+        data = _parse_llm_json(await generate_with_llm(system, prompt))
+    except Exception as e:
+        logger.error(f"Explainer LLM failed: {e}")
+        raise HTTPException(502, "Could not generate the explainer — please try again")
+    doc = {"url": url, "headline": str(data.get("headline", "")), "form": str(data.get("form", "")),
+           "company": str(data.get("company", "")), "what_happened": str(data.get("what_happened", "")),
+           "why_it_matters": str(data.get("why_it_matters", "")),
+           "key_numbers": [str(k) for k in (data.get("key_numbers") or [])][:5],
+           "takeaway": str(data.get("takeaway", "")), "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.filing_explainers.update_one({"url": url}, {"$setOnInsert": doc}, upsert=True)
+    await db.explain_log.insert_one({"user_id": user.user_id, "url": url, "date": datetime.now(NY).date().isoformat()})
+    return doc
+
 # ============== HEALTH CHECK ==============
 
 @api_router.get("/")
@@ -1245,6 +1522,8 @@ app.add_middleware(
 
 @app.on_event("startup")
 async def recover_interrupted_jobs():
+    await db.automation_runs.create_index("key", unique=True)
+    await db.automation_runs.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Interrupted by a server restart"}})
     await db.episodes.update_many({"audio_status": "processing"},
                                   {"$set": {"audio_status": "failed", "audio_error": "Interrupted by a server restart — please re-record"}})
     async for rec in db.publish_queue.find({"status": "publishing"}, {"_id": 0}):
