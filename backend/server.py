@@ -1639,6 +1639,8 @@ async def _earnings_preview(symbol: str, report: dict) -> dict:
 @api_router.get("/markets/earnings/{symbol}/preview")
 async def earnings_preview(symbol: str, user: User = Depends(require_auth)):
     symbol = _clean_symbol(symbol)
+    if symbol not in await _watchlist(user):
+        raise HTTPException(403, "Add this stock to your watchlist to see its earnings preview")
     report = next((e for e in await markets.earnings_week() if e["symbol"] == symbol), None)
     if not report:
         raise HTTPException(404, f"{symbol} has no earnings scheduled this week")

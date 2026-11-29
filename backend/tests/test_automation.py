@@ -120,7 +120,9 @@ class TestAlerts:
             requests.put(f"{API}/alerts/settings", json={"enabled": orig}, headers=PAY, timeout=20)
 
     def test_put_invalid_body_422(self):
-        assert requests.put(f"{API}/alerts/settings", json={}, headers=PAY, timeout=20).status_code == 422
+        # partial updates: {} is a no-op (200); non-bool value is 422
+        assert requests.put(f"{API}/alerts/settings", json={}, headers=PAY, timeout=20).status_code == 200
+        assert requests.put(f"{API}/alerts/settings", json={"enabled": "maybe"}, headers=PAY, timeout=20).status_code == 422
 
 
 # ---- Earnings ----

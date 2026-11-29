@@ -33,7 +33,7 @@ const QuoteRow = ({ q, onOpen, onRemove }) => (
     <button onClick={() => onOpen(q.symbol)} className="flex-1 min-w-0 flex items-center gap-2 sm:gap-3 text-left" data-testid={`open-company-${q.symbol}`}>
       <span className="font-mono font-semibold text-white w-14 sm:w-16 shrink-0">{q.symbol}</span>
       <span className="text-sm text-zinc-400 flex-1 truncate min-w-0">{q.name}</span>
-      {q.exchange && <span className="text-[9px] uppercase tracking-widest text-zinc-500 border border-white/10 px-1.5 hidden sm:inline">{q.exchange}</span>}
+      {q.exchange && <span className="text-[9px] uppercase tracking-widest text-zinc-500 border border-white/10 px-1.5 hidden md:inline shrink-0">{q.exchange}</span>}
       <span className="font-mono text-white w-20 sm:w-24 text-right shrink-0">{fmtPrice(q.price)}</span>
       <span className={`font-mono text-sm w-16 sm:w-20 text-right shrink-0 ${q.pct >= 0 ? 'text-white' : 'text-zinc-500'}`}>{fmtPct(q.pct)}</span>
     </button>
@@ -163,7 +163,7 @@ export default function Markets() {
                 {(data?.watchlist || []).map((q) => <QuoteRow key={q.symbol} q={q} onOpen={setOpenSymbol} onRemove={remove} />)}
               </CardContent>
             </Card>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
               <Movers title="Top gainers" icon={TrendingUp} list={data?.gainers || []} onOpen={setOpenSymbol} testId="top-gainers" />
               <Movers title="Top losers" icon={TrendingDown} list={data?.losers || []} onOpen={setOpenSymbol} testId="top-losers" />
             </div>

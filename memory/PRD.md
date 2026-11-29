@@ -169,8 +169,16 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Filing explainers: POST /api/markets/filings/explain (SEC EDGAR URLs only), plain-English JSON summary cached in filing_explainers, 25/day per non-admin user
 - Test user test-pay-user email changed to delivered@resend.dev
 
+### Nov 29, 2026 - Mobile Markets, Briefing Clips, Earnings Previews, Briefing Email
+- Markets page mobile layout (min-w-0 grids, wrapping watchlist header, main pt-14 under hamburger), EPS 2 decimals
+- Briefing clips: after each briefing, LLM picks strongest moment -> 70-80 word 2-host clip -> TTS -> 1080x1920 MP4 (cover art, hook, 3-word ASS captions, bundled FreeSansBold font) stored in object storage; download /api/media/clips/{id}.mp4; auto-upload to YouTube Shorts when YouTube connected; admin "Make 30-second clip"
+- Earnings previews: AI preview (setup, what to watch, bull/bear) cached in earnings_previews; on-demand Preview button in Earnings card; cron earnings-previews 6pm ET Sun-Thu emails opted-in members for watchlist stocks reporting tomorrow
+- Morning briefing email (8:30 slot, cron runs only) to opted-in members: title, summary, top 5 headlines (text only), Play link to app
+- Alert settings: enabled (price), briefing_email, earnings_email; httpx logs silenced (Finnhub token leak in logs)
+- crons.yml now 4 entries
+
 ## Backlog
-- P1: Markets page mobile horizontal overflow (min-w-0 on grid children, wrap watchlist header); hamburger overlaps title
+- P2: Round EPS in earnings-preview LLM facts; briefing email deep link to episode; cap /api/briefings limit; hamburger backdrop on scroll; 'No decliners today' empty text; has_preview badge
 - P2: Preview email label, skip weekend manual cron briefings, round EPS, button-inside-link in CompanySheet, split server.py automation module
 - P1: Markets UI polish: watchlist input width, duplicate row testids across lists, error state when overview fails; validate DELETE watchlist symbol
 - P0: User adds YouTube Google Cloud keys, connects channel, test real upload

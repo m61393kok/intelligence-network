@@ -1,0 +1,44 @@
+{
+  "summary": "Tested mobile Markets layout, briefing clips, the three email switches, earnings previews, the earnings cron and crons.yml, plus a Markets regression. Backend: 52/52 pytest pass. One old test (test_put_invalid_body_422) was out of date after the move to partial updates, so I updated it. Frontend: all requested flows work for free, member and admin users. The iteration_6 mobile overflow is fixed: scrollWidth equals the viewport at 390px and at 768px. A few small layout issues remain (listed below). I did not trigger a new clip or a new briefing (cost limit). The morning briefing email was checked by code review only. YouTube Shorts upload cannot be tested because no YouTube keys are connected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/markets/earnings/{symbol}/preview", "issue": "Any signed-in user, including free users, can trigger an LLM preview for any symbol on the full Finnhub earnings calendar for the week (often hundreds of tickers). There is no watchlist or membership check and no daily limit, unlike the filing explainer's 25/day cap. This is a cost-abuse risk. Limit it to the user's watchlist or the tracked universe, or add a per-user daily cap for symbols that have no cached preview."},
+      {"endpoint": "_earnings_preview (LLM facts)", "issue": "The raw epsEstimate is passed to the LLM, so the preview text says 'EPS of 3.4717' while the UI shows 3.47. Round to 2 decimals in the facts string."},
+      {"endpoint": "_send_briefing_emails", "issue": "The 'Play the briefing' button links to /markets, not to the episode or audio. This is acceptable, but a deep link would better match 'play link'. Verified by code review only. It sends only for briefing-0830 runs that are not manual and have a base_url, with a per-user, per-day dedupe in alert_log."},
+      {"endpoint": "GET /api/briefings", "issue": "The limit query parameter has no upper bound."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Top gainers card (768px tablet)", "issue": "At 768px the two-column movers grid is too narrow. The % change column runs about 21px past the card's right border (span right 393px vs card right 372px). It is visibly outside the card.", "selector": "[data-testid='top-gainers'] QuoteRow pct span", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Markets mobile 390px – Earnings card", "issues": ["In the CRM row, the date and time text is squeezed into a narrow column that wraps one word per line ('Wed, / Dec / 2 · / After / close'). The EPS text and Preview button take the rest of the width. Stack the date on its own line on mobile, or let the EPS and button wrap."]},
+      {"screen": "Markets mobile/tablet – fixed hamburger", "issues": ["The mobile-menu-toggle is fixed with no backdrop. When scrolling it sits over content such as the index card labels and the first watchlist or mover ticker. It does not cover the 'Markets & News' title at the top (title y=72, button bottom y=54)."]},
+      {"screen": "Top losers card", "issues": ["Shows 'No data yet' when every tracked stock is up. Better text: 'No decliners today'."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_clips_earnings_emails.py", "/app/backend/tests/test_automation.py", "/app/test_reports/pytest/pytest_iter7.xml"],
+  "action_items": [
+    "Fix the Top gainers/losers % column overflowing the card at 768px (add min-w-0 and shrink or truncate the name or exchange columns, or use a single column below lg)",
+    "Earnings row on mobile: stack the date on its own line so it does not wrap one word per line",
+    "Add a watchlist or membership check, or a daily cap, to GET /api/markets/earnings/{symbol}/preview to stop unlimited LLM generation",
+    "Round the EPS estimate passed to the earnings preview LLM",
+    "Optional: give the fixed mobile hamburger a background, or put it in a sticky top bar"
+  ],
+  "critical_code_review_comments": [
+    "earnings_preview has no access or rate limit and its symbol space is the whole earnings calendar (cost risk)",
+    "The PreviewDialog shows the raw ISO date (2026-12-02) while the card shows a formatted date",
+    "The has_preview flag is returned by the API but not used in the UI (it could show a 'preview ready' badge)",
+    "server.py is 1739 lines; split the automation, clips and earnings code into modules"
+  ],
+  "updated_files": ["/app/backend/tests/test_clips_earnings_emails.py (new)", "/app/backend/tests/test_automation.py (old test_put_invalid_body_422 now expects 200 for {} and 422 for a non-bool value)"],
+  "success_rate": {"backend": "100% (52/52)", "frontend": "95% (all flows pass; 1 tablet layout overflow and minor mobile design issues)"},
+  "seed_data_creation": "None. CRM earnings preview was already cached (no new LLM call). Temporarily added and removed AMD on test_pay_token's watchlist. Toggled each of the 3 switches and restored them to true. Sent one price alert preview email to delivered@resend.dev (Resend test inbox).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Clip exists only for briefing 95bc131b (Market Open, latest). edaf3c09 (Pre-Bell) has no clip, so the clip endpoint returns 404 for it. Do not POST /briefings/{id}/clip unless needed (LLM+TTS, ~45s). The earnings-previews cron already ran today, so calls return duplicate:true. Member watchlist: AAPL, NVDA, MSFT, JPM, GS, TSLA, CRM. CRM reports 2026-12-02 amc, EPS est 3.4717. Free user's watchlist has no reporting symbols, so it shows no preview buttons. The news tabs have testids news-source-*.",
+  "rca of the issue": "The Top gainers overflow happens because the movers grid is 2 columns at md width (about 372px cards). QuoteRow's fixed-width symbol, name, exchange badge, price and pct columns do not shrink, so the pct span overflows."
+}

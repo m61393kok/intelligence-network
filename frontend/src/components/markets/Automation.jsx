@@ -121,7 +121,7 @@ export const EarningsCard = ({ refreshKey }) => {
         {items === null ? <p className="text-xs text-zinc-500">Loading…</p> : items.length ? items.map((e) => (
           <div key={`${e.symbol}-${e.date}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 border-b border-white/5 text-sm" data-testid={`earnings-row-${e.symbol}`}>
             <span className="font-mono font-semibold text-white w-16">{e.symbol}</span>
-            <span className="text-zinc-300 flex-1">{new Date(`${e.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · {hour(e.hour)}</span>
+            <span className="text-zinc-300 flex-1 min-w-[160px]">{new Date(`${e.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · {hour(e.hour)}</span>
             <span className="font-mono text-xs text-zinc-400">EPS est {e.epsEstimate != null ? e.epsEstimate.toFixed(2) : '—'}{e.epsActual != null && ` · act ${e.epsActual}`}</span>
             {e.epsActual == null && <ExplainButton onClick={() => openPreview(e.symbol)} testId={`earnings-preview-btn-${e.symbol}`} label="Preview" />}
           </div>
