@@ -1,0 +1,167 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import DashboardLayout from '../components/layout/DashboardLayout';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { Input } from '../components/ui/input';
+import { Button } from '../components/ui/button';
+import { toast } from 'sonner';
+import { motion } from 'framer-motion';
+import { Plus, X, Newspaper, FileText, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
+import { fmtPct, fmtPrice } from '../components/MarketTicker';
+import { CompanySheet, NewsRow } from '../components/markets/CompanySheet';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const opts = { credentials: 'include' };
+
+const Title = ({ icon: Icon, children }) => (
+  <CardTitle className="text-white uppercase tracking-[0.2em] text-xs flex items-center gap-2">{Icon && <Icon className="w-4 h-4" />}{children}</CardTitle>
+);
+
+const IndexCard = ({ q, i }) => (
+  <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }}
+    className="border border-white/10 bg-zinc-950 p-5" data-testid={`index-card-${q.symbol}`}>
+    <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{q.name} · {q.symbol}</p>
+    <p className="text-3xl font-bold text-white font-mono mt-2">{fmtPrice(q.price)}</p>
+    <p className={`font-mono text-sm mt-1 ${q.pct >= 0 ? 'text-white' : 'text-zinc-500'}`}>{q.change != null && (q.change >= 0 ? '+' : '')}{q.change?.toFixed(2)} ({fmtPct(q.pct)})</p>
+  </motion.div>
+);
+
+const QuoteRow = ({ q, onOpen, onRemove }) => (
+  <div className="flex items-center gap-3 py-3 border-b border-white/5 group" data-testid={`watch-row-${q.symbol}`}>
+    <button onClick={() => onOpen(q.symbol)} className="flex-1 flex items-center gap-3 text-left" data-testid={`open-company-${q.symbol}`}>
+      <span className="font-mono font-semibold text-white w-16">{q.symbol}</span>
+      <span className="text-sm text-zinc-400 flex-1 truncate">{q.name}</span>
+      {q.exchange && <span className="text-[9px] uppercase tracking-widest text-zinc-500 border border-white/10 px-1.5 hidden sm:inline">{q.exchange}</span>}
+      <span className="font-mono text-white w-24 text-right">{fmtPrice(q.price)}</span>
+      <span className={`font-mono text-sm w-20 text-right ${q.pct >= 0 ? 'text-white' : 'text-zinc-500'}`}>{fmtPct(q.pct)}</span>
+    </button>
+    {onRemove && <button onClick={() => onRemove(q.symbol)} data-testid={`remove-watch-${q.symbol}`} className="text-zinc-600 hover:text-white transition-colors"><X className="w-4 h-4" /></button>}
+  </div>
+);
+
+const Movers = ({ title, icon, list, onOpen, testId }) => (
+  <Card className="bg-card border-white/10" data-testid={testId}>
+    <CardHeader className="pb-2"><Title icon={icon}>{title}</Title></CardHeader>
+    <CardContent>{list.length ? list.map((q) => <QuoteRow key={q.symbol} q={q} onOpen={onOpen} />) : <p className="text-xs text-zinc-500">No data yet</p>}</CardContent>
+  </Card>
+);
+
+const NewsStream = () => {
+  const [source, setSource] = useState('all');
+  const [news, setNews] = useState({ items: [], sources: [] });
+  useEffect(() => {
+    const load = () => fetch(`${API}/markets/news?source=${encodeURIComponent(source)}`, opts).then((r) => r.json()).then(setNews).catch(() => {});
+    load();
+    const t = setInterval(load, 120000);
+    return () => clearInterval(t);
+  }, [source]);
+  const sources = ['all', ...news.sources.filter((s) => s !== 'Finnhub' || news.finnhub_configured)];
+  return (
+    <Card className="bg-card border-white/10" data-testid="news-stream">
+      <CardHeader className="pb-2 space-y-3">
+        <Title icon={Newspaper}>Live financial news</Title>
+        <Tabs value={source} onValueChange={setSource}>
+          <TabsList className="bg-black border border-white/10 flex-wrap h-auto">
+            {sources.map((s) => <TabsTrigger key={s} value={s} data-testid={`news-source-${s.replace(/\s+/g, '-').toLowerCase()}`} className="text-xs">{s === 'all' ? 'All' : s}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      </CardHeader>
+      <CardContent className="max-h-[720px] overflow-y-auto">
+        {news.items.length ? news.items.map((n, i) => <NewsRow key={n.id || i} item={n} testId={`news-item-${i}`} />) : <p className="text-xs text-zinc-500 py-6">Loading headlines…</p>}
+      </CardContent>
+    </Card>
+  );
+};
+
+const Filings = () => {
+  const [form, setForm] = useState('8-K');
+  const [items, setItems] = useState([]);
+  useEffect(() => {
+    setItems([]);
+    fetch(`${API}/markets/filings?form=${form}`, opts).then((r) => r.json()).then((d) => setItems(d.items || [])).catch(() => {});
+  }, [form]);
+  return (
+    <Card className="bg-card border-white/10" data-testid="sec-filings">
+      <CardHeader className="pb-2 space-y-3">
+        <Title icon={FileText}>SEC filings · live</Title>
+        <Tabs value={form} onValueChange={setForm}>
+          <TabsList className="bg-black border border-white/10">
+            {['8-K', '10-Q'].map((f) => <TabsTrigger key={f} value={f} data-testid={`filing-form-${f}`} className="text-xs">{f}</TabsTrigger>)}
+          </TabsList>
+        </Tabs>
+      </CardHeader>
+      <CardContent className="max-h-[420px] overflow-y-auto">
+        {items.map((f, i) => (
+          <a key={f.url} href={f.url} target="_blank" rel="noreferrer" data-testid={`filing-item-${i}`} className="block py-3 border-b border-white/5 hover:bg-white/[0.03] px-1">
+            <div className="flex justify-between text-[10px] font-mono text-zinc-500"><span className="text-white">{f.form}</span><span>{f.filed?.slice(0, 16).replace('T', ' ')}</span></div>
+            <p className="text-sm text-white mt-1">{f.company}</p>
+            {f.items?.length > 0 && <p className="text-xs text-zinc-500 mt-1 truncate">{f.items.join(' · ')}</p>}
+          </a>
+        ))}
+        {!items.length && <p className="text-xs text-zinc-500 py-6">Loading filings…</p>}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default function Markets() {
+  const [data, setData] = useState(null);
+  const [symbol, setSymbol] = useState('');
+  const [openSymbol, setOpenSymbol] = useState(null);
+  const load = useCallback(() => fetch(`${API}/markets/overview`, opts).then((r) => r.json()).then(setData).catch(() => {}), []);
+  useEffect(() => { load(); const t = setInterval(load, 60000); return () => clearInterval(t); }, [load]);
+
+  const add = async (e) => {
+    e.preventDefault();
+    if (!symbol.trim()) return;
+    const res = await fetch(`${API}/markets/watchlist`, { ...opts, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbol }) });
+    const d = await res.json();
+    if (!res.ok) return toast.error(d.detail || 'Could not add');
+    setSymbol(''); toast.success('Added to watchlist'); load();
+  };
+  const remove = async (s) => { await fetch(`${API}/markets/watchlist/${encodeURIComponent(s)}`, { ...opts, method: 'DELETE' }); load(); };
+  const st = data?.status;
+
+  return (
+    <DashboardLayout>
+      <div className="p-6 lg:p-8 border-b border-white/10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-2xl lg:text-3xl text-white" data-testid="markets-title">Markets & News</h1>
+          <p className="text-zinc-400 mt-1">Live NYSE and Nasdaq prices, headlines and SEC filings</p>
+        </div>
+        <div className="flex items-center gap-3 text-xs font-mono" data-testid="market-status">
+          <span className={`w-2 h-2 rounded-full ${st?.is_open ? 'bg-white animate-pulse' : 'bg-zinc-600'}`} />
+          <span className="text-white uppercase tracking-widest">{st?.is_open == null ? 'US market' : st.is_open ? `Market open${st.session ? ` · ${st.session}` : ''}` : `Market closed${st.holiday ? ` · ${st.holiday}` : ''}`}</span>
+          <Button size="icon" variant="ghost" onClick={load} data-testid="markets-refresh-btn" className="text-zinc-400 hover:text-white"><RefreshCw className="w-4 h-4" /></Button>
+        </div>
+      </div>
+      <div className="p-6 lg:p-8 space-y-6">
+        {data && !data.configured && (
+          <div className="border border-white/20 p-4 text-sm text-zinc-300" data-testid="finnhub-missing">Live prices switch on once the Finnhub key is added. Headlines and SEC filings are already live.</div>
+        )}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">{(data?.indexes || []).map((q, i) => <IndexCard key={q.symbol} q={q} i={i} />)}</div>
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-6">
+            <Card className="bg-card border-white/10" data-testid="watchlist">
+              <CardHeader className="pb-2 flex flex-row items-center justify-between gap-4">
+                <Title>Your watchlist</Title>
+                <form onSubmit={add} className="flex gap-2">
+                  <Input value={symbol} onChange={(e) => setSymbol(e.target.value.toUpperCase())} placeholder="Add ticker e.g. AMD" data-testid="watchlist-input" className="bg-black border-white/10 h-9 w-40 font-mono text-white" />
+                  <Button type="submit" size="icon" data-testid="watchlist-add-btn" className="h-9 w-9 rounded-none bg-white text-black hover:bg-zinc-200"><Plus className="w-4 h-4" /></Button>
+                </form>
+              </CardHeader>
+              <CardContent>{(data?.watchlist || []).map((q) => <QuoteRow key={q.symbol} q={q} onOpen={setOpenSymbol} onRemove={remove} />)}</CardContent>
+            </Card>
+            <div className="grid md:grid-cols-2 gap-6">
+              <Movers title="Top gainers" icon={TrendingUp} list={data?.gainers || []} onOpen={setOpenSymbol} testId="top-gainers" />
+              <Movers title="Top losers" icon={TrendingDown} list={data?.losers || []} onOpen={setOpenSymbol} testId="top-losers" />
+            </div>
+            <Filings />
+          </div>
+          <NewsStream />
+        </div>
+      </div>
+      <CompanySheet symbol={openSymbol} onClose={() => setOpenSymbol(null)} />
+    </DashboardLayout>
+  );
+}

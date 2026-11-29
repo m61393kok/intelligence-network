@@ -166,6 +166,7 @@ const Voice = React.lazy(() => import('./pages/Voice'));
 const Publishing = React.lazy(() => import('./pages/Publishing'));
 const Premium = React.lazy(() => import('./pages/Premium'));
 const Analytics = React.lazy(() => import('./pages/Analytics'));
+const Markets = React.lazy(() => import('./pages/Markets'));
 const Membership = React.lazy(() => import('./pages/Membership'));
 const PaymentSuccess = React.lazy(() => import('./pages/PaymentResult').then((m) => ({ default: m.PaymentSuccess })));
 const PaymentCancel = React.lazy(() => import('./pages/PaymentResult').then((m) => ({ default: m.PaymentCancel })));
@@ -201,6 +202,7 @@ const AppRouter = () => {
         <Route path="/publishing" element={<ProtectedRoute><Publishing /></ProtectedRoute>} />
         <Route path="/premium" element={<ProtectedRoute><Premium /></ProtectedRoute>} />
         <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+        <Route path="/markets" element={<ProtectedRoute><Markets /></ProtectedRoute>} />
         <Route path="/membership" element={<ProtectedRoute><Membership /></ProtectedRoute>} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />

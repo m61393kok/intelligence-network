@@ -144,8 +144,17 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Catalog script: backend/setup_stripe.py (idempotent)
 - Blocks a second checkout when a membership is already active (409)
 
+### Nov 29, 2026 - Vault, Plans, Founding Offer, Real Publishing
+- Members-only Premium Vault: locked teasers for non-members; full content for members + admin (ADMIN_EMAILS=m61393@gmail.com); only admin generates deep dives
+- Stripe billing portal (upgrade/downgrade/cancel at period end), membership synced from Stripe subscription
+- Founding offer: 30-day free trial on first subscription until FOUNDING_OFFER_ENDS (2026-12-06), live countdown on landing + membership
+- Episode audio: OpenAI TTS (tts-1-hd, onyx=Alex, nova=Sophie) via Emergent key, stored in Emergent object storage
+- Public podcast RSS feed /api/podcast/feed.xml (+ cover, range-enabled MP3) for Spotify/Apple submission
+- YouTube: Google OAuth connect + video render (ffmpeg cover+audio) + resumable upload. NEEDS user YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET
+- TikTok/X/LinkedIn/Shorts remain manual
+
 ## Backlog
-- P1: Upgrade/downgrade + Stripe customer portal for cancel; handle past_due/payment_failed webhooks
-- P1: Gate Premium Vault content to paying members
-- P1: Real publishing APIs (Spotify/YouTube/TikTok), Patreon/Substack
-- P2: Real lip-sync talking-head video; auth on payment status endpoint; async Stripe calls
+- P0: User adds YouTube Google Cloud keys, connects channel, test real upload
+- P1: Low-contrast status badges, lock icon on unlocked vault items, green insight border (theme)
+- P1: Async Stripe calls in checkout, membership caching, malformed Range -> 416, OAuth state TTL
+- P2: TikTok/X/LinkedIn auto posting, real lip-sync video hosts, daily autonomous pipeline (cron)

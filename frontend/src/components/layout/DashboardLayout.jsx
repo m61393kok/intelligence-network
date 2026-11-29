@@ -10,6 +10,7 @@ import {
   Send,
   Crown,
   BarChart3,
+  LineChart,
   CreditCard,
   LogOut,
   Menu,
@@ -26,6 +27,7 @@ const navItems = [
   { path: '/publishing', label: 'Publishing', icon: Send },
   { path: '/premium', label: 'Premium Vault', icon: Crown },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { path: '/markets', label: 'Markets & News', icon: LineChart },
   { path: '/membership', label: 'Membership', icon: CreditCard },
 ];
 

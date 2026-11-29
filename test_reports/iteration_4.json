@@ -1,0 +1,65 @@
+{
+  "summary": "Tested the Members-Only Vault, Plan Management (Stripe portal), the Founding Member Offer and Real Publishing (RSS feed, media, YouTube guards) across backend and frontend with the admin, member and free tokens. Backend: 33/33 pytest pass (24 new plus 9 existing). Frontend: every requested flow passes. One CRITICAL bug: POST /api/premium/generate returns 500 every time (2 of 2 attempts), because the LLM returns frameworks as objects and PremiumContent.frameworks is List[str]. Admins cannot create vault content, and premium_content is still empty. To test the vault UI I put one TEST_ premium doc straight into Mongo, then deleted it.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/premium/generate", "issue": "Returns 500 every time (2 of 2). The LLM sends frameworks (and maybe insights) as objects like {name, steps...}. PremiumContent.frameworks: List[str] then fails Pydantic validation with '4 validation errors for PremiumContent frameworks.0 Input should be a valid string'. Admins cannot create any vault content, so the vault is empty in production.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/payments/checkout", "issue": "stripe.Price.list and stripe.checkout.Session.create run as sync calls inside an async handler, which blocks the event loop. Wrap them in asyncio.to_thread like the portal and sync calls."},
+      {"endpoint": "GET /api/premium, /api/payments/membership", "issue": "get_membership calls stripe.Subscription.retrieve on every request, which adds latency and risks rate limits. Consider caching for a short time."},
+      {"endpoint": "GET /api/media/episodes/{id}.mp3", "issue": "Loads the whole object from storage for every Range request. A malformed Range header (e.g. 'bytes=abc-') hits int() and returns 500 instead of 416."},
+      {"endpoint": "GET /api/publish/queue, /api/podcast/feed-info", "issue": "Any logged-in user can call them, not only the admin. That is a small information leak; it may be intended."},
+      {"endpoint": "webhook customer.subscription.updated", "issue": "Updates tier and lookup_key but not amount (get_membership sync does update amount). This is inconsistent."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Premium list item", "issue": "The Lock icon shows on every vault item, even for members and admins who have access.", "selector": "[data-testid^=premium-item-]", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Admin Premium generate", "issue": "The generate-premium-btn hits a backend 500 (see the critical issue above), so no content can be created from the UI.", "affected_selectors": ["[data-testid=generate-premium-btn]"]}
+    ],
+    "design_issues": [
+      {"screen": "Publishing", "issues": ["The queue-status badge ('published') and the episode-audio-status badge ('ready') have very low contrast: dark text on bg-white/10, so they are barely readable."]},
+      {"screen": "Premium Vault", "issues": ["Insight cards use border-emerald-500/20, a green accent that breaks the strict black & white theme."]},
+      {"screen": "Landing hero", "issues": ["The host cards show each host's name and role twice (under the avatar and in the side text)."]}
+    ]
+  },
+  "passed_tests": [
+    "auth/me is_admin: true for admin, false for member and free",
+    "GET /api/premium: free user gets has_access=false, locked=true, deep_dive<=280, empty arrays plus *_count. Member and admin get full content. Unauthenticated gets 401.",
+    "POST /api/premium/generate: 403 for member and free, 401 for unauthenticated",
+    "founding-offer: active=true, ends_at 2026-12-06T23:59:59+00:00, trial_days=30",
+    "Landing: founding-countdown in the nav ticks every second. founding-claim-btn starts Google login when logged out.",
+    "Membership (free): countdown, both buttons read 'START FREE MONTH', plan-founding-* labels visible",
+    "Free checkout leads to Stripe page 'Try WSI Insider 30 days free, then $19.00/month starting Dec 29, 2026, total due today $0.00' (not completed, so the free user stays free)",
+    "Member: active-membership-banner and manage-plan-btn. Insider button shows 'CURRENT PLAN' (disabled), Inner Circle button shows 'SWITCH VIA MANAGE PLAN' (disabled). No countdown. Portal opens billing.stripe.com with Update and Cancel subscription.",
+    "Member checkout returns 409. Free user portal returns 404. Member membership sync returns status=active, can_manage=true.",
+    "Premium UI: free user sees vault-upsell and premium-content-locked, and locked-unlock-btn goes to /membership. Member sees premium-content-unlocked and no generate card. Admin sees premium-generate-card and unlocked content.",
+    "Publishing (admin): episode-audio-status 'ready' with the player, youtube-keys-missing shown, redirect URI correct, connect button disabled, feed URL and '1 episode(s) live in feed'. YouTube publish shows toast 'Connect your YouTube channel first'. Spotify + Apple + LinkedIn publish shows up in the queue as published/published/manual.",
+    "Publishing (member): publishing-admin-only notice shows. POST /publish, POST /episodes/{id}/audio, GET /youtube/status and POST /youtube/connect all return 403.",
+    "POST /publish: 400 when audio is missing, 400 with empty platforms, 404 for an unknown episode. YouTube connect returns 400 while keys are missing.",
+    "feed.xml parses as RSS with itunes image, owner and category, and an enclosure (audio/mpeg, length>0, https). The mp3 handles HEAD (200, Accept-Ranges), bytes=0-1023 (206), suffix bytes=-100 (206) and out-of-range (416). An episode without audio returns 404. cover.jpg is a valid JPEG."
+  ],
+  "test_report_links": ["/app/backend/tests/test_vault_founding_publishing.py", "/app/backend/tests/test_payments.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "CRITICAL: fix POST /api/premium/generate. Make frameworks and insights accept objects and turn them into strings (e.g. 'name: steps joined'), or tighten the prompt to require arrays of plain strings and coerce with str() / json formatting before building PremiumContent. Also handle the LLM wrapping JSON in prose or code fences more robustly.",
+    "Raise the contrast of the Publishing status badges (queue-status-*, episode-audio-status)",
+    "Show the Lock icon on vault items only when content.locked is true",
+    "Wrap the sync Stripe calls in create_checkout with asyncio.to_thread. Return 416 for malformed Range headers."
+  ],
+  "critical_code_review_comments": [
+    "premium/generate: no schema normalization of the LLM output, which is the root cause of the 500",
+    "get_membership does a Stripe API round trip on every /premium and /membership call",
+    "stream_episode_audio reads the whole file into memory for each range request; consider caching or streaming",
+    "youtube oauth_states records have no TTL or expiry check",
+    "test_credentials.md lists only test_pay_token; add test_admin_token and test_free_token"
+  ],
+  "updated_files": ["/app/backend/tests/test_vault_founding_publishing.py (new)", "/app/backend/tests/test_payments.py (TOKEN changed to test_free_token, because a member now correctly gets 409 on checkout)"],
+  "success_rate": {"backend": "97% (all 33 pytest pass; premium/generate admin happy path fails)", "frontend": "95%"},
+  "seed_data_creation": "Temporarily inserted premium_content TEST_vault_content_1 (deleted afterwards). Publish records and pending Stripe checkout records created in this run were deleted by id. The episode 'AI Revolution in Wall Street' already had in_feed=true.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Tokens: test_admin_token (m61393@gmail.com, admin), test_pay_token (active Insider member, real Stripe sub with customer), test_free_token (free, never subscribed, so it gets the founding trial). Run pytest with export REACT_APP_BACKEND_URL=<frontend/.env value>. The new test file creates 1 publish_queue record and 1 pending payment_transactions record (free user) per run and does not clean them up. premium_content is empty, so after the generate fix, generate via admin for episode b489c877-fe02-4ada-85a9-3e5ea13eb0b8. Did not complete a free-user trial checkout, to keep test_free_token free. YouTube real upload is untested (no Google keys).",
+  "rca of the issue": "POST /api/premium/generate: generate_with_llm returns JSON where frameworks is a list of dicts ({name, steps...}). The code passes premium_data.get('frameworks') straight into PremiumContent(frameworks: List[str]). Pydantic raises ValidationError, the generic except turns it into HTTP 500. Reproduce: curl -X POST $URL/api/premium/generate -H 'Authorization: Bearer test_admin_token' -d '{\"episode_id\":\"b489c877-fe02-4ada-85a9-3e5ea13eb0b8\"}' (~40s). Fix: normalize each item to a string, or change the model to List[Any] and render objects in Premium.jsx."
+}

@@ -101,7 +101,7 @@ const Topics = () => {
               Topic Intelligence
             </h1>
             <p className="font-body text-zinc-400 mt-1">
-              AI-powered trending topic generation for your episodes
+              Topics grounded in today's live headlines from CNBC, MarketWatch, Yahoo Finance and Finnhub
             </p>
           </div>
           <Button 

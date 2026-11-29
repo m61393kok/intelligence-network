@@ -4,7 +4,7 @@ import pytest
 import requests
 
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL").rstrip("/")
-TOKEN = "test_pay_token"
+TOKEN = "test_free_token"  # free user; paying member now gets 409 on checkout
 
 
 @pytest.fixture

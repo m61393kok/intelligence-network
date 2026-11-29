@@ -110,6 +110,7 @@ class PremiumContent(BaseModel):
 class TopicGenerateRequest(BaseModel):
     count: int = 5
     categories: List[str] = ["AI", "Finance", "Technology", "Geopolitics", "Wealth"]
+    use_headlines: bool = True
 
 class ScriptGenerateRequest(BaseModel):
     topic_id: Optional[str] = None
@@ -298,9 +299,16 @@ async def generate_topics(req: TopicGenerateRequest, request: Request):
     Focus on: AI, emerging technology, finance, wealth creation, geopolitics, global power shifts.
     Each topic must be authoritative, insider-level, and strategically valuable."""
     
+    news_context = ""
+    if req.use_headlines:
+        import markets
+        top = await markets.headlines("all", 25)
+        if top:
+            news_context = "\n    Ground every topic in TODAY'S real headlines below (cite the angle, not the outlet):\n" + \
+                "\n".join(f"    - [{h['source']}] {h['headline']}" for h in top) + "\n"
     user_message = f"""Generate {req.count} trending topics for today's podcast episodes.
     Categories to focus on: {', '.join(req.categories)}
-    
+    {news_context}
     For each topic provide:
     1. Title (curiosity-driven, authoritative)
     2. Category
@@ -543,13 +551,21 @@ Return ONLY the JSON."""
                 json_str = json_str[4:]
         
         premium_data = json.loads(json_str)
-        
+
+        def as_text(item):
+            if isinstance(item, dict):
+                head = item.get("name") or item.get("title") or item.get("insight") or ""
+                rest = [f"{k}: {'; '.join(map(str, v)) if isinstance(v, list) else v}"
+                        for k, v in item.items() if k not in ("name", "title", "insight")]
+                return (f"{head} — " if head else "") + " | ".join(rest)
+            return "; ".join(map(str, item)) if isinstance(item, list) else str(item)
+
         premium = PremiumContent(
             episode_id=req.episode_id,
             title=premium_data["title"],
-            deep_dive=premium_data["deep_dive"],
-            frameworks=premium_data.get("frameworks", []),
-            insights=premium_data.get("insights", [])
+            deep_dive=as_text(premium_data["deep_dive"]),
+            frameworks=[as_text(f) for f in premium_data.get("frameworks", [])],
+            insights=[as_text(i) for i in premium_data.get("insights", [])]
         )
         
         doc = premium.model_dump()
@@ -1128,6 +1144,81 @@ async def publish_episode(req: PublishRequest, request: Request, background_task
 async def get_publish_queue(limit: int = 20, user: User = Depends(require_auth)):
     queue = await db.publish_queue.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return {"queue": queue}
+
+# ============== MARKETS & NEWS ==============
+import markets
+
+def _clean_symbol(symbol: str) -> str:
+    s = symbol.strip().upper()
+    if not markets.SYMBOL_RE.match(s):
+        raise HTTPException(400, "Invalid ticker symbol")
+    return s
+
+async def _watchlist(user: User) -> list:
+    doc = await db.watchlists.find_one({"user_id": user.user_id}, {"_id": 0})
+    return doc["symbols"] if doc else list(markets.DEFAULT_WATCHLIST)
+
+@api_router.get("/markets/ticker")
+async def market_ticker():
+    symbols = [i["symbol"] for i in markets.INDEXES] + list(markets.UNIVERSE.keys())
+    return {"configured": markets.finnhub_configured(), "quotes": await markets.quotes(symbols)}
+
+@api_router.get("/markets/overview")
+async def market_overview(user: User = Depends(require_auth)):
+    watch = await _watchlist(user)
+    index_q, universe_q, watch_q, status = await asyncio.gather(
+        markets.quotes([i["symbol"] for i in markets.INDEXES]), markets.quotes(list(markets.UNIVERSE.keys())),
+        markets.quotes(watch), markets.market_status())
+    priced = [q for q in universe_q if q.get("pct") is not None]
+    ranked = sorted(priced, key=lambda q: q["pct"], reverse=True)
+    return {"configured": markets.finnhub_configured(), "status": status, "indexes": index_q, "watchlist": watch_q,
+            "gainers": ranked[:5], "losers": ranked[::-1][:5]}
+
+class WatchlistRequest(BaseModel):
+    symbol: str
+
+@api_router.post("/markets/watchlist")
+async def add_watch(req: WatchlistRequest, user: User = Depends(require_auth)):
+    symbol = _clean_symbol(req.symbol)
+    watch = await _watchlist(user)
+    if symbol in watch:
+        return {"symbols": watch}
+    if len(watch) >= markets.MAX_WATCHLIST:
+        raise HTTPException(400, f"Watchlist is limited to {markets.MAX_WATCHLIST} stocks")
+    if markets.finnhub_configured():
+        q = await markets.quote(symbol)
+        if not q.get("price"):
+            raise HTTPException(404, f"No NYSE/Nasdaq listing found for {symbol}")
+    watch.append(symbol)
+    await db.watchlists.update_one({"user_id": user.user_id}, {"$set": {"user_id": user.user_id, "symbols": watch}}, upsert=True)
+    return {"symbols": watch}
+
+@api_router.delete("/markets/watchlist/{symbol}")
+async def remove_watch(symbol: str, user: User = Depends(require_auth)):
+    watch = [s for s in await _watchlist(user) if s != symbol.upper()]
+    await db.watchlists.update_one({"user_id": user.user_id}, {"$set": {"user_id": user.user_id, "symbols": watch}}, upsert=True)
+    return {"symbols": watch}
+
+@api_router.get("/markets/news")
+async def market_news(source: str = "all", limit: int = Query(60, le=100), user: User = Depends(require_auth)):
+    if source not in ("all", "Finnhub", *markets.RSS_FEEDS.keys()):
+        raise HTTPException(400, "Unknown news source")
+    return {"items": await markets.headlines(source, limit), "sources": ["Finnhub", *markets.RSS_FEEDS.keys()],
+            "finnhub_configured": markets.finnhub_configured()}
+
+@api_router.get("/markets/filings")
+async def sec_filings(form: str = "8-K", user: User = Depends(require_auth)):
+    if form not in ("8-K", "10-Q"):
+        raise HTTPException(400, "Form must be 8-K or 10-Q")
+    return {"form": form, "items": await markets.latest_filings(form)}
+
+@api_router.get("/markets/company/{symbol}")
+async def company_detail(symbol: str, user: User = Depends(require_auth)):
+    symbol = _clean_symbol(symbol)
+    q, news, filings, prof = await asyncio.gather(
+        markets.quote(symbol), markets.company_news(symbol), markets.company_filings(symbol), markets.profile(symbol))
+    return {"quote": q, "profile": {k: prof.get(k) for k in ("name", "exchange", "finnhubIndustry", "marketCapitalization", "weburl", "logo")},
+            "news": news, "filings": filings}
 
 # ============== HEALTH CHECK ==============
 
