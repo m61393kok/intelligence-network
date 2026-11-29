@@ -30,6 +30,7 @@ export function PaymentSuccess() {
     const poll = async () => {
       try {
         const res = await fetch(`${API}/payments/status/${sessionId}`);
+        if (res.status === 404) return setState('error');
         const data = await res.json();
         if (data.payment_status === 'paid') return setState('paid');
         if (['expired', 'failed'].includes(data.payment_status)) return setState('error');

@@ -1,0 +1,41 @@
+{
+  "summary": "Tested Stripe subscription integration end-to-end. Backend: 9/9 pytest pass (plans, checkout auth/400/success, status pending/404, membership auth, webhook bad signature). Frontend: /membership renders 2 plan cards, monthly/yearly toggle switches $19/$49 to $190/$490, sidebar Membership nav is active, Subscribe goes to checkout.stripe.com (sandbox, $19/month, email prefilled). Paid with 4242 card plus a US billing address -> redirected to /payment/success -> 'Welcome to the Inner Ranks'. /membership then shows the active banner 'WSI Insider member (monthly)' and the Insider button reads 'CURRENT PLAN' and is disabled. GET /api/payments/membership returns active:true. /payment/cancel renders. /payment/success without session_id shows the error shell.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/payments/checkout", "issue": "No check for an existing active subscription. A user on Insider can still subscribe to Inner Circle and end up with two concurrent Stripe subscriptions (no upgrade/portal flow). The same plan can also be bought again via the API, because only the UI button is disabled."},
+      {"endpoint": "/api/payments/status/{session_id}", "issue": "Unauthenticated. Anyone with a session_id can read its status. Low risk, but consider requiring auth and checking ownership."},
+      {"endpoint": "/api/payments/*", "issue": "The stripe-python calls are synchronous and run inside async handlers, so they block the event loop. Use run_in_threadpool / asyncio.to_thread or the stripe async client."},
+      {"endpoint": "server.py line 720", "issue": "STRIPE_SECRET_KEY falls back to the hardcoded 'sk_test_emergent'. Per env guidelines it should fail fast if missing."},
+      {"endpoint": "/api/payments/membership", "issue": "Membership is 'active' if any paid record exists. Renewal failures (invoice.payment_failed, customer.subscription.updated to past_due) are not handled, so access stays active until customer.subscription.deleted."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PaymentSuccess", "issue": "An unknown or invalid session_id (backend returns 404) is not treated as an error. The page keeps polling for about 30s and then shows 'Still processing' instead of 'Payment not completed'.", "selector": "[data-testid='payment-checking']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/membership", "issues": ["The page content (the 'MEMBERSHIP' eyebrow) sits flush against the top edge of the viewport with no top padding.", "The test-mode hint text (text-zinc-600 on black) has low contrast."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_payments.py", "/app/test_reports/pytest/pytest_payments.xml"],
+  "action_items": [
+    "(Optional) Block or redirect checkout when the user already has an active membership, or offer an upgrade via the Stripe billing portal",
+    "Treat a 404 from /payments/status as an error in PaymentSuccess",
+    "Remove the hardcoded fallback for the Stripe key and make the stripe calls non-blocking",
+    "Add top padding to the membership page header"
+  ],
+  "critical_code_review_comments": [
+    "Sync stripe SDK calls block the asyncio loop",
+    "No duplicate-subscription guard on the server side",
+    "The payment status endpoint has no auth or ownership check"
+  ],
+  "updated_files": ["/app/backend/tests/test_payments.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% of requested flows"},
+  "test_credentials": "/app/memory/test_credentials.md is MISSING (only PRD.md in /app/memory). I used the session_token=test_pay_token cookie (user_id test-pay-user, paytest@example.com) that already exists in user_sessions.",
+  "seed_data_creation": "Test runs created several payment_transactions records for test-pay-user: about 4 'initiated' records and 1 'paid' insider_monthly record (session cs_test_a0N3GCq77m2TKhdadlQPhRGYLzncGEuWhBspuidt1PMHj5DjCwbxhYRtxe). One real sandbox Stripe subscription was created. test-pay-user now has an active Insider membership.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "On Stripe Checkout, click the card accordion with JS (document.querySelector('[data-testid=card-accordion-item-button]').click()), because a normal click is intercepted. Field ids: #cardNumber #cardExpiry #cardCvc #billingName #billingCountry #billingAddressLine1 #billingLocality #billingPostalCode #billingAdministrativeArea #enableStripePass. Submit with a JS click on [data-testid=hosted-payment-submit-button]. test-pay-user is already an Insider member, so to test a fresh purchase use another session or the inner_circle plan."
+}

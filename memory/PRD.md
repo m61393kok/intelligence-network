@@ -134,3 +134,18 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 3. Add episode audio player in dashboard
 4. Connect real platform APIs for publishing
 5. Add engagement tracking from Spotify/YouTube
+
+
+### Nov 29, 2026 - Stripe Payments
+- Stripe claimable sandbox (test mode) with 2 membership tiers: WSI Insider ($19/mo, $190/yr), WSI Inner Circle ($49/mo, $490/yr)
+- Endpoints: /api/payments/plans, /payments/checkout (auth), /payments/status/{id}, /payments/membership (auth), /api/stripe/webhook
+- Pages: /membership, /payment/success (polls status), /payment/cancel; sidebar nav item
+- Tax mode: Stripe manages everything (managed payments), falls back to Stripe Tax calc if ineligible
+- Catalog script: backend/setup_stripe.py (idempotent)
+- Blocks a second checkout when a membership is already active (409)
+
+## Backlog
+- P1: Upgrade/downgrade + Stripe customer portal for cancel; handle past_due/payment_failed webhooks
+- P1: Gate Premium Vault content to paying members
+- P1: Real publishing APIs (Spotify/YouTube/TikTok), Patreon/Substack
+- P2: Real lip-sync talking-head video; auth on payment status endpoint; async Stripe calls

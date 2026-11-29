@@ -746,6 +746,8 @@ async def list_plans():
 async def create_checkout(req: CheckoutRequest, user: User = Depends(require_auth)):
     if req.lookup_key not in PLANS:
         raise HTTPException(400, "Unknown plan")
+    if await db.payment_transactions.find_one({"user_id": user.user_id, "payment_status": "paid"}):
+        raise HTTPException(409, "You already have an active membership")
     prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
     if not prices:
         raise HTTPException(500, f"Price not found: {req.lookup_key}")
