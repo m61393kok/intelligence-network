@@ -1,0 +1,37 @@
+{
+  "summary": "Tested Markets & News feature (Finnhub quotes, CNBC/MarketWatch/Yahoo RSS + Finnhub news, SEC 8-K/10-Q filings, per-user watchlist, company sheet, headline-grounded topics, landing ticker). Backend 20/20 pytest pass; all requested UI flows pass. Only minor UX issues found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/markets/watchlist", "issue": "If Finnhub budget is exhausted / quote call fails, quote() returns price=None and the endpoint replies 404 'No NYSE/Nasdaq listing found' for a valid ticker (false negative). Distinguish fetch failure (503) from unknown symbol."},
+      {"endpoint": "DELETE /api/markets/watchlist/{symbol}", "issue": "No _clean_symbol validation, and deleting from a user with no doc upserts the default list (harmless)."},
+      {"endpoint": "GET /api/markets/overview", "issue": "'losers' is just the bottom-5 by pct, so on an all-up day (today) 'Top losers' lists stocks that are up (+0.25%..+0.83%). Filter pct<0 or rename to 'Laggards'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Markets QuoteRow", "issue": "data-testid watch-row-{SYM}/open-company-{SYM} reused in watchlist, gainers and losers (e.g. NVDA appears in both watchlist and losers) - duplicate testids; prefix per list.", "selector": "[data-testid^='watch-row-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/markets watchlist", "issues": ["watchlist-input w-40 truncates placeholder ('Add ticker e.g. A')", "Top losers card shows positive-% stocks on up days (see backend minor)", "No error state if /markets/overview fails (page stays empty)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_markets_news.py", "/app/test_reports/pytest/markets_results.xml"],
+  "action_items": [
+    "Filter losers to pct<0 (and gainers to pct>0) or relabel cards",
+    "Return 503 instead of 404 on watchlist add when quote fetch fails/throttled",
+    "Widen watchlist input or shorten placeholder",
+    "Make QuoteRow testids unique per list (optional)"
+  ],
+  "critical_code_review_comments": [
+    "POST /api/topics/generate does not require auth (get_current_user optional) - fine if intended, but review mentions auth",
+    "Markets.jsx fetches have no loading/error states besides placeholder text"
+  ],
+  "updated_files": ["/app/backend/tests/test_markets_news.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None persisted. Generated 3 topics (deleted by id) and free-user watchlist doc (deleted); AMD added/removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Verified: ticker public (20 quotes, all priced, configured=true); auth 401 on overview/news/filings/company; news per source (CNBC 30, MW 10, Yahoo 20, Finnhub 40), unknown source 400; filings 8-K 40 / 10-Q 13 with sec.gov links; company NVDA 12 filings 25 news; BRK.B filings ok; topics generated grounded in headlines (~15s). UI: landing ticker in fixed nav, hero not hidden (desktop+mobile); /markets sidebar nav, status 'Market closed', 4 index cards, 6 default watch rows, AMD add/persist/remove, ZZZZZZ toast, tabs filter, company sheet."
+}

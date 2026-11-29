@@ -153,7 +153,15 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - YouTube: Google OAuth connect + video render (ffmpeg cover+audio) + resumable upload. NEEDS user YOUTUBE_CLIENT_ID / YOUTUBE_CLIENT_SECRET
 - TikTok/X/LinkedIn/Shorts remain manual
 
+### Nov 29, 2026 - Markets & News + NYSE hero
+- Finnhub (FINNHUB_API_KEY) live quotes: SPY/QQQ/DIA/IWM + 16-stock universe, market status, company news/profile; 45s cache + 55/min budget, stale-on-throttle
+- News: CNBC, MarketWatch, Yahoo Finance RSS + Finnhub general news (5 min cache); SEC EDGAR live 8-K/10-Q feed + per-company filings
+- /markets page: index cards, per-user watchlist (max 12, `watchlists` collection), gainers/losers (pct>0 / pct<0), news tabs, SEC tabs, company sheet
+- Landing: scrolling ticker in nav; hero background = NYSE facade (generated B&W image)
+- Topic generation grounded in top 25 live headlines (use_headlines default true)
+
 ## Backlog
+- P1: Markets UI polish: watchlist input width, duplicate row testids across lists, error state when overview fails; validate DELETE watchlist symbol
 - P0: User adds YouTube Google Cloud keys, connects channel, test real upload
 - P1: Low-contrast status badges, lock icon on unlocked vault items, green insight border (theme)
 - P1: Async Stripe calls in checkout, membership caching, malformed Range -> 416, OAuth state TTL

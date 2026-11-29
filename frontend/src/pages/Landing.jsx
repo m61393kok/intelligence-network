@@ -111,19 +111,23 @@ const Landing = () => {
       </nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center pt-20">
+      <section className="relative min-h-screen flex items-center pt-32" data-testid="hero-section">
         {/* Background */}
         <div className="absolute inset-0 z-0">
           <div 
             className="absolute inset-0"
+            data-testid="hero-nyse-facade"
+            role="img"
+            aria-label="New York Stock Exchange building facade on Wall Street"
             style={{
-              backgroundImage: 'url(https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=1920&q=80)',
+              backgroundImage: 'url(https://static.prod-images.emergentagent.com/jobs/124faf84-b842-4f7b-95ca-fb3a3b8d2989/images/1824e191b7a658d37b966f085be5fc8a2b84c4f60b061ca318938cbcc632adc1.jpeg)',
               backgroundSize: 'cover',
-              backgroundPosition: 'center',
-              filter: 'grayscale(100%) brightness(0.3)'
+              backgroundPosition: 'center 35%',
+              filter: 'grayscale(100%) brightness(0.75)'
             }}
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-black via-black/95 to-black/80"></div>
+          <div className="absolute inset-0 bg-gradient-to-r from-black via-black/70 to-black/40"></div>
+          <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-black to-transparent"></div>
         </div>
 
         <div className="relative z-10 max-w-7xl mx-auto px-6 lg:px-12 py-20">

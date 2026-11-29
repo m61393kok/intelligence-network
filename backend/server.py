@@ -1172,7 +1172,7 @@ async def market_overview(user: User = Depends(require_auth)):
     priced = [q for q in universe_q if q.get("pct") is not None]
     ranked = sorted(priced, key=lambda q: q["pct"], reverse=True)
     return {"configured": markets.finnhub_configured(), "status": status, "indexes": index_q, "watchlist": watch_q,
-            "gainers": ranked[:5], "losers": ranked[::-1][:5]}
+            "gainers": [q for q in ranked if q["pct"] > 0][:5], "losers": [q for q in ranked[::-1] if q["pct"] < 0][:5]}
 
 class WatchlistRequest(BaseModel):
     symbol: str
@@ -1188,6 +1188,8 @@ async def add_watch(req: WatchlistRequest, user: User = Depends(require_auth)):
     if markets.finnhub_configured():
         q = await markets.quote(symbol)
         if not q.get("price"):
+            if await markets.profile(symbol):
+                raise HTTPException(503, "Live prices are busy right now — please try again in a minute")
             raise HTTPException(404, f"No NYSE/Nasdaq listing found for {symbol}")
     watch.append(symbol)
     await db.watchlists.update_one({"user_id": user.user_id}, {"$set": {"user_id": user.user_id, "symbols": watch}}, upsert=True)
