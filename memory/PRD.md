@@ -177,7 +177,14 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Alert settings: enabled (price), briefing_email, earnings_email; httpx logs silenced (Finnhub token leak in logs)
 - crons.yml now 4 entries
 
+### Nov 29, 2026 - Security audit fixes
+- SEC-001: studio generation (topics, scripts, clips, TTS) + topics/clips lists admin-only (studio_admin); TTS text max 5000
+- SEC-002: CORS_ORIGINS explicit (preview, wallstreetterminal.net, www); no wildcard fallback
+- SEC-003: episodes list/get require auth, non-admins see published only w/o full_script; analytics auth + published-only recent list; publish queue admin-only
+- Studio nav items hidden for non-admins
+
 ## Backlog
+- P2 security hardening: bind payments/status to owner, stream media instead of loading whole file, pin trusted base URL for emails/feed, generic error messages instead of str(e)
 - P2: Round EPS in earnings-preview LLM facts; briefing email deep link to episode; cap /api/briefings limit; hamburger backdrop on scroll; 'No decliners today' empty text; has_preview badge
 - P2: Preview email label, skip weekend manual cron briefings, round EPS, button-inside-link in CompanySheet, split server.py automation module
 - P1: Markets UI polish: watchlist input width, duplicate row testids across lists, error state when overview fails; validate DELETE watchlist symbol

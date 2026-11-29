@@ -20,10 +20,10 @@ import { Button } from '../ui/button';
 
 const navItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { path: '/topics', label: 'Topics', icon: Lightbulb },
-  { path: '/scripts', label: 'Script Studio', icon: FileText },
-  { path: '/clips', label: 'Clip Lab', icon: Scissors },
-  { path: '/voice', label: 'Voice Studio', icon: Mic },
+  { admin: true, path: '/topics', label: 'Topics', icon: Lightbulb },
+  { admin: true, path: '/scripts', label: 'Script Studio', icon: FileText },
+  { admin: true, path: '/clips', label: 'Clip Lab', icon: Scissors },
+  { admin: true, path: '/voice', label: 'Voice Studio', icon: Mic },
   { path: '/publishing', label: 'Publishing', icon: Send },
   { path: '/premium', label: 'Premium Vault', icon: Crown },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
@@ -63,7 +63,7 @@ const DashboardLayout = ({ children }) => {
 
         {/* Navigation */}
         <nav className="p-4 space-y-1">
-          {navItems.map((item) => {
+          {navItems.filter((item) => !item.admin || user?.is_admin).map((item) => {
             const isActive = location.pathname === item.path;
             const Icon = item.icon;
             return (

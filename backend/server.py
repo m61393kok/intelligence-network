@@ -690,7 +690,7 @@ async def get_analytics_overview(user: User = Depends(require_auth)):
     total_clips = await db.clips.count_documents({})
     total_premium = await db.premium_content.count_documents({})
     
-    recent_episodes = await db.episodes.find({}, {"_id": 0, "episode_id": 1, "title": 1, "status": 1, "created_at": 1}).sort("created_at", -1).limit(5).to_list(5)
+    recent_episodes = await db.episodes.find({} if is_admin(user) else {"status": "published"}, {"_id": 0, "episode_id": 1, "title": 1, "status": 1, "created_at": 1}).sort("created_at", -1).limit(5).to_list(5)
     
     return {
         "totals": {
@@ -1152,7 +1152,7 @@ async def publish_episode(req: PublishRequest, request: Request, background_task
     return record
 
 @api_router.get("/publish/queue")
-async def get_publish_queue(limit: int = 20, user: User = Depends(require_auth)):
+async def get_publish_queue(limit: int = Query(20, le=100), user: User = Depends(require_admin)):
     queue = await db.publish_queue.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     return {"queue": queue}
 
@@ -1728,7 +1728,7 @@ app.include_router(api_router)
 app.add_middleware(
     CORSMiddleware,
     allow_credentials=True,
-    allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
+    allow_origins=os.environ['CORS_ORIGINS'].split(','),
     allow_methods=["*"],
     allow_headers=["*"],
 )
