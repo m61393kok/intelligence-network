@@ -10,6 +10,7 @@ import {
   Send,
   Crown,
   BarChart3,
+  CreditCard,
   LogOut,
   Menu,
   X
@@ -25,6 +26,7 @@ const navItems = [
   { path: '/publishing', label: 'Publishing', icon: Send },
   { path: '/premium', label: 'Premium Vault', icon: Crown },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { path: '/membership', label: 'Membership', icon: CreditCard },
 ];
 
 const DashboardLayout = ({ children }) => {

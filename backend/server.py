@@ -714,6 +714,133 @@ async def get_analytics_overview():
         }
     }
 
+# ============== PAYMENTS (STRIPE) ==============
+import stripe
+
+stripe.api_key = os.environ.get("STRIPE_SECRET_KEY") or "sk_test_emergent"
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+TAX_MODE = "full"
+
+PLANS = {
+    "insider_monthly": {"tier": "insider", "name": "WSI Insider", "interval": "month", "amount": 19.0},
+    "insider_yearly": {"tier": "insider", "name": "WSI Insider", "interval": "year", "amount": 190.0},
+    "inner_circle_monthly": {"tier": "inner_circle", "name": "WSI Inner Circle", "interval": "month", "amount": 49.0},
+    "inner_circle_yearly": {"tier": "inner_circle", "name": "WSI Inner Circle", "interval": "year", "amount": 490.0},
+}
+
+class CheckoutRequest(BaseModel):
+    lookup_key: str
+    origin_url: str
+
+def _mark_paid(s) -> dict:
+    return {"status": "completed", "payment_status": "paid",
+            "stripe_subscription_id": s.get("subscription"),
+            "stripe_payment_intent_id": s.get("payment_intent"),
+            "updated_at": datetime.now(timezone.utc).isoformat()}
+
+@api_router.get("/payments/plans")
+async def list_plans():
+    return [{"lookup_key": k, **v} for k, v in PLANS.items()]
+
+@api_router.post("/payments/checkout")
+async def create_checkout(req: CheckoutRequest, user: User = Depends(require_auth)):
+    if req.lookup_key not in PLANS:
+        raise HTTPException(400, "Unknown plan")
+    prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
+    if not prices:
+        raise HTTPException(500, f"Price not found: {req.lookup_key}")
+    price = prices[0]
+    kwargs = dict(
+        line_items=[{"price": price.id, "quantity": 1}],
+        mode="subscription" if price.recurring else "payment",
+        success_url=f"{req.origin_url}/payment/success?session_id={{CHECKOUT_SESSION_ID}}",
+        cancel_url=f"{req.origin_url}/payment/cancel",
+        customer_email=user.email,
+        metadata={"user_id": user.user_id, "lookup_key": req.lookup_key},
+    )
+    try:
+        session = stripe.checkout.Session.create(**kwargs, managed_payments={"enabled": True})
+    except stripe.error.InvalidRequestError as e:
+        msg = (e.user_message or str(e)).lower()
+        if "managed payments" in msg or "ineligible" in msg or "managed_payments" in msg:
+            session = stripe.checkout.Session.create(
+                **kwargs, automatic_tax={"enabled": True}, billing_address_collection="required")
+        else:
+            raise
+    now = datetime.now(timezone.utc).isoformat()
+    await db.payment_transactions.insert_one({
+        "session_id": session.id, "user_id": user.user_id, "email": user.email,
+        "lookup_key": req.lookup_key, "tier": PLANS[req.lookup_key]["tier"],
+        "amount": float((price.unit_amount or 0) / 100), "currency": price.currency,
+        "status": "initiated", "payment_status": "pending", "created_at": now, "updated_at": now,
+    })
+    return {"checkout_url": session.url, "session_id": session.id}
+
+@api_router.get("/payments/status/{session_id}")
+async def payment_status(session_id: str):
+    record = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
+    if not record:
+        raise HTTPException(404, "Transaction not found")
+    if record.get("payment_status") != "paid":
+        try:
+            s = stripe.checkout.Session.retrieve(session_id)
+            if s.payment_status == "paid" or s.status == "complete":
+                await db.payment_transactions.update_one(
+                    {"session_id": session_id, "payment_status": {"$ne": "paid"}},
+                    {"$set": _mark_paid(s)})
+                record = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
+            elif s.status == "expired":
+                await db.payment_transactions.update_one(
+                    {"session_id": session_id}, {"$set": {"status": "expired", "payment_status": "expired"}})
+                record["status"], record["payment_status"] = "expired", "expired"
+        except stripe.error.StripeError:
+            pass
+    return {"session_id": record["session_id"], "status": record["status"],
+            "payment_status": record["payment_status"]}
+
+@api_router.get("/payments/membership")
+async def my_membership(user: User = Depends(require_auth)):
+    record = await db.payment_transactions.find_one(
+        {"user_id": user.user_id, "payment_status": "paid"}, {"_id": 0},
+        sort=[("updated_at", -1)])
+    if not record:
+        return {"active": False, "tier": None}
+    plan = PLANS.get(record["lookup_key"], {})
+    return {"active": True, "tier": record["tier"], "plan_name": plan.get("name"),
+            "interval": plan.get("interval"), "amount": record["amount"],
+            "since": record["updated_at"]}
+
+@api_router.post("/stripe/webhook")
+async def stripe_webhook(request: Request):
+    payload = await request.body()
+    sig = request.headers.get("stripe-signature", "")
+    try:
+        event = stripe.Webhook.construct_event(payload, sig, STRIPE_WEBHOOK_SECRET)
+    except (stripe.error.SignatureVerificationError, ValueError):
+        raise HTTPException(400, "Invalid signature")
+    obj, t = event["data"]["object"], event["type"]
+    now = datetime.now(timezone.utc).isoformat()
+    if t == "checkout.session.completed":
+        await db.payment_transactions.update_one(
+            {"session_id": obj["id"], "payment_status": {"$ne": "paid"}},
+            {"$set": {**_mark_paid(obj), "payment_status": obj.get("payment_status", "paid")}})
+    elif t == "checkout.session.async_payment_succeeded":
+        await db.payment_transactions.update_one({"session_id": obj["id"]},
+            {"$set": {"payment_status": "paid", "updated_at": now}})
+    elif t == "checkout.session.async_payment_failed":
+        await db.payment_transactions.update_one({"session_id": obj["id"]},
+            {"$set": {"status": "failed", "payment_status": "failed", "updated_at": now}})
+    elif t == "checkout.session.expired":
+        await db.payment_transactions.update_one({"session_id": obj["id"]},
+            {"$set": {"status": "expired", "payment_status": "expired", "updated_at": now}})
+    elif t == "customer.subscription.deleted":
+        await db.payment_transactions.update_many({"stripe_subscription_id": obj.get("id")},
+            {"$set": {"status": "canceled", "payment_status": "canceled", "updated_at": now}})
+    elif t == "charge.refunded":
+        await db.payment_transactions.update_one({"stripe_payment_intent_id": obj.get("payment_intent")},
+            {"$set": {"status": "refunded", "payment_status": "refunded", "updated_at": now}})
+    return {"status": "ok"}
+
 # ============== HEALTH CHECK ==============
 
 @api_router.get("/")
