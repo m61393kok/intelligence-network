@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { ScrollArea } from '../components/ui/scroll-area';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+import { Link } from 'react-router-dom';
 import { 
   Crown, 
   Sparkles, 
@@ -19,6 +20,40 @@ import {
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
+const VaultUpsell = () => (
+  <Card className="bg-white text-black border-white rounded-none" data-testid="vault-upsell">
+    <CardContent className="p-6 space-y-4">
+      <div className="flex items-center gap-2"><Lock className="w-4 h-4" /><span className="text-xs uppercase tracking-[0.3em]">Members only</span></div>
+      <p className="text-lg font-bold leading-snug">Deep dives, frameworks and hidden insights are reserved for Insider and Inner Circle members.</p>
+      <Link to="/membership" data-testid="vault-upsell-btn"
+        className="inline-flex items-center gap-2 bg-black text-white px-5 py-3 text-xs uppercase tracking-[0.2em] hover:bg-zinc-800 transition-colors">
+        <Crown className="w-4 h-4" /> Unlock the Vault
+      </Link>
+    </CardContent>
+  </Card>
+);
+
+const LockedViewer = ({ content }) => (
+  <div className="p-6 h-[600px] flex flex-col" data-testid="premium-content-locked">
+    <p className="font-body text-zinc-300 leading-relaxed">{content.deep_dive}…</p>
+    <div className="relative flex-1 mt-4 overflow-hidden">
+      <div className="space-y-3 blur-sm select-none opacity-40" aria-hidden>
+        {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-4 bg-zinc-700" style={{ width: `${95 - (i % 3) * 15}%` }} />)}
+      </div>
+      <div className="absolute inset-0 flex flex-col items-center justify-center text-center gap-4 bg-gradient-to-b from-transparent to-black">
+        <Lock className="w-10 h-10 text-white" />
+        <p className="text-white font-headline uppercase tracking-wider">
+          {content.frameworks_count} frameworks · {content.insights_count} hidden insights locked
+        </p>
+        <Link to="/membership" data-testid="locked-unlock-btn"
+          className="bg-white text-black px-6 py-3 text-xs uppercase tracking-[0.2em] hover:bg-zinc-200 transition-colors">
+          Become a member
+        </Link>
+      </div>
+    </div>
+  </div>
+);
+
 const Premium = () => {
   const [episodes, setEpisodes] = useState([]);
   const [premiumContent, setPremiumContent] = useState([]);
@@ -26,6 +61,8 @@ const Premium = () => {
   const [selectedContent, setSelectedContent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [hasAccess, setHasAccess] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     fetchData();
@@ -49,6 +86,8 @@ const Premium = () => {
       if (premiumRes.ok) {
         const data = await premiumRes.json();
         setPremiumContent(data.content);
+        setHasAccess(data.has_access);
+        setIsAdmin(data.is_admin);
         if (data.content.length > 0) {
           setSelectedContent(data.content[0]);
         }
@@ -121,7 +160,9 @@ const Premium = () => {
         <div className="grid lg:grid-cols-3 gap-6">
           {/* Generation Panel */}
           <div className="lg:col-span-1 space-y-4">
-            <Card className="bg-card border-white/10">
+            {!hasAccess && !loading && <VaultUpsell />}
+            {isAdmin && (
+            <Card className="bg-card border-white/10" data-testid="premium-generate-card">
               <CardHeader>
                 <CardTitle className="font-headline text-white uppercase tracking-wider text-sm flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-white" />
@@ -167,6 +208,7 @@ const Premium = () => {
                 </Button>
               </CardContent>
             </Card>
+            )}
 
             {/* Content List */}
             <Card className="bg-card border-white/10">
@@ -186,6 +228,7 @@ const Premium = () => {
                       {premiumContent.map((content) => (
                         <button
                           key={content.content_id}
+                          data-testid={`premium-item-${content.content_id}`}
                           onClick={() => setSelectedContent(content)}
                           className={`w-full text-left p-3 rounded-sm transition-colors ${
                             selectedContent?.content_id === content.content_id
@@ -240,7 +283,8 @@ const Premium = () => {
                     </div>
                   </CardHeader>
                   <CardContent className="p-0">
-                    <ScrollArea className="h-[600px]">
+                    {selectedContent.locked ? <LockedViewer content={selectedContent} /> : (
+                    <ScrollArea className="h-[600px]" data-testid="premium-content-unlocked">
                       <div className="p-6 space-y-8">
                         {/* Deep Dive Content */}
                         <div>
@@ -306,6 +350,7 @@ const Premium = () => {
                         )}
                       </div>
                     </ScrollArea>
+                    )}
                   </CardContent>
                 </>
               ) : (
@@ -313,7 +358,7 @@ const Premium = () => {
                   <Crown className="w-16 h-16 text-zinc-700 mb-4" />
                   <h3 className="font-headline text-xl text-white uppercase mb-2">No Content Selected</h3>
                   <p className="font-body text-zinc-500 text-center max-w-md">
-                    Generate premium deep dive content or select existing content to view
+                    Select a deep dive from the list to read it
                   </p>
                 </CardContent>
               )}

@@ -51,6 +51,29 @@ def main():
                     kwargs["recurring"] = {"interval": p["interval"]}
                 stripe.Price.create(**kwargs)
             print("ok", p["lookup_key"])
+    ensure_portal()
+
+
+def ensure_portal():
+    products = []
+    for entry in CATALOG:
+        product = get_or_create_product(entry)
+        price_ids = [stripe.Price.list(lookup_keys=[p["lookup_key"]], active=True, limit=1).data[0].id for p in entry["prices"]]
+        products.append({"product": product.id, "prices": price_ids})
+    features = {
+        "subscription_update": {"enabled": True, "default_allowed_updates": ["price"], "products": products,
+                                "proration_behavior": "create_prorations"},
+        "subscription_cancel": {"enabled": True, "mode": "at_period_end"},
+        "payment_method_update": {"enabled": True},
+        "invoice_history": {"enabled": True},
+    }
+    business = {"headline": "THE WALL STREET INTELLIGENCE — manage your membership"}
+    existing = [c for c in stripe.billing_portal.Configuration.list(limit=10).data if c.is_default]
+    if existing:
+        stripe.billing_portal.Configuration.modify(existing[0].id, features=features, business_profile=business)
+    else:
+        stripe.billing_portal.Configuration.create(features=features, business_profile=business)
+    print("portal configured")
 
 
 if __name__ == "__main__":

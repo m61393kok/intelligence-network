@@ -3,6 +3,7 @@ import { useAuth } from '../App';
 import { Button } from '../components/ui/button';
 import { motion, AnimatePresence } from 'framer-motion';
 import AIAvatar, { HostCard, LiveHostsPanel } from '../components/AIAvatar';
+import { FoundingCountdown } from '../components/FoundingCountdown';
 import { 
   Play, 
   Mic, 
@@ -101,6 +102,9 @@ const Landing = () => {
               Get Started
             </Button>
           )}
+        </div>
+        <div className="max-w-7xl mx-auto mt-3 border-t border-white/10">
+          <FoundingCountdown compact onClaim={user ? () => (window.location.href = '/membership') : login} />
         </div>
       </nav>
 

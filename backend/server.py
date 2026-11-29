@@ -12,6 +12,7 @@ from datetime import datetime, timezone, timedelta
 import httpx
 import json
 import base64
+import asyncio
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -244,7 +245,7 @@ async def exchange_session(req: SessionRequest, response: Response):
         )
         
         user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
-        return user_doc
+        return {**user_doc, "is_admin": is_admin(User(**user_doc))}
         
     except httpx.HTTPError as e:
         logger.error(f"HTTP error during session exchange: {e}")
@@ -253,7 +254,7 @@ async def exchange_session(req: SessionRequest, response: Response):
 @api_router.get("/auth/me")
 async def get_me(user: User = Depends(require_auth)):
     """Get current authenticated user"""
-    return user.model_dump()
+    return {**user.model_dump(), "is_admin": is_admin(user)}
 
 @api_router.post("/auth/logout")
 async def logout(request: Request, response: Response):
@@ -505,8 +506,10 @@ async def list_clips(episode_id: Optional[str] = None, limit: int = 50):
     return {"clips": clips}
 
 @api_router.post("/premium/generate")
-async def generate_premium_content(req: PremiumGenerateRequest, request: Request):
-    """Generate premium deep-dive content"""
+async def generate_premium_content(req: PremiumGenerateRequest, user: User = Depends(require_auth)):
+    """Generate premium deep-dive content (admin only)"""
+    if not is_admin(user):
+        raise HTTPException(status_code=403, detail="Only the network admin can create premium deep dives")
     episode = await db.episodes.find_one({"episode_id": req.episode_id}, {"_id": 0})
     if not episode:
         raise HTTPException(status_code=404, detail="Episode not found")
@@ -560,14 +563,18 @@ Return ONLY the JSON."""
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/premium")
-async def list_premium_content(episode_id: Optional[str] = None, limit: int = 20):
-    """List premium content"""
+async def list_premium_content(episode_id: Optional[str] = None, limit: int = 20, user: User = Depends(require_auth)):
+    """List premium content; full text only for members and admins"""
     query = {}
     if episode_id:
         query["episode_id"] = episode_id
-    
+    access = await get_access(user)
     content = await db.premium_content.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
-    return {"content": content}
+    if not access["has_vault_access"]:
+        content = [{**c, "deep_dive": c.get("deep_dive", "")[:280], "frameworks": [], "insights": [], "locked": True,
+                    "frameworks_count": len(c.get("frameworks", [])), "insights_count": len(c.get("insights", []))}
+                   for c in content]
+    return {"content": content, "has_access": access["has_vault_access"], "is_admin": access["is_admin"]}
 
 # ============== TTS / VOICE GENERATION ==============
 
@@ -646,49 +653,6 @@ async def list_voices():
         logger.error(f"Error fetching voices: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
-# ============== PUBLISHING MANAGEMENT ==============
-
-class PublishRequest(BaseModel):
-    episode_id: str
-    platforms: List[str]
-
-@api_router.post("/publish")
-async def publish_episode(req: PublishRequest, request: Request):
-    """Queue episode for publishing to platforms"""
-    episode = await db.episodes.find_one({"episode_id": req.episode_id}, {"_id": 0})
-    if not episode:
-        raise HTTPException(status_code=404, detail="Episode not found")
-    
-    publish_record = {
-        "publish_id": str(uuid.uuid4()),
-        "episode_id": req.episode_id,
-        "platforms": req.platforms,
-        "status": "queued",
-        "results": {},
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    
-    await db.publish_queue.insert_one(publish_record)
-    
-    # Update episode status
-    await db.episodes.update_one(
-        {"episode_id": req.episode_id},
-        {"$set": {"status": "publishing", "publish_platforms": req.platforms}}
-    )
-    
-    return {
-        "message": "Episode queued for publishing",
-        "publish_id": publish_record["publish_id"],
-        "platforms": req.platforms,
-        "note": "Publishing automation requires platform API credentials (Spotify, YouTube, etc.)"
-    }
-
-@api_router.get("/publish/queue")
-async def get_publish_queue(limit: int = 20):
-    """Get publishing queue"""
-    queue = await db.publish_queue.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
-    return {"queue": queue}
-
 # ============== ANALYTICS ==============
 
 @api_router.get("/analytics/overview")
@@ -736,18 +700,79 @@ def _mark_paid(s) -> dict:
     return {"status": "completed", "payment_status": "paid",
             "stripe_subscription_id": s.get("subscription"),
             "stripe_payment_intent_id": s.get("payment_intent"),
+            "stripe_customer_id": s.get("customer"),
             "updated_at": datetime.now(timezone.utc).isoformat()}
+
+FOUNDING_OFFER_ENDS = os.environ.get("FOUNDING_OFFER_ENDS", "")
+FOUNDING_TRIAL_DAYS = 30
+ACTIVE_SUB_STATUSES = {"active", "trialing"}
+
+def founding_offer_active() -> bool:
+    return bool(FOUNDING_OFFER_ENDS) and datetime.now(timezone.utc) < datetime.fromisoformat(FOUNDING_OFFER_ENDS)
+
+def is_admin(user: User) -> bool:
+    admins = [e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()]
+    return user.email.lower() in admins
+
+async def require_admin(user: User = Depends(require_auth)) -> User:
+    if not is_admin(user):
+        raise HTTPException(403, "Admin access required")
+    return user
+
+async def get_membership(user: User) -> dict:
+    record = await db.payment_transactions.find_one(
+        {"user_id": user.user_id, "payment_status": "paid"}, {"_id": 0}, sort=[("updated_at", -1)])
+    if not record:
+        return {"active": False, "tier": None}
+    sub_status = "active"
+    if record.get("stripe_subscription_id"):
+        try:
+            sub = await asyncio.to_thread(stripe.Subscription.retrieve, record["stripe_subscription_id"])
+            sub_status = sub["status"]
+            lookup_key = sub["items"]["data"][0]["price"]["lookup_key"]
+            updates = {"subscription_status": sub_status,
+                       "cancel_at_period_end": bool(sub.get("cancel_at_period_end")),
+                       "stripe_customer_id": sub["customer"]}
+            if lookup_key in PLANS:
+                updates.update(lookup_key=lookup_key, tier=PLANS[lookup_key]["tier"], amount=PLANS[lookup_key]["amount"])
+            if sub_status not in ACTIVE_SUB_STATUSES:
+                updates.update(status="canceled", payment_status="canceled")
+            await db.payment_transactions.update_one({"session_id": record["session_id"]}, {"$set": updates})
+            record.update(updates)
+        except stripe.error.StripeError as e:
+            logger.warning(f"Subscription sync failed: {e}")
+            sub_status = record.get("subscription_status", "active")
+    if sub_status not in ACTIVE_SUB_STATUSES:
+        return {"active": False, "tier": None}
+    plan = PLANS.get(record["lookup_key"], {})
+    return {"active": True, "tier": record["tier"], "plan_name": plan.get("name"),
+            "interval": plan.get("interval"), "amount": plan.get("amount"),
+            "status": sub_status, "trialing": sub_status == "trialing",
+            "cancel_at_period_end": record.get("cancel_at_period_end", False),
+            "can_manage": bool(record.get("stripe_customer_id")), "since": record["updated_at"]}
+
+async def get_access(user: User) -> dict:
+    admin = is_admin(user)
+    membership = await get_membership(user)
+    return {"is_admin": admin, "membership": membership, "has_vault_access": admin or membership["active"]}
 
 @api_router.get("/payments/plans")
 async def list_plans():
     return [{"lookup_key": k, **v} for k, v in PLANS.items()]
 
+@api_router.get("/payments/founding-offer")
+async def founding_offer():
+    return {"active": founding_offer_active(), "ends_at": FOUNDING_OFFER_ENDS or None,
+            "trial_days": FOUNDING_TRIAL_DAYS, "label": "First month free for founding members"}
+
 @api_router.post("/payments/checkout")
 async def create_checkout(req: CheckoutRequest, user: User = Depends(require_auth)):
     if req.lookup_key not in PLANS:
         raise HTTPException(400, "Unknown plan")
-    if await db.payment_transactions.find_one({"user_id": user.user_id, "payment_status": "paid"}):
-        raise HTTPException(409, "You already have an active membership")
+    if (await get_membership(user))["active"]:
+        raise HTTPException(409, "You already have an active membership — use Manage Plan to change it")
+    had_subscription = await db.payment_transactions.find_one(
+        {"user_id": user.user_id, "stripe_subscription_id": {"$ne": None}})
     prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
     if not prices:
         raise HTTPException(500, f"Price not found: {req.lookup_key}")
@@ -760,6 +785,9 @@ async def create_checkout(req: CheckoutRequest, user: User = Depends(require_aut
         customer_email=user.email,
         metadata={"user_id": user.user_id, "lookup_key": req.lookup_key},
     )
+    founding = founding_offer_active() and not had_subscription
+    if founding and price.recurring:
+        kwargs["subscription_data"] = {"trial_period_days": FOUNDING_TRIAL_DAYS, "metadata": {"founding_member": "true"}}
     try:
         session = stripe.checkout.Session.create(**kwargs, managed_payments={"enabled": True})
     except stripe.error.InvalidRequestError as e:
@@ -774,7 +802,8 @@ async def create_checkout(req: CheckoutRequest, user: User = Depends(require_aut
         "session_id": session.id, "user_id": user.user_id, "email": user.email,
         "lookup_key": req.lookup_key, "tier": PLANS[req.lookup_key]["tier"],
         "amount": float((price.unit_amount or 0) / 100), "currency": price.currency,
-        "status": "initiated", "payment_status": "pending", "created_at": now, "updated_at": now,
+        "status": "initiated", "payment_status": "pending", "founding_member": founding,
+        "created_at": now, "updated_at": now,
     })
     return {"checkout_url": session.url, "session_id": session.id}
 
@@ -802,15 +831,20 @@ async def payment_status(session_id: str):
 
 @api_router.get("/payments/membership")
 async def my_membership(user: User = Depends(require_auth)):
+    return await get_membership(user)
+
+class PortalRequest(BaseModel):
+    origin_url: str
+
+@api_router.post("/payments/portal")
+async def billing_portal(req: PortalRequest, user: User = Depends(require_auth)):
     record = await db.payment_transactions.find_one(
-        {"user_id": user.user_id, "payment_status": "paid"}, {"_id": 0},
-        sort=[("updated_at", -1)])
+        {"user_id": user.user_id, "stripe_customer_id": {"$nin": [None, ""]}}, {"_id": 0}, sort=[("updated_at", -1)])
     if not record:
-        return {"active": False, "tier": None}
-    plan = PLANS.get(record["lookup_key"], {})
-    return {"active": True, "tier": record["tier"], "plan_name": plan.get("name"),
-            "interval": plan.get("interval"), "amount": record["amount"],
-            "since": record["updated_at"]}
+        raise HTTPException(404, "No billing account found — subscribe first")
+    session = await asyncio.to_thread(stripe.billing_portal.Session.create,
+                                      customer=record["stripe_customer_id"], return_url=f"{req.origin_url}/membership")
+    return {"url": session.url}
 
 @api_router.post("/stripe/webhook")
 async def stripe_webhook(request: Request):
@@ -835,6 +869,12 @@ async def stripe_webhook(request: Request):
     elif t == "checkout.session.expired":
         await db.payment_transactions.update_one({"session_id": obj["id"]},
             {"$set": {"status": "expired", "payment_status": "expired", "updated_at": now}})
+    elif t == "customer.subscription.updated":
+        lookup_key = obj["items"]["data"][0]["price"].get("lookup_key")
+        updates = {"subscription_status": obj["status"], "cancel_at_period_end": bool(obj.get("cancel_at_period_end")), "updated_at": now}
+        if lookup_key in PLANS:
+            updates.update(lookup_key=lookup_key, tier=PLANS[lookup_key]["tier"])
+        await db.payment_transactions.update_many({"stripe_subscription_id": obj.get("id"), "payment_status": "paid"}, {"$set": updates})
     elif t == "customer.subscription.deleted":
         await db.payment_transactions.update_many({"stripe_subscription_id": obj.get("id")},
             {"$set": {"status": "canceled", "payment_status": "canceled", "updated_at": now}})
@@ -842,6 +882,252 @@ async def stripe_webhook(request: Request):
         await db.payment_transactions.update_one({"stripe_payment_intent_id": obj.get("payment_intent")},
             {"$set": {"status": "refunded", "payment_status": "refunded", "updated_at": now}})
     return {"status": "ok"}
+
+# ============== PRODUCTION & PUBLISHING ==============
+from fastapi import BackgroundTasks, Query
+from fastapi.responses import FileResponse, RedirectResponse
+from xml.sax.saxutils import escape as xml_escape
+from email.utils import format_datetime
+import tempfile
+import media
+import youtube_client
+
+PODCAST_TITLE = "THE WALL STREET INTELLIGENCE AI Podcast"
+PODCAST_DESCRIPTION = ("Elite intelligence on AI, markets, capital and power — decoded daily by AI hosts Alex Mercer and "
+                       "Sophie Kade for founders, investors, operators and global strategists.")
+FEED_PLATFORMS = {"Spotify", "Apple Podcasts"}
+AUTOMATED_PLATFORMS = FEED_PLATFORMS | {"YouTube"}
+
+def public_base(request: Request) -> str:
+    proto = request.headers.get("x-forwarded-proto", request.url.scheme).split(",")[0].strip()
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host")
+    return f"{proto}://{host}"
+
+async def _produce_audio(episode_id: str):
+    episode = await db.episodes.find_one({"episode_id": episode_id}, {"_id": 0})
+    try:
+        mp3, duration = await media.synthesize_episode(episode["full_script"])
+        path = f"{media.APP_PREFIX}/episodes/{episode_id}/{uuid.uuid4().hex}.mp3"
+        result = await asyncio.to_thread(media.put_object, path, mp3, "audio/mpeg")
+        await db.episodes.update_one({"episode_id": episode_id}, {"$set": {
+            "audio_status": "ready", "audio_path": result["path"], "audio_size": len(mp3),
+            "duration_seconds": duration, "audio_error": None,
+            "audio_ready_at": datetime.now(timezone.utc).isoformat()}})
+    except Exception as e:
+        logger.error(f"Audio production failed for {episode_id}: {e}")
+        await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"audio_status": "failed", "audio_error": str(e)[:300]}})
+
+@api_router.post("/episodes/{episode_id}/audio")
+async def produce_episode_audio(episode_id: str, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+    episode = await db.episodes.find_one({"episode_id": episode_id}, {"_id": 0, "episode_id": 1, "audio_status": 1})
+    if not episode:
+        raise HTTPException(404, "Episode not found")
+    if episode.get("audio_status") == "processing":
+        raise HTTPException(409, "Audio is already being produced")
+    await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"audio_status": "processing", "audio_error": None}})
+    background_tasks.add_task(_produce_audio, episode_id)
+    return {"episode_id": episode_id, "audio_status": "processing"}
+
+@api_router.api_route("/media/episodes/{episode_id}.mp3", methods=["GET", "HEAD"])
+async def stream_episode_audio(episode_id: str, request: Request):
+    episode = await db.episodes.find_one({"episode_id": episode_id, "audio_status": "ready"}, {"_id": 0, "audio_path": 1})
+    if not episode:
+        raise HTTPException(404, "Audio not found")
+    data, _ = await asyncio.to_thread(media.get_object, episode["audio_path"])
+    total = len(data)
+    headers = {"Accept-Ranges": "bytes", "Cache-Control": "public, max-age=86400"}
+    rng = request.headers.get("range")
+    if rng and rng.startswith("bytes="):
+        start_s, _, end_s = rng[6:].split(",")[0].partition("-")
+        start = int(start_s) if start_s else max(total - int(end_s), 0)
+        end = min(int(end_s), total - 1) if (start_s and end_s) else total - 1
+        if start >= total:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{total}"})
+        headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+        body = b"" if request.method == "HEAD" else data[start:end + 1]
+        return Response(body, status_code=206, media_type="audio/mpeg", headers={**headers, "Content-Length": str(end - start + 1)})
+    body = b"" if request.method == "HEAD" else data
+    return Response(body, media_type="audio/mpeg", headers={**headers, "Content-Length": str(total)})
+
+@api_router.get("/podcast/cover.jpg")
+async def podcast_cover():
+    return FileResponse(media.COVER_PATH, media_type="image/jpeg")
+
+@api_router.get("/podcast/feed.xml")
+async def podcast_feed(request: Request):
+    base = public_base(request)
+    owner = (os.environ.get("ADMIN_EMAILS", "").split(",")[0] or "").strip()
+    episodes = await db.episodes.find({"in_feed": True, "audio_status": "ready"}, {"_id": 0}).sort("feed_published_at", -1).to_list(500)
+    items = []
+    for ep in episodes:
+        pub = datetime.fromisoformat(ep.get("feed_published_at") or ep["created_at"])
+        summary = ep.get("summary") or f"Alex Mercer and Sophie Kade break down: {ep['title']}"
+        d = int(ep.get("duration_seconds") or 0)
+        items.append(f"""    <item>
+      <title>{xml_escape(ep['title'])}</title>
+      <description>{xml_escape(summary)}</description>
+      <itunes:summary>{xml_escape(summary)}</itunes:summary>
+      <guid isPermaLink="false">{ep['episode_id']}</guid>
+      <pubDate>{format_datetime(pub)}</pubDate>
+      <enclosure url="{base}/api/media/episodes/{ep['episode_id']}.mp3" length="{ep.get('audio_size', 0)}" type="audio/mpeg"/>
+      <itunes:duration>{d // 3600:02d}:{(d % 3600) // 60:02d}:{d % 60:02d}</itunes:duration>
+      <itunes:episodeType>full</itunes:episodeType>
+      <itunes:explicit>false</itunes:explicit>
+    </item>""")
+    xml = f"""<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>{xml_escape(PODCAST_TITLE)}</title>
+    <link>{base}</link>
+    <atom:link href="{base}/api/podcast/feed.xml" rel="self" type="application/rss+xml"/>
+    <language>en-us</language>
+    <copyright>© {datetime.now(timezone.utc).year} THE WALL STREET INTELLIGENCE</copyright>
+    <description>{xml_escape(PODCAST_DESCRIPTION)}</description>
+    <itunes:author>THE WALL STREET INTELLIGENCE</itunes:author>
+    <itunes:summary>{xml_escape(PODCAST_DESCRIPTION)}</itunes:summary>
+    <itunes:owner><itunes:name>THE WALL STREET INTELLIGENCE</itunes:name><itunes:email>{xml_escape(owner)}</itunes:email></itunes:owner>
+    <itunes:image href="{base}/api/podcast/cover.jpg"/>
+    <image><url>{base}/api/podcast/cover.jpg</url><title>{xml_escape(PODCAST_TITLE)}</title><link>{base}</link></image>
+    <itunes:category text="Business"><itunes:category text="Investing"/></itunes:category>
+    <itunes:category text="Technology"/>
+    <itunes:explicit>false</itunes:explicit>
+    <itunes:type>episodic</itunes:type>
+{chr(10).join(items)}
+  </channel>
+</rss>"""
+    return Response(xml, media_type="application/rss+xml; charset=utf-8")
+
+@api_router.get("/podcast/feed-info")
+async def podcast_feed_info(request: Request, user: User = Depends(require_auth)):
+    count = await db.episodes.count_documents({"in_feed": True, "audio_status": "ready"})
+    return {"feed_url": f"{public_base(request)}/api/podcast/feed.xml", "episodes_in_feed": count}
+
+# ---- YouTube ----
+
+class OriginRequest(BaseModel):
+    origin_url: str
+
+def _yt_redirect(origin: str) -> str:
+    return f"{origin.rstrip('/')}/api/youtube/oauth/callback"
+
+@api_router.get("/youtube/status")
+async def youtube_status(origin_url: str = Query(...), user: User = Depends(require_admin)):
+    conn = await db.integrations.find_one({"name": "youtube"}, {"_id": 0, "refresh_token": 0})
+    return {"credentials_configured": youtube_client.credentials_configured(), "connected": bool(conn),
+            "channel_title": (conn or {}).get("channel_title"), "redirect_uri": _yt_redirect(origin_url)}
+
+@api_router.post("/youtube/connect")
+async def youtube_connect(req: OriginRequest, user: User = Depends(require_admin)):
+    if not youtube_client.credentials_configured():
+        raise HTTPException(400, "YouTube app keys are not set yet")
+    state = uuid.uuid4().hex
+    url, verifier = youtube_client.authorization_url(_yt_redirect(req.origin_url), state)
+    await db.oauth_states.insert_one({"state": state, "code_verifier": verifier, "origin_url": req.origin_url,
+                                      "user_id": user.user_id, "created_at": datetime.now(timezone.utc).isoformat()})
+    return {"auth_url": url}
+
+@api_router.get("/youtube/oauth/callback")
+async def youtube_callback(state: str, code: Optional[str] = None, error: Optional[str] = None):
+    record = await db.oauth_states.find_one_and_delete({"state": state})
+    if not record:
+        raise HTTPException(400, "Invalid or expired sign-in attempt")
+    origin = record["origin_url"].rstrip("/")
+    if error or not code:
+        return RedirectResponse(f"{origin}/publishing?youtube=error")
+    try:
+        info = await asyncio.to_thread(youtube_client.exchange_code, _yt_redirect(origin), code, record.get("code_verifier"))
+        await db.integrations.update_one({"name": "youtube"}, {"$set": {
+            "name": "youtube", **info, "connected_by": record["user_id"],
+            "connected_at": datetime.now(timezone.utc).isoformat()}}, upsert=True)
+        return RedirectResponse(f"{origin}/publishing?youtube=connected")
+    except Exception as e:
+        logger.error(f"YouTube OAuth failed: {e}")
+        return RedirectResponse(f"{origin}/publishing?youtube=error")
+
+@api_router.post("/youtube/disconnect")
+async def youtube_disconnect(user: User = Depends(require_admin)):
+    await db.integrations.delete_one({"name": "youtube"})
+    return {"connected": False}
+
+async def _publish_youtube(publish_id: str, episode: dict, refresh_token: str):
+    key = "results.YouTube"
+    try:
+        data, _ = await asyncio.to_thread(media.get_object, episode["audio_path"])
+        with tempfile.TemporaryDirectory() as d:
+            out = f"{d}/episode.mp4"
+            await db.publish_queue.update_one({"publish_id": publish_id}, {"$set": {key: {"status": "rendering"}}})
+            await asyncio.to_thread(media.render_video, data, out)
+            await db.publish_queue.update_one({"publish_id": publish_id}, {"$set": {key: {"status": "uploading"}}})
+            description = (f"{episode['title']}\n\n{PODCAST_DESCRIPTION}\n\n"
+                           "Hosted by AI hosts Alex Mercer & Sophie Kade. #AI #Markets #WallStreet")
+            video_id = await asyncio.to_thread(youtube_client.upload_video, refresh_token, out, episode["title"],
+                                               description, ["AI", "Wall Street", "investing", "podcast", "markets"])
+        await db.publish_queue.update_one({"publish_id": publish_id}, {"$set": {key: {
+            "status": "published", "video_id": video_id, "url": f"https://www.youtube.com/watch?v={video_id}"}}})
+    except Exception as e:
+        logger.error(f"YouTube publish failed: {e}")
+        await db.publish_queue.update_one({"publish_id": publish_id}, {"$set": {key: {"status": "failed", "error": str(e)[:300]}}})
+    await _refresh_publish_status(publish_id)
+
+async def _refresh_publish_status(publish_id: str):
+    rec = await db.publish_queue.find_one({"publish_id": publish_id}, {"_id": 0})
+    states = [r.get("status") for r in rec.get("results", {}).values()]
+    if any(s in ("rendering", "uploading", "queued") for s in states):
+        status = "publishing"
+    elif states and all(s == "failed" for s in states):
+        status = "failed"
+    elif any(s == "failed" for s in states):
+        status = "partial"
+    else:
+        status = "published"
+    await db.publish_queue.update_one({"publish_id": publish_id}, {"$set": {"status": status}})
+    if status in ("published", "partial"):
+        await db.episodes.update_one({"episode_id": rec["episode_id"]}, {"$set": {"status": "published"}})
+
+class PublishRequest(BaseModel):
+    episode_id: str
+    platforms: List[str]
+
+@api_router.post("/publish")
+async def publish_episode(req: PublishRequest, request: Request, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+    episode = await db.episodes.find_one({"episode_id": req.episode_id}, {"_id": 0})
+    if not episode:
+        raise HTTPException(404, "Episode not found")
+    if not req.platforms:
+        raise HTTPException(400, "Pick at least one platform")
+    needs_audio = AUTOMATED_PLATFORMS & set(req.platforms)
+    if needs_audio and episode.get("audio_status") != "ready":
+        raise HTTPException(400, "Produce the episode audio first")
+    yt = await db.integrations.find_one({"name": "youtube"}) if "YouTube" in req.platforms else None
+    if "YouTube" in req.platforms and not yt:
+        raise HTTPException(400, "Connect your YouTube channel first")
+    now = datetime.now(timezone.utc).isoformat()
+    results = {}
+    for platform in req.platforms:
+        if platform in FEED_PLATFORMS:
+            results[platform] = {"status": "published", "via": "podcast_feed", "feed_url": f"{public_base(request)}/api/podcast/feed.xml"}
+        elif platform == "YouTube":
+            results[platform] = {"status": "queued"}
+        else:
+            results[platform] = {"status": "manual", "note": "Automatic posting not connected yet"}
+    if FEED_PLATFORMS & set(req.platforms):
+        await db.episodes.update_one({"episode_id": req.episode_id},
+                                     {"$set": {"in_feed": True, "feed_published_at": episode.get("feed_published_at") or now}})
+    record = {"publish_id": str(uuid.uuid4()), "episode_id": req.episode_id, "platforms": req.platforms,
+              "status": "publishing", "results": results, "created_at": now}
+    await db.publish_queue.insert_one(record)
+    await db.episodes.update_one({"episode_id": req.episode_id}, {"$set": {"publish_platforms": req.platforms}})
+    if yt:
+        background_tasks.add_task(_publish_youtube, record["publish_id"], episode, yt["refresh_token"])
+    else:
+        await _refresh_publish_status(record["publish_id"])
+    record.pop("_id", None)
+    return record
+
+@api_router.get("/publish/queue")
+async def get_publish_queue(limit: int = 20, user: User = Depends(require_auth)):
+    queue = await db.publish_queue.find({}, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    return {"queue": queue}
 
 # ============== HEALTH CHECK ==============
 
@@ -863,6 +1149,16 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+async def recover_interrupted_jobs():
+    await db.episodes.update_many({"audio_status": "processing"},
+                                  {"$set": {"audio_status": "failed", "audio_error": "Interrupted by a server restart — please re-record"}})
+    async for rec in db.publish_queue.find({"status": "publishing"}, {"_id": 0}):
+        results = {k: (v if v.get("status") not in ("queued", "rendering", "uploading") else {"status": "failed", "error": "Interrupted by a server restart"})
+                   for k, v in rec.get("results", {}).items()}
+        await db.publish_queue.update_one({"publish_id": rec["publish_id"]}, {"$set": {"results": results}})
+        await _refresh_publish_status(rec["publish_id"])
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

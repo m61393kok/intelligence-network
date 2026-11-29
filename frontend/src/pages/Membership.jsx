@@ -3,7 +3,8 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import { Button } from '../components/ui/button';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { Check, Crown, Loader2 } from 'lucide-react';
+import { Check, Crown, Loader2, Settings } from 'lucide-react';
+import { FoundingCountdown, useFoundingOffer } from '../components/FoundingCountdown';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -22,7 +23,7 @@ const TIERS = [
   },
 ];
 
-const PlanCard = ({ plan, price, interval, active, busy, onSelect, index }) => (
+const PlanCard = ({ plan, price, interval, active, busy, onSelect, index, founding, hasPlan }) => (
   <motion.div
     initial={{ opacity: 0, y: 24 }}
     animate={{ opacity: 1, y: 0 }}
@@ -36,6 +37,7 @@ const PlanCard = ({ plan, price, interval, active, busy, onSelect, index }) => (
     <p className="text-xs tracking-[0.3em] uppercase opacity-60 mb-2">{plan.tagline}</p>
     <h3 className="text-2xl font-bold tracking-tight mb-6">{plan.name}</h3>
     <div className="mb-8" data-testid={`plan-price-${plan.tier}`}>
+      {founding && <p className="text-xs uppercase tracking-[0.25em] mb-2" data-testid={`plan-founding-${plan.tier}`}>First month $0 · then</p>}
       <span className="text-5xl font-bold">${price}</span>
       <span className="opacity-60 ml-2">/ {interval}</span>
     </div>
@@ -46,11 +48,11 @@ const PlanCard = ({ plan, price, interval, active, busy, onSelect, index }) => (
     </ul>
     <Button
       data-testid={`subscribe-btn-${plan.tier}`}
-      disabled={busy || active}
+      disabled={busy || active || hasPlan}
       onClick={onSelect}
       className={`rounded-none h-12 uppercase tracking-[0.2em] text-xs transition-colors ${plan.tier === 'inner_circle' ? 'bg-black text-white hover:bg-zinc-800' : 'bg-white text-black hover:bg-zinc-200'}`}
     >
-      {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : active ? 'Current Plan' : 'Subscribe'}
+      {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : active ? 'Current Plan' : hasPlan ? 'Switch via Manage Plan' : founding ? 'Start Free Month' : 'Subscribe'}
     </Button>
   </motion.div>
 );
@@ -60,6 +62,23 @@ export default function Membership() {
   const [interval, setInterval] = useState('month');
   const [membership, setMembership] = useState(null);
   const [busy, setBusy] = useState(null);
+  const founding = useFoundingOffer();
+
+  const openPortal = async () => {
+    setBusy('portal');
+    try {
+      const res = await fetch(`${API}/payments/portal`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'include',
+        body: JSON.stringify({ origin_url: window.location.origin }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Could not open billing');
+      window.location.href = data.url;
+    } catch (e) {
+      toast.error(e.message);
+      setBusy(null);
+    }
+  };
 
   useEffect(() => {
     fetch(`${API}/payments/plans`).then((r) => r.json()).then(setPlans).catch(() => {});
@@ -86,7 +105,7 @@ export default function Membership() {
 
   return (
     <DashboardLayout>
-      <div className="space-y-10" data-testid="membership-page">
+      <div className="space-y-10 p-6 lg:p-10" data-testid="membership-page">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
           <div>
             <p className="text-xs tracking-[0.4em] uppercase text-zinc-500 mb-3 flex items-center gap-2"><Crown className="w-4 h-4" /> Membership</p>
@@ -103,9 +122,24 @@ export default function Membership() {
           </div>
         </div>
 
+        {!membership?.active && <FoundingCountdown />}
+
         {membership?.active && (
-          <div data-testid="active-membership-banner" className="border border-white p-5 text-white flex items-center gap-3">
-            <Check className="w-5 h-5" /> You are a <strong>{membership.plan_name}</strong> member ({membership.interval}ly).
+          <div data-testid="active-membership-banner" className="border border-white p-5 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Check className="w-5 h-5 shrink-0" />
+              <span>
+                You are a <strong>{membership.plan_name}</strong> member ({membership.interval}ly)
+                {membership.trialing && <span className="text-zinc-400"> · free founding month</span>}
+                {membership.cancel_at_period_end && <span className="text-zinc-400"> · ends at period end</span>}
+              </span>
+            </div>
+            {membership.can_manage && (
+              <Button data-testid="manage-plan-btn" onClick={openPortal} disabled={busy === 'portal'}
+                className="rounded-none bg-white text-black hover:bg-zinc-200 uppercase tracking-[0.2em] text-xs h-10 px-5">
+                {busy === 'portal' ? <Loader2 className="w-4 h-4 animate-spin" /> : <><Settings className="w-4 h-4 mr-2" />Manage Plan</>}
+              </Button>
+            )}
           </div>
         )}
 
@@ -116,11 +150,12 @@ export default function Membership() {
             return (
               <PlanCard key={plan.tier} plan={plan} index={idx} price={p.amount} interval={interval}
                 active={membership?.active && membership.tier === plan.tier}
-                busy={busy === plan.tier} onSelect={() => subscribe(p.lookup_key, plan.tier)} />
+                busy={busy === plan.tier} onSelect={() => subscribe(p.lookup_key, plan.tier)}
+                founding={!!founding && !membership?.active} hasPlan={membership?.active && membership.tier !== plan.tier} />
             );
           })}
         </div>
-        <p className="text-xs text-zinc-600">Test mode: use card 4242 4242 4242 4242, any future date, any CVC.</p>
+        <p className="text-xs text-zinc-400">Upgrade, downgrade or cancel any time from Manage Plan. Test mode: use card 4242 4242 4242 4242, any future date, any CVC.</p>
       </div>
     </DashboardLayout>
   );
