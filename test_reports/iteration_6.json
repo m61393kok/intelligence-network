@@ -1,0 +1,48 @@
+{
+  "summary": "Tested the automation features: cron briefing and price-alerts endpoints, briefings list/run, podcast feed, price alerts settings and preview email, watchlist earnings, and filing explainers, plus a Markets regression. Backend: 30/30 pytest pass. Desktop UI: all requested flows pass for free, member and admin users. On mobile (390px) the Markets page overflows sideways (scrollWidth 1786px). I did not start a new briefing run (cost limit); the admin Record button was checked for visibility and enabled state only.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/cron/briefing", "issue": "A failed run still holds the slot for the day. Today's cron briefing-0830:2026-11-29 failed ('No speaker lines found in script'), and every later call returns duplicate:true, so that slot never retries. Let a 'failed' run be reclaimed, or retry once inside run_briefing."},
+      {"endpoint": "GET /api/briefings", "issue": "Returns every kind=briefing episode, including drafts whose audio failed. run_briefing inserts the episode before TTS, so a failed run can become the 'latest briefing' on the card with no audio. Filter on in_feed:true or audio_status:'ready', or delete the draft when a run fails."},
+      {"endpoint": "GET /api/markets/earnings (markets.earnings_week)", "issue": "On Saturday and Sunday, 'this week' is the week that just ended. Today (Sun Nov 29) it covers Mon Nov 23 to Sun Nov 29, so upcoming reporters (CRM, ZS, MRVL, CRWD) never show; only past ones (DELL, HPQ, ADSK, BBY, DE) do. It also uses the UTC date, not New York. On weekends, use next Monday as the start. The cache key 'earnings:week' has no date, so stale data can be served for up to 6h after the week changes."},
+      {"endpoint": "run_briefing", "issue": "The title is redundant and can be wrong. The LLM title already includes the show name and slot, giving 'Pre-Bell Update · Nov 29: THE WALL STREET INTELLIGENCE — Pre-Bell Update (Sunday, Nov 29, 2026, 8:30 AM ET)'. The 9:00 Pre-Bell slot is labelled 8:30 AM. Tell the LLM to return only the story headline, or drop the prefix."},
+      {"endpoint": "POST /api/cron/briefing", "issue": "Only market holidays are skipped. A direct or manual call on a weekend still produces a briefing (today's was on a Sunday). The cron schedule itself is weekdays only."},
+      {"endpoint": "POST /api/alerts/preview", "issue": "The 'preview' argument of _alert_email is never used. When a watchlist stock moves 5% or more (TSLA +5.22% today), the preview email's subject looks exactly like a real alert ('1 watchlist stock moved 5%+ today') with no preview label."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Markets page layout (mobile 390px)", "issue": "The page scrolls sideways: document scrollWidth is 1786px. The lg:grid-cols-3 children have no min-w-0, so the filing item's 'truncate' line and the news tabs push the grid track wider. With min-width:0 on '.lg:col-span-2' and the news-stream card it drops to 460px. The rest comes from the watchlist header (title plus w-44 input plus button in one row), which needs to wrap or go full width on mobile.", "selector": "[data-testid='watchlist'], [data-testid='sec-filings'], [data-testid='news-stream']", "priority": "MEDIUM"},
+      {"component": "CompanySheet filings", "issue": "ExplainButton (a <button>) sits inside an <a>, which is invalid HTML; it works only because of preventDefault. The testid company-explain-{form}-{filed} is not unique when two filings of the same form share a filed date.", "selector": "[data-testid^='company-explain-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/markets briefing card", "issues": ["The title is very long and repeats itself (see backend minor); it wraps to 4 lines on mobile."]},
+      {"screen": "/markets earnings card", "issues": ["The EPS estimate is not rounded ('EPS est 6.745'); format to 2 decimals."]},
+      {"screen": "/markets mobile header", "issues": ["The hamburger button overlaps the first letter of the 'Markets & News' title."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_automation.py", "/app/test_reports/pytest/automation_results.xml"],
+  "action_items": [
+    "Fix horizontal overflow on mobile /markets: add min-w-0 to the grid children and make the watchlist header wrap on small screens",
+    "Let a failed cron run be reclaimed or retried so one bad LLM output doesn't lose the day's slot",
+    "Filter GET /api/briefings to ready, in-feed briefings, or clean up failed drafts",
+    "earnings_week: on weekends use the upcoming Mon-Fri, use the New York date, and put the week start in the cache key",
+    "Clean up briefing titles: stop the show name and slot repeating, and fix the wrong time in Pre-Bell titles",
+    "Optional: mark preview emails as previews, skip weekend cron briefings, round the EPS estimate"
+  ],
+  "critical_code_review_comments": [
+    "The startup step that marks 'running' runs as failed after a restart is good; it stops a stuck manual run from blocking new ones.",
+    "Cron auth uses hmac.compare_digest, the JSON body is validated, the endpoints return immediately and the work runs in the background. Correct.",
+    "The explain endpoint's SEC_DOC_RE blocks http, look-alike domains and non-Archives paths. The cache is checked before the per-user limit. Good.",
+    "server.py is now 1538 lines; split the automation section into its own module.",
+    "Automation.jsx fetches (BriefingCard, AlertsPanel) swallow errors silently; AlertsPanel renders nothing when the request fails."
+  ],
+  "updated_files": ["/app/backend/tests/test_automation.py"],
+  "success_rate": {"backend": "100% (30/30)", "frontend": "95% (all flows pass on desktop; mobile layout overflows)"},
+  "seed_data_creation": "Nothing left in the database. Created and then deleted the free user's watchlist doc and alert_settings doc (DELL added and removed). Member alerts toggle restored to enabled. Generated 3 filing explainers (cached in filing_explainers, plus explain_log entries). Sent 1 preview email to delivered@resend.dev. No briefing run started.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Today is Sunday 2026-11-29. automation_runs: briefing-0830 today failed (LLM output parse), price-alerts done (sent 1), manual 0900 run done (episode edaf3c09). Cron secret is in backend/.env WEBHOOK_CRON_SECRET. Preview emails are limited to one per 10 min per user. For earnings on a weekend, use DELL, HPQ, ADSK, BBY or DE (last week). The free user has no watchlist doc (default list). Explainer cache has HeartSciences, Olenox and an NVDA 8-K."
+}

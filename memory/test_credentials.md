@@ -5,7 +5,7 @@ Auth = Emergent Google OAuth (no passwords). Seeded sessions (use as cookie `ses
 | Role | user_id | email | session_token |
 |---|---|---|---|
 | Admin (ADMIN_EMAILS) | admin-m61393 | m61393@gmail.com | `test_admin_token` |
-| Paying member (Insider monthly, active Stripe sub) | test-pay-user | paytest@example.com | `test_pay_token` |
+| Paying member (Insider monthly, active Stripe sub) | test-pay-user | delivered@resend.dev (Resend test inbox) | `test_pay_token` |
 | Free user (no membership) | test-free-user | freetest@example.com | `test_free_token` |
 
 Re-seed via mongosh test_database (collections `users`, `user_sessions`) if expired.

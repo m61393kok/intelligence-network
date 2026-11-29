@@ -267,13 +267,15 @@ async def company_filings(symbol: str) -> list:
 
 
 async def earnings_week() -> list:
+    from zoneinfo import ZoneInfo
+    today = datetime.now(ZoneInfo("America/New_York")).date()
+    start = today - timedelta(days=today.weekday()) if today.weekday() < 5 else today + timedelta(days=7 - today.weekday())
+
     async def load():
-        today = datetime.now(timezone.utc).date()
-        start = today - timedelta(days=today.weekday())
         data = await finnhub_get("/calendar/earnings", {"from": str(start), "to": str(start + timedelta(days=6))})
         return data.get("earningsCalendar", [])
     try:
-        return await cached("earnings:week", 21600, load)
+        return await cached(f"earnings:{start}", 21600, load)
     except Exception as e:
         logger.warning(f"earnings calendar failed: {e}")
         return []

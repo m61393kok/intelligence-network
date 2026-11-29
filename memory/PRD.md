@@ -160,7 +160,18 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Landing: scrolling ticker in nav; hero background = NYSE facade (generated B&W image)
 - Topic generation grounded in top 25 live headlines (use_headlines default true)
 
+### Nov 29, 2026 - Briefings, Price Alerts, Earnings, Filing Explainers
+- Platform crons (.emergent/crons.yml, America/New_York, weekdays): briefing-0830 (Market Open Briefing ~650 words), briefing-0900 (Pre-Bell Update ~380 words), price-alerts-close 16:20
+- Cron endpoints /api/cron/briefing, /api/cron/price-alerts: Bearer WEBHOOK_CRON_SECRET, idempotent via automation_runs (unique key slot:date), background work; skip market holidays
+- Briefing: headlines + index/mover quotes + today's earnings -> GPT-5.2 script -> OpenAI TTS -> auto-published to podcast feed; admin "Record briefing now" (/api/briefings/run)
+- Price alerts: members/admin opt-in (alert_settings), one summary email after close for watchlist moves >=5% (alert_log per day); "Send preview" (10-min cooldown). Email via Emergent managed Resend (mailer.py with guardrail gate, EMAIL_FROM_NAME)
+- Earnings calendar for watchlist (Finnhub /calendar/earnings, 6h cache)
+- Filing explainers: POST /api/markets/filings/explain (SEC EDGAR URLs only), plain-English JSON summary cached in filing_explainers, 25/day per non-admin user
+- Test user test-pay-user email changed to delivered@resend.dev
+
 ## Backlog
+- P1: Markets page mobile horizontal overflow (min-w-0 on grid children, wrap watchlist header); hamburger overlaps title
+- P2: Preview email label, skip weekend manual cron briefings, round EPS, button-inside-link in CompanySheet, split server.py automation module
 - P1: Markets UI polish: watchlist input width, duplicate row testids across lists, error state when overview fails; validate DELETE watchlist symbol
 - P0: User adds YouTube Google Cloud keys, connects channel, test real upload
 - P1: Low-contrast status badges, lock icon on unlocked vault items, green insight border (theme)

@@ -1252,7 +1252,10 @@ async def _claim_run(key: str) -> bool:
         await db.automation_runs.insert_one({"key": key, "status": "running", "started_at": datetime.now(timezone.utc).isoformat()})
         return True
     except DuplicateKeyError:
-        return False
+        res = await db.automation_runs.update_one(
+            {"key": key, "status": "failed", "attempts": {"$not": {"$gte": 3}}},
+            {"$set": {"status": "running", "started_at": datetime.now(timezone.utc).isoformat()}, "$inc": {"attempts": 1}})
+        return res.modified_count == 1
 
 async def _finish_run(key: str, status: str, **extra):
     await db.automation_runs.update_one({"key": key}, {"$set": {"status": status, "finished_at": datetime.now(timezone.utc).isoformat(), **extra}})
@@ -1278,7 +1281,8 @@ async def run_briefing(slot: str, run_key: str):
         user_msg = (f"Write the {title_prefix} for this morning, about {words} words of spoken dialogue.\n{context}\n\n"
                     "Every spoken line must start with 'ALEX MERCER:' or 'SOPHIE KADE:' on its own line. Open with the show name, "
                     "cover what moved, the 3 stories that matter before the 9:30 bell, and what to watch today. "
-                    'Return ONLY JSON: {"title": "...", "summary": "one-sentence summary", "script": "..."}')
+                    'Return ONLY JSON: {"title": "punchy headline about the top story, max 10 words, no show name or date", '
+                    '"summary": "one-sentence summary", "script": "..."}')
         data = _parse_llm_json(await generate_with_llm(system, user_msg))
         episode = Episode(title=f"{title_prefix} · {ny_now:%b %d}: {data['title']}"[:180], full_script=data["script"],
                           status="draft", created_by="autopilot").model_dump()
@@ -1298,6 +1302,7 @@ async def run_briefing(slot: str, run_key: str):
         await _finish_run(run_key, "done", episode_id=ep["episode_id"])
     except Exception as e:
         logger.error(f"Briefing {slot} failed: {e}")
+        await db.episodes.delete_many({"kind": "briefing", "slot": slot, "audio_status": {"$ne": "ready"}, "in_feed": {"$ne": True}})
         await _finish_run(run_key, "failed", error=str(e)[:300])
 
 def _slot_for_now(schedule_id: Optional[str]) -> str:
@@ -1339,7 +1344,7 @@ async def run_briefing_now(req: BriefingRunRequest, background_tasks: Background
 
 @api_router.get("/briefings")
 async def list_briefings(limit: int = 10, user: User = Depends(require_auth)):
-    items = await db.episodes.find({"kind": "briefing"}, {"_id": 0, "full_script": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    items = await db.episodes.find({"kind": "briefing", "audio_status": "ready"}, {"_id": 0, "full_script": 0}).sort("created_at", -1).limit(limit).to_list(limit)
     running = await db.automation_runs.count_documents({"key": {"$regex": "briefing"}, "status": "running"})
     return {"briefings": items, "recording": running > 0}
 
