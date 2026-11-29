@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File
+from fastapi import FastAPI, APIRouter, HTTPException, Request, Response, Depends, UploadFile, File, Query
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -127,7 +127,7 @@ class PremiumGenerateRequest(BaseModel):
     episode_id: str
 
 class TTSGenerateRequest(BaseModel):
-    text: str
+    text: str = Field(..., max_length=5000)
     voice_id: str = "21m00Tcm4TlvDq8ikWAM"
     stability: float = 0.5
     similarity_boost: float = 0.75
@@ -179,6 +179,12 @@ async def require_auth(request: Request) -> User:
     user = await get_current_user(request)
     if not user:
         raise HTTPException(status_code=401, detail="Authentication required")
+    return user
+
+async def studio_admin(user: User = Depends(require_auth)) -> User:
+    """Content studio actions are limited to the network admin"""
+    if not is_admin(user):
+        raise HTTPException(status_code=403, detail="Only the network admin can run the content studio")
     return user
 
 # ============== AUTH ENDPOINTS ==============
@@ -290,9 +296,8 @@ async def generate_with_llm(system_message: str, user_message: str) -> str:
     return response
 
 @api_router.post("/topics/generate")
-async def generate_topics(req: TopicGenerateRequest, request: Request):
+async def generate_topics(req: TopicGenerateRequest, request: Request, user: User = Depends(studio_admin)):
     """Generate trending topics using AI"""
-    user = await get_current_user(request)
     user_id = user.user_id if user else None
     
     system_message = """You are a top-tier global intelligence analyst for THE WALL STREET INTELLIGENCE podcast. 
@@ -357,7 +362,7 @@ async def generate_topics(req: TopicGenerateRequest, request: Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/topics")
-async def list_topics(limit: int = 20, status: Optional[str] = None):
+async def list_topics(limit: int = Query(20, le=100), status: Optional[str] = None, user: User = Depends(studio_admin)):
     """List all topics"""
     query = {}
     if status:
@@ -367,9 +372,8 @@ async def list_topics(limit: int = 20, status: Optional[str] = None):
     return {"topics": topics}
 
 @api_router.post("/episodes/generate")
-async def generate_episode_script(req: ScriptGenerateRequest, request: Request):
+async def generate_episode_script(req: ScriptGenerateRequest, request: Request, user: User = Depends(studio_admin)):
     """Generate full episode script with dual-host dialogue"""
-    user = await get_current_user(request)
     user_id = user.user_id if user else None
     
     system_message = """You are the master scriptwriter for THE WALL STREET INTELLIGENCE podcast.
@@ -431,25 +435,31 @@ async def generate_episode_script(req: ScriptGenerateRequest, request: Request):
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/episodes")
-async def list_episodes(limit: int = 20, status: Optional[str] = None):
-    """List all episodes"""
+async def list_episodes(limit: int = Query(20, le=100), status: Optional[str] = None, user: User = Depends(require_auth)):
+    """List episodes; non-admins only see published episodes without scripts"""
     query = {}
     if status:
         query["status"] = status
-    
-    episodes = await db.episodes.find(query, {"_id": 0}).sort("created_at", -1).limit(limit).to_list(limit)
+    projection = {"_id": 0}
+    if not is_admin(user):
+        query["status"] = "published"
+        projection["full_script"] = 0
+    episodes = await db.episodes.find(query, projection).sort("created_at", -1).limit(limit).to_list(limit)
     return {"episodes": episodes}
 
 @api_router.get("/episodes/{episode_id}")
-async def get_episode(episode_id: str):
+async def get_episode(episode_id: str, user: User = Depends(require_auth)):
     """Get single episode"""
-    episode = await db.episodes.find_one({"episode_id": episode_id}, {"_id": 0})
+    query = {"episode_id": episode_id}
+    if not is_admin(user):
+        query["status"] = "published"
+    episode = await db.episodes.find_one(query, {"_id": 0})
     if not episode:
         raise HTTPException(status_code=404, detail="Episode not found")
     return episode
 
 @api_router.post("/clips/extract")
-async def extract_viral_clips(req: ClipsExtractRequest, request: Request):
+async def extract_viral_clips(req: ClipsExtractRequest, request: Request, user: User = Depends(studio_admin)):
     """Extract viral clips from an episode"""
     episode = await db.episodes.find_one({"episode_id": req.episode_id}, {"_id": 0})
     if not episode:
@@ -505,7 +515,7 @@ Return ONLY the JSON array."""
         raise HTTPException(status_code=500, detail=str(e))
 
 @api_router.get("/clips")
-async def list_clips(episode_id: Optional[str] = None, limit: int = 50):
+async def list_clips(episode_id: Optional[str] = None, limit: int = Query(50, le=200), user: User = Depends(studio_admin)):
     """List clips"""
     query = {}
     if episode_id:
@@ -596,7 +606,7 @@ async def list_premium_content(episode_id: Optional[str] = None, limit: int = 20
 # ============== TTS / VOICE GENERATION ==============
 
 @api_router.post("/tts/generate")
-async def generate_tts(req: TTSGenerateRequest, request: Request):
+async def generate_tts(req: TTSGenerateRequest, request: Request, user: User = Depends(studio_admin)):
     """Generate text-to-speech audio using ElevenLabs"""
     from elevenlabs import ElevenLabs, VoiceSettings
     
@@ -673,7 +683,7 @@ async def list_voices():
 # ============== ANALYTICS ==============
 
 @api_router.get("/analytics/overview")
-async def get_analytics_overview():
+async def get_analytics_overview(user: User = Depends(require_auth)):
     """Get analytics overview"""
     total_episodes = await db.episodes.count_documents({})
     total_topics = await db.topics.count_documents({})
