@@ -202,6 +202,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 ### Dec 1, 2026 - Security re-audit fixes
 - get_episode strips full_script for non-admins; listener questions need admin approval (pending -> approved -> answered), Weekly Wrap uses approved only with escaped <question> tags; non-feed audio admin-only with private,no-store caching
 
+### Dec 1, 2026 - Studio equipment section
+- New StudioSection on landing (after hero, existing sections untouched): 3 generated B&W images (2-host studio desk w/ skyline, broadcast mic, headphones on mixing console) + 4 gear tiles
+
 ## Backlog
 - P3 hardening: pin public base URL (PUBLIC_BASE_URL) instead of Host header; SameSite=Lax session cookie
 - P2: stale automation_runs 'running' expiry; weekly wrap card summary; market screen label contrast

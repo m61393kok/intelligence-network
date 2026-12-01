@@ -6,6 +6,7 @@ import AIAvatar, { HostCard, LiveHostsPanel } from '../components/AIAvatar';
 import { FoundingCountdown } from '../components/FoundingCountdown';
 import { MarketTicker } from '../components/MarketTicker';
 import { MarketScreen } from '../components/MarketScreen';
+import { StudioSection } from '../components/StudioSection';
 import { 
   Play, 
   Mic, 
@@ -262,6 +263,8 @@ const Landing = () => {
           <MarketScreen />
         </div>
       </section>
+
+      <StudioSection />
 
       {/* Features Section */}
       <section className="py-24 px-6 lg:px-12 bg-zinc-950">
