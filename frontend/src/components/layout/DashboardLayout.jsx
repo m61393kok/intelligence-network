@@ -38,10 +38,13 @@ const DashboardLayout = ({ children }) => {
 
   return (
     <div className="min-h-screen bg-black">
-      {/* Mobile Menu Button */}
+      {/* Mobile top bar */}
+      <div className="lg:hidden fixed top-0 inset-x-0 h-14 z-40 bg-black/90 backdrop-blur-md border-b border-white/10 flex items-center justify-center" data-testid="mobile-top-bar">
+        <span className="font-mono text-[10px] uppercase tracking-[0.35em] text-white">The Wall Street Intelligence</span>
+      </div>
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 bg-card rounded-sm border border-white/10"
+        className="lg:hidden fixed top-2 left-3 z-50 p-2 bg-card rounded-sm border border-white/10"
         data-testid="mobile-menu-toggle"
       >
         {sidebarOpen ? <X size={20} /> : <Menu size={20} />}

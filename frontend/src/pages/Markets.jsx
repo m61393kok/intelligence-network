@@ -11,6 +11,7 @@ import { fmtPct, fmtPrice } from '../components/MarketTicker';
 import { CompanySheet, NewsRow } from '../components/markets/CompanySheet';
 import { AlertsPanel, BriefingCard, EarningsCard, ExplainButton, useExplainer, WeeklyWrapCard } from '../components/markets/Automation';
 import { useAuth } from '../App';
+import { QuestionsCard } from '../components/markets/Questions';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const opts = { credentials: 'include' };
@@ -169,6 +170,7 @@ export default function Markets() {
               <Movers title="Top losers" icon={TrendingDown} list={data?.losers || []} onOpen={setOpenSymbol} testId="top-losers" />
             </div>
             <EarningsCard refreshKey={(data?.watchlist || []).map((q) => q.symbol).join(',')} />
+            <QuestionsCard isAdmin={!!user?.is_admin} />
             <Filings onExplain={explain} />
           </div>
           <NewsStream />

@@ -70,6 +70,7 @@ export const BriefingCard = ({ isAdmin }) => {
       <div className="flex flex-col gap-3 w-full lg:w-96">
         {b?.audio_status === 'ready' && <audio data-testid="briefing-audio" controls preload="none" className="w-full" src={`${API}/media/episodes/${b.episode_id}.mp3`} />}
         {b && <ClipRow b={b} isAdmin={isAdmin} onMake={makeClip} />}
+        {b?.audio_status === 'ready' && <a href={`/episode/${b.episode_id}`} data-testid="briefing-share-link" className="text-[11px] uppercase tracking-[0.2em] underline underline-offset-4">Open shareable page</a>}
         {isAdmin && (
           <Button data-testid="briefing-record-btn" onClick={record} disabled={data.recording}
             className="rounded-none bg-black text-white hover:bg-zinc-800 uppercase tracking-[0.2em] text-xs">Record briefing now</Button>
@@ -160,7 +161,6 @@ export const EarningsCard = ({ refreshKey }) => {
               : <ExplainButton onClick={() => openRecap(e.symbol)} testId={`earnings-recap-btn-${e.symbol}`} label="Recap" />}
           </div>
         )) : <p className="text-sm text-zinc-400" data-testid="earnings-empty">None of your watchlist stocks report earnings this week.</p>}
-      </CardContent>
         {recaps.length > 0 && (
           <div className="mt-4" data-testid="recent-recaps">
             <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-1">Latest recaps</p>
@@ -173,6 +173,7 @@ export const EarningsCard = ({ refreshKey }) => {
             ))}
           </div>
         )}
+      </CardContent>
       <PreviewDialog p={preview} onClose={() => setPreview(null)} />
       <RecapDialog r={recap} onClose={() => setRecap(null)} />
     </Card>
@@ -293,6 +294,7 @@ export const WeeklyWrapCard = ({ isAdmin }) => {
       <div className="flex flex-col gap-2 w-full lg:w-96 text-white">
         {ep && <audio data-testid="weekly-wrap-audio" controls preload="none" className="w-full" src={`${API}/media/episodes/${ep.episode_id}.mp3`} />}
         {ep && <div className="[&_a]:border-white [&_a:hover]:bg-white [&_a:hover]:text-black"><ClipRow b={ep} isAdmin={isAdmin} onMake={makeClip} /></div>}
+        {ep && <a href={`/episode/${ep.episode_id}`} data-testid="weekly-wrap-share-link" className="text-[11px] uppercase tracking-[0.2em] underline underline-offset-4 text-white">Open shareable page</a>}
         {isAdmin && (
           <Button data-testid="weekly-wrap-record-btn" onClick={record} disabled={data.recording} variant="outline"
             className="rounded-none border-white/30 bg-transparent text-white hover:bg-white hover:text-black uppercase tracking-[0.2em] text-xs">Record weekly wrap now</Button>

@@ -1172,8 +1172,11 @@ async def _watchlist(user: User) -> list:
 @api_router.get("/markets/ticker")
 async def market_ticker():
     symbols = [i["symbol"] for i in markets.INDEXES] + list(markets.UNIVERSE.keys())
-    quotes, status = await asyncio.gather(markets.quotes(symbols), markets.market_status())
-    return {"configured": markets.finnhub_configured(), "quotes": quotes, "status": status}
+    quotes, status, sectors = await asyncio.gather(markets.quotes(symbols), markets.market_status(),
+                                                   markets.quotes([s for s, _ in markets.SECTORS]))
+    names = dict(markets.SECTORS)
+    sectors = [{**q, "name": names[q["symbol"]], "exchange": "NYSE Arca"} for q in sectors]
+    return {"configured": markets.finnhub_configured(), "quotes": quotes, "status": status, "sectors": sectors}
 
 @api_router.get("/markets/overview")
 async def market_overview(user: User = Depends(require_auth)):
@@ -1545,11 +1548,11 @@ async def _member_recipients(setting_field: str):
         if (await get_access(user))["has_vault_access"]:
             yield user
 
-def _email_shell(kicker: str, title: str, inner: str, base_url: str, cta: str, why: str) -> str:
+def _email_shell(kicker: str, title: str, inner: str, base_url: str, cta: str, why: str, path: str = "/markets") -> str:
     return (f'<table role="presentation" width="100%" style="background:#000"><tr><td style="padding:32px;font-family:Arial,sans-serif;color:#fff">'
             f'<p style="font-size:11px;letter-spacing:3px;color:#888;margin:0 0 8px">THE WALL STREET INTELLIGENCE · {html_escape(kicker)}</p>'
             f'<h1 style="font-size:22px;margin:0 0 16px;line-height:1.3">{html_escape(title)}</h1>{inner}'
-            f'<p style="margin-top:24px"><a href="{html_escape(base_url)}/markets" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">{html_escape(cta)}</a></p>'
+            f'<p style="margin-top:24px"><a href="{html_escape(base_url)}{html_escape(path)}" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">{html_escape(cta)}</a></p>'
             f'<p style="font-size:11px;color:#666;margin-top:24px">Sent by THE WALL STREET INTELLIGENCE because you {html_escape(why)}. '
             f'Turn it off any time on the Markets page. Not investment advice.</p></td></tr></table>')
 
@@ -1558,7 +1561,8 @@ async def _send_briefing_emails(ep: dict, summary: str, heads: list, base_url: s
     items = "".join(f'<li style="margin:0 0 8px;color:#ddd">{html_escape(h["headline"])} <span style="color:#777">· {html_escape(h["source"])}</span></li>' for h in heads[:5])
     inner = (f'<p style="color:#ccc">{html_escape(summary)}</p>'
              f'<p style="font-size:11px;letter-spacing:2px;color:#888;margin:20px 0 8px">TOP HEADLINES</p><ul style="padding-left:18px;margin:0">{items}</ul>')
-    html = _email_shell("MARKET OPEN BRIEFING", ep["title"], inner, base_url, "Play the briefing", "turned on the morning briefing email")
+    html = _email_shell("MARKET OPEN BRIEFING", ep["title"], inner, base_url, "Play the briefing", "turned on the morning briefing email",
+                        path=f"/episode/{ep['episode_id']}")
     async for user in _member_recipients("briefing_email"):
         if await db.alert_log.find_one({"user_id": user.user_id, "date": date, "kind": "briefing"}):
             continue
@@ -1768,10 +1772,12 @@ async def _earnings_recap(symbol: str, report: dict) -> dict:
 
 async def run_earnings_recaps(base_url: str) -> list:
     today = datetime.now(NY).date()
-    prev = _prev_trading_day(today)
     watched = await _watched_symbols()
-    reports = [e for e in await markets.earnings_between(prev, today) if e["symbol"] in watched and e.get("epsActual") is not None
-               and ((e["date"] == str(prev) and e.get("hour") != "bmo") or (e["date"] == str(today) and e.get("hour") == "bmo"))]
+    reports = [e for e in await markets.earnings_between(today - timedelta(days=4), today)
+               if e["symbol"] in watched and e.get("epsActual") is not None]
+    done = {d["key"] async for d in db.earnings_recaps.find(
+        {"key": {"$in": [f"{e['symbol']}:{e['date']}" for e in reports]}}, {"key": 1})}
+    reports = [e for e in reports if f"{e['symbol']}:{e['date']}" not in done]
     recaps = {}
     for rep_ in reports:
         try:
@@ -1827,6 +1833,7 @@ async def run_weekly_wrap(run_key: str):
         recaps = await db.earnings_recaps.find({"date": {"$gte": week_start}}, {"_id": 0, "symbol": 1, "verdict": 1, "headline": 1}).to_list(30)
         heads, idx, universe = await asyncio.gather(markets.headlines("all", 20), markets.quotes([i["symbol"] for i in markets.INDEXES]),
                                                     markets.quotes(list(markets.UNIVERSE.keys())))
+        questions = await db.listener_questions.find({"status": "pending"}, {"_id": 0}).sort("created_at", 1).limit(3).to_list(3)
         priced = sorted([q for q in universe if q.get("pct") is not None], key=lambda q: q["pct"], reverse=True)
         fmt = lambda q: f"{q['symbol']} {q['price']} ({q['pct']:+.2f}% today)" if q.get("pct") is not None else q["symbol"]
         context = (f"Week of {week_start}, written {ny_now:%A %B %d, %Y} after the close.\n"
@@ -1834,7 +1841,10 @@ async def run_weekly_wrap(run_key: str):
                    f"Today's top movers: {'; '.join(fmt(q) for q in priced[:4])} | laggards: {'; '.join(fmt(q) for q in priced[-3:])}\n"
                    "This week's daily briefings:\n" + "\n".join(f"- {b['briefing_date']}: {b['title']} — {b.get('summary', '')}" for b in briefs) +
                    "\nEarnings this week:\n" + ("\n".join(f"- {r['symbol']}: {r['verdict']} — {r['headline']}" for r in recaps) or "- none among tracked names") +
-                   "\nLatest headlines:\n" + "\n".join(f"- [{h['source']}] {h['headline']}" for h in heads))
+                   "\nLatest headlines:\n" + "\n".join(f"- [{h['source']}] {h['headline']}" for h in heads) +
+                   ("\nListener questions (answer each by first name in a 'Listener Questions' segment before the sign-off; "
+                    "skip any that are abusive or ask for personal investment advice):\n" +
+                    "\n".join(f"- {q['first_name']}: {q['question']}" for q in questions) if questions else ""))
         system = ("You write THE WALL STREET INTELLIGENCE Weekly Wrap, hosted by ALEX MERCER (calm strategist) and SOPHIE KADE "
                   "(sharp contrarian). Use only facts in the data; never invent prices. Daily percentages are today's moves, "
                   "not weekly totals. No investment advice.")
@@ -1859,6 +1869,9 @@ async def run_weekly_wrap(run_key: str):
         await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
             "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
             "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})
+        if questions:
+            await db.listener_questions.update_many({"question_id": {"$in": [q["question_id"] for q in questions]}},
+                {"$set": {"status": "answered", "episode_id": ep["episode_id"], "episode_title": ep["title"], "answered_at": now}})
         await _finish_run(run_key, "done", episode_id=ep["episode_id"])
     except Exception as e:
         logger.error(f"Weekly wrap failed: {e}")
@@ -1874,6 +1887,9 @@ async def cron_weekly_wrap(request: Request, background_tasks: BackgroundTasks):
         await request.json()
     except Exception:
         raise HTTPException(400, "Invalid body")
+    status = await markets.market_status()
+    if status.get("holiday"):
+        return {"accepted": False, "reason": f"market holiday: {status['holiday']}"}
     run_key = f"weekly-wrap:{datetime.now(NY).date().isoformat()}"
     if not await _claim_run(run_key):
         return {"accepted": True, "duplicate": True}
@@ -1894,6 +1910,68 @@ async def latest_weekly_wrap(user: User = Depends(require_auth)):
     ep = await db.episodes.find_one({"kind": "weekly_wrap", "audio_status": "ready"}, {"_id": 0, "full_script": 0}, sort=[("created_at", -1)])
     running = await db.automation_runs.count_documents({"key": {"$regex": "weekly-wrap"}, "status": "running"})
     return {"episode": ep, "recording": running > 0}
+
+# ---- Public episode pages & listener questions ----
+
+PUBLIC_KINDS = ["briefing", "weekly_wrap"]
+
+@api_router.get("/public/episodes")
+async def public_episodes(limit: int = Query(12, le=50)):
+    items = await db.episodes.find({"kind": {"$in": PUBLIC_KINDS}, "in_feed": True, "audio_status": "ready"},
+                                   {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "duration_seconds": 1,
+                                    "feed_published_at": 1}).sort("feed_published_at", -1).limit(limit).to_list(limit)
+    return {"episodes": items}
+
+@api_router.get("/public/episodes/{episode_id}")
+async def public_episode(episode_id: str):
+    ep = await db.episodes.find_one({"episode_id": episode_id, "kind": {"$in": PUBLIC_KINDS}, "in_feed": True, "audio_status": "ready"},
+                                    {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "duration_seconds": 1,
+                                     "feed_published_at": 1, "clip_status": 1})
+    if not ep:
+        raise HTTPException(404, "Episode not found")
+    answered = await db.listener_questions.find({"episode_id": episode_id, "status": "answered"},
+                                                {"_id": 0, "first_name": 1, "question": 1}).to_list(5)
+    return {**ep, "has_clip": ep.pop("clip_status", None) == "ready", "listener_questions": answered}
+
+@api_router.get("/public/clips/{episode_id}.mp4")
+async def public_clip(episode_id: str):
+    ep = await db.episodes.find_one({"episode_id": episode_id, "kind": {"$in": PUBLIC_KINDS}, "in_feed": True, "clip_status": "ready"},
+                                    {"_id": 0, "clip_path": 1})
+    if not ep:
+        raise HTTPException(404, "Clip not found")
+    data, _ = await asyncio.to_thread(media.get_object, ep["clip_path"])
+    return Response(data, media_type="video/mp4", headers={"Cache-Control": "public, max-age=86400"})
+
+class QuestionRequest(BaseModel):
+    question: str = Field(..., min_length=10, max_length=280)
+
+@api_router.post("/questions")
+async def ask_question(req: QuestionRequest, user: User = Depends(require_auth)):
+    if not (await get_access(user))["has_vault_access"]:
+        raise HTTPException(403, "Listener questions are a member benefit")
+    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
+    if await db.listener_questions.count_documents({"user_id": user.user_id, "created_at": {"$gt": week_ago}}) >= 3:
+        raise HTTPException(429, "You can send up to 3 questions a week")
+    doc = {"question_id": str(uuid.uuid4()), "user_id": user.user_id, "first_name": (user.name or "Member").split()[0][:30],
+           "question": " ".join(req.question.split()), "status": "pending", "created_at": datetime.now(timezone.utc).isoformat()}
+    await db.listener_questions.insert_one(doc)
+    doc.pop("_id", None)
+    return doc
+
+@api_router.get("/questions/mine")
+async def my_questions(user: User = Depends(require_auth)):
+    items = await db.listener_questions.find({"user_id": user.user_id}, {"_id": 0, "user_id": 0}).sort("created_at", -1).limit(20).to_list(20)
+    return {"questions": items}
+
+@api_router.get("/questions")
+async def all_questions(status: str = "pending", user: User = Depends(require_admin)):
+    items = await db.listener_questions.find({"status": status}, {"_id": 0}).sort("created_at", 1).limit(100).to_list(100)
+    return {"questions": items}
+
+@api_router.delete("/questions/{question_id}")
+async def dismiss_question(question_id: str, user: User = Depends(require_admin)):
+    await db.listener_questions.update_one({"question_id": question_id, "status": "pending"}, {"$set": {"status": "dismissed"}})
+    return {"ok": True}
 
 # ============== HEALTH CHECK ==============
 

@@ -1,0 +1,40 @@
+{
+  "summary": "Tested the Weekly Wrap, Earnings Recaps, the NYSE homepage hero with the market screen, and regression. Backend: 20/20 pytest pass (tests/test_recaps_weekly_wrap.py). Public /markets/ticker returns 20 quotes and status.is_open. Weekly-wrap/latest works for all 3 roles and returns 'Weekly Wrap · Nov 30: Tech Led, Industrials Lagged as China Tightened Screws' with audio and clip_status ready. Run endpoint: 403 for member and free, 401 anonymous. Cron weekly-wrap: 401 with no or wrong bearer; 400 with a valid secret and a bad body (auth passed). The 200 path was tested by pre-claiming today's run key with a TEST doc, which got {accepted, duplicate}; the doc was then deleted. No recording was started. The feed contains the wrap episode. The member's /markets/earnings returns recaps [DELL]. DELL recap is cached: beat, EPS 9.45 vs 6.75, revenue 54.94B vs 50.30B. Free user gets 403, anonymous 401, AAPL (no results) 404. crons.yml has 5 valid entries, including weekly-wrap '30 16 * * 5' America/New_York. Studio admin-only, markets overview and auth/me regression OK. Frontend: landing at 1920 has the NYSE facade, nav ticker and market screen (status 'Market closed', NY clock ticking, 4 index tiles, 16 stock cells, all priced). At 390 there is no horizontal overflow and both grids have 2 cols. Markets page as member: weekly-wrap card with title, audio (mp3 200) and clip-download-btn (mp4 200 with auth). No record button for member or free; admin sees an enabled weekly-wrap-record-btn. The alerts label text is correct. recap-item-DELL opens earnings-recap-dialog with verdict BEAT, 9.45 / 6.75, $54.94B / $50.30B; Escape closes it. Free user sees no recaps. No JS page errors.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/cron/weekly-wrap", "issue": "Does not skip market holidays (e.g. Good Friday) and has no weekday guard. cron_briefing does check status.holiday."},
+      {"endpoint": "run_earnings_recaps", "issue": "_prev_trading_day skips weekends but not market holidays. If the 8:30 cron is skipped for a holiday, the previous day's after-close reports never get an automatic recap or email. A today-bmo report whose epsActual is not on Finnhub by 8:30 is never picked up the next day either, because the next run only looks at prev-day non-bmo. Only the on-demand path covers these."},
+      {"endpoint": "GET /api/weekly-wrap/latest & POST /api/weekly-wrap/run", "issue": "A crashed background task leaves automation_runs status 'running' forever. The UI then shows recording=true and the manual run returns 409 for good. There is no stale-run timeout."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "EarningsCard (Automation.jsx)", "issue": "The recent-recaps block was rendered outside CardContent, so 'Latest recaps' and the DELL row sat flush against the card edge with no padding. FIXED by testing agent: moved it inside CardContent. Inset is now 25px, verified.", "selector": "[data-testid='recent-recaps']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Markets mobile 390", "issues": ["The hamburger button overlaps the 'Markets & News' page title (top-left)"]},
+      {"screen": "Weekly wrap card", "issues": ["Does not show the episode summary, unlike the briefing card. Optional."]},
+      {"screen": "Landing market screen", "issues": ["Index name labels (text-zinc-500, 10px) have low contrast on the dark glass background"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_recaps_weekly_wrap.py", "/app/test_reports/pytest/pytest_iter9.xml"],
+  "action_items": [
+    "Optional: add a holiday check to cron_weekly_wrap",
+    "Optional: make run_earnings_recaps holiday-aware, and also catch prev-day bmo reports that had no epsActual at the earlier run",
+    "Optional: add stale-run expiry for automation_runs 'running' entries",
+    "Fix the mobile hamburger overlapping the page title on /markets"
+  ],
+  "critical_code_review_comments": [
+    "Recap selection logic is correct for the stated rule: prev trading day with hour != bmo (amc, dmh or unspecified), plus today bmo, with epsActual set and the symbol watched. It is only called for scheduled 8:30 runs (slot briefing-0830 and run_key not starting with 'manual-'), and failures are caught so the briefing still records.",
+    "_earnings_recap is idempotent by key symbol:date ($setOnInsert). Recap emails are de-duped per user per day through alert_log.",
+    "server.py is 1934 lines and should be split into routers (automation, markets, studio)."
+  ],
+  "updated_files": ["/app/frontend/src/components/markets/Automation.jsx", "/app/backend/tests/test_recaps_weekly_wrap.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (1 minor layout bug fixed)"},
+  "seed_data_creation": "None kept. A temporary automation_runs doc (key weekly-wrap:2026-11-30, test:'TEST_iter9') was inserted and deleted by _id inside the test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The weekly wrap episode is e652b690-266f-4270-ace3-ade137eaae15. The DELL recap key is DELL:2026-11-24. test_cron_weekly_wrap_200_duplicate pre-claims today's NY-date run key so no recording is triggered, and it skips if a real run exists. test_recap_no_results_404 assumes AAPL has not reported in the last 7 days. Do not POST /weekly-wrap/run as admin (it costs about 3 min of TTS)."
+}

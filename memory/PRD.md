@@ -188,7 +188,13 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Earnings Recaps: run inside 8:30 briefing cron (before the script, so briefing mentions overnight results) for watched symbols that reported prev trading day after close or today bmo with actuals; cached earnings_recaps; email to earnings_email opt-ins (kind recap); on-demand /api/markets/earnings/{sym}/recap (watchlist only); Recap button + Latest recaps list in Earnings card
 - crons.yml now 5 entries (max)
 
+### Dec 1, 2026 - NYSE homepage market screen + fixes
+- Landing hero: NYSE facade background + MarketScreen big board (status, NY clock, 4 index tiles, 16 stock cells) from public /api/markets/ticker (now returns status)
+- Recaps now catch any watched report from last 4 days with actuals not yet recapped (holiday/late-data safe); weekly-wrap cron skips market holidays
+- Mobile dashboard: fixed top bar behind hamburger; Finnhub errors no longer log URL/token
+
 ## Backlog
+- P2: stale automation_runs 'running' expiry; weekly wrap card summary; market screen label contrast
 - P2 security hardening: bind payments/status to owner, stream media instead of loading whole file, pin trusted base URL for emails/feed, generic error messages instead of str(e)
 - P2: Round EPS in earnings-preview LLM facts; briefing email deep link to episode; cap /api/briefings limit; hamburger backdrop on scroll; 'No decliners today' empty text; has_preview badge
 - P2: Preview email label, skip weekend manual cron briefings, round EPS, button-inside-link in CompanySheet, split server.py automation module

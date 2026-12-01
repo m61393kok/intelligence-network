@@ -27,6 +27,11 @@ UNIVERSE = {
     "XOM": ("Exxon Mobil", "NYSE"), "BRK.B": ("Berkshire Hathaway", "NYSE"), "WMT": ("Walmart", "NYSE"),
     "PLTR": ("Palantir", "Nasdaq"),
 }
+SECTORS = [
+    ("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health Care"), ("XLY", "Consumer Disc."),
+    ("XLC", "Communication"), ("XLI", "Industrials"), ("XLP", "Consumer Staples"), ("XLE", "Energy"),
+    ("XLU", "Utilities"), ("XLRE", "Real Estate"), ("XLB", "Materials"),
+]
 DEFAULT_WATCHLIST = ["AAPL", "NVDA", "MSFT", "JPM", "GS", "TSLA"]
 MAX_WATCHLIST = 12
 
@@ -111,7 +116,7 @@ async def quote(symbol: str) -> dict:
                 "low": q.get("l"), "open": q.get("o"), "prev_close": q.get("pc"), "ts": q.get("t")}
     meta = _meta(symbol)
     try:
-        data = await cached(f"quote:{symbol}", 45, load)
+        data = await cached(f"quote:{symbol}", 60, load)
     except Exception as e:
         logger.warning(f"quote {symbol} failed: {e}")
         data = {"price": None, "change": None, "pct": None}
