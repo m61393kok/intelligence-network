@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 10: tested Public Episode Pages, public clips/audio, Sector Heatmap, Listener Questions (member/free/admin), YouTube status/connect, and ran the security regression suite. Backend: 17 new tests + 36 security-audit tests, 53/53 pass after one small fix (clip_status was leaking in the public episode response). Frontend: anonymous /episode page works fully. Checked: title, summary, mp3 (624s loads), 1080x1920 clip (readyState 4), Copy Link toast with the URL on the clipboard, X and LinkedIn hrefs with the encoded page URL, member CTA, and more-episodes navigation. Unknown id and studio id both show episode-not-found. No overflow at 390px. On Markets, briefing-share-link and weekly-wrap-share-link go to /episode/{id}. The heatmap shows 11 sector-XL tiles sorted best first, with 2 columns and no overflow on mobile. Questions: submit stays disabled below 10 chars. Sending adds an 'Up next Friday' item and shows a toast. The 4th question in a week shows the 429 toast. Free users see questions-upgrade-link and no input. Admins see the queue, and dismiss removes the row and sets status to dismissed. Weekly wrap was not triggered (code review only).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/public/episodes/{id}", "issue": "FIXED by testing agent: `{**ep, 'has_clip': ep.pop('clip_status')...}` unpacked ep before the pop ran, so clip_status leaked into the response. has_clip is now computed first."},
+      {"endpoint": "GET /api/markets/ticker (Finnhub budget)", "issue": "The ticker now makes 32 Finnhub calls on a cold cache (4 indexes + 16 stocks + 11 sectors + status), and nothing merges identical requests that arrive at the same time. While pytest and the browser hit it together (plus /markets/overview), the 55/min budget ran out ('Finnhub budget exhausted' logged 651 times). For about a minute every quote was null, so the heatmap was empty and the market screen and Markets page showed '—'. It recovered after 60s. Fix: share one in-flight request per symbol (asyncio future), and/or cache failures briefly, and/or batch sectors on a longer TTL."},
+      {"endpoint": "DELETE /api/questions/{id}", "issue": "Returns {ok:true} even when the id is unknown or not pending. It should return 404."},
+      {"endpoint": "POST /api/questions", "issue": "The weekly limit counts dismissed questions too, so dismissing does not give a member their slot back. This may be intended; please confirm."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Homepage market-screen sector heatmap (1920px, xl:grid-cols-11)", "issues": ["Sector labels are cut off with an ellipsis ('COMMUNICA…', 'CONSUMER …'). Use short labels at xl (e.g. 'Comm.', 'Staples') or fewer columns."]},
+      {"screen": "Markets questions-admin-queue", "issues": ["The dismiss X icon is very faint until hover, which makes it hard to find."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_public_episodes_questions.py", "/app/test_reports/pytest/pytest_iter10.xml"],
+  "action_items": [
+    "Make Finnhub quote fetching safe under concurrent requests: share one in-flight request per key and/or briefly cache failures. Right now the 32-call ticker can run out the 55/min budget and blank the heatmap and quotes.",
+    "Return 404 from DELETE /api/questions/{id} when nothing was updated.",
+    "Shorten heatmap sector labels at the 11-column xl layout."
+  ],
+  "critical_code_review_comments": [
+    "run_weekly_wrap: the 3 oldest pending questions go into the prompt and are marked answered with episode_id/episode_title after publish. Correct. But questions the LLM is told to skip (abusive or advice-seeking) are still marked 'answered' and then shown on the public page. Consider moderating before the prompt, or having the LLM return the ids it actually answered.",
+    "Questions are read before the LLM and TTS calls, so a question an admin dismisses during recording still gets marked answered. Add status:'pending' to the update_many filter.",
+    "GET /api/media/episodes/{id}.mp3 serves any episode with audio_status 'ready', including non-public studio episodes, to anonymous users. The public metadata endpoint correctly limits by kind; consider doing the same for audio (this predates this iteration).",
+    "EpisodePage uses key={q.question} for listener questions. Use question_id instead (the API currently does not return it)."
+  ],
+  "updated_files": ["/app/backend/server.py (public_episode has_clip fix)", "/app/backend/tests/test_public_episodes_questions.py"],
+  "success_rate": {"backend": "100% (53/53 after fix)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Created TEST_ listener questions for test-pay-user and deleted them all by id afterwards. Defect during testing: a selector mistake made the UI admin-dismiss test dismiss the pre-existing question b9bf6994-... (pay user, 'How exposed are big banks...'). I restored it to status 'pending' straight away in Mongo, and it is confirmed pending. Final state: only b9bf6994 remains, pending.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run the tests with REACT_APP_BACKEND_URL exported (test_security_audit.py needs it). test-pay-user has 1 pending question, so the rate-limit test creates 2 more and deletes them. Don't run the ticker/market tests at the same time as browser tests: the Finnhub budget runs out and every quote goes null for about 60s. YouTube credentials_configured is true and connect returns an accounts.google.com auth_url; OAuth itself was not done (the Google client was rejected). Weekly wrap recording was not triggered."
+}

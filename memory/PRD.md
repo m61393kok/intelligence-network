@@ -193,6 +193,12 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Recaps now catch any watched report from last 4 days with actuals not yet recapped (holiday/late-data safe); weekly-wrap cron skips market holidays
 - Mobile dashboard: fixed top bar behind hamburger; Finnhub errors no longer log URL/token
 
+### Dec 1, 2026 - Public episode pages, sector heatmap, listener questions
+- Public /episode/:id page (briefings & weekly wraps in feed): title, summary, audio, vertical clip, share (copy/X/LinkedIn), answered listener questions, member CTA, more episodes; APIs /api/public/episodes, /api/public/episodes/{id}, /api/public/clips/{id}.mp4; briefing email play link -> episode page; share links on Markets cards
+- Sector heatmap (11 SPDR sector ETFs) in homepage market screen via /api/markets/ticker "sectors"; quote cache 60s
+- Listener questions: members POST /api/questions (10-280 chars, 3/week), /questions/mine; admin queue + dismiss; Weekly Wrap answers 3 oldest pending in a Listener Questions segment and marks them answered
+- YouTube keys saved but INVALID (Google: OAuth client not found) — user must re-enter Web OAuth client ID/secret
+
 ## Backlog
 - P2: stale automation_runs 'running' expiry; weekly wrap card summary; market screen label contrast
 - P2 security hardening: bind payments/status to owner, stream media instead of loading whole file, pin trusted base URL for emails/feed, generic error messages instead of str(e)

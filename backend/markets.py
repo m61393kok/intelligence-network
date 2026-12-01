@@ -28,10 +28,11 @@ UNIVERSE = {
     "PLTR": ("Palantir", "Nasdaq"),
 }
 SECTORS = [
-    ("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health Care"), ("XLY", "Consumer Disc."),
-    ("XLC", "Communication"), ("XLI", "Industrials"), ("XLP", "Consumer Staples"), ("XLE", "Energy"),
-    ("XLU", "Utilities"), ("XLRE", "Real Estate"), ("XLB", "Materials"),
+    ("XLK", "Technology"), ("XLF", "Financials"), ("XLV", "Health Care"), ("XLY", "Discretionary"),
+    ("XLC", "Comms"), ("XLI", "Industrials"), ("XLP", "Staples"), ("XLE", "Energy"),
+    ("XLU", "Utilities"), ("XLRE", "Real Est."), ("XLB", "Materials"),
 ]
+SECTOR_SYMBOLS = {s for s, _ in SECTORS}
 DEFAULT_WATCHLIST = ["AAPL", "NVDA", "MSFT", "JPM", "GS", "TSLA"]
 MAX_WATCHLIST = 12
 
@@ -56,17 +57,30 @@ def _sec_agent() -> str:
     return f"WallStreetIntelligence {contact}"
 
 
+_inflight: dict = {}
+
+
 async def cached(key: str, ttl: int, loader):
     hit = _cache.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
+    if key in _inflight:
+        return await asyncio.shield(_inflight[key])
+    fut = asyncio.get_running_loop().create_future()
+    _inflight[key] = fut
     try:
         value = await loader()
     except Exception as e:
+        _inflight.pop(key, None)
         if hit:
+            fut.set_result(hit[1])
             return hit[1]
+        fut.set_exception(e)
+        fut.exception()
         raise e
     _cache[key] = (time.time() + ttl, value)
+    _inflight.pop(key, None)
+    fut.set_result(value)
     return value
 
 
@@ -116,7 +130,7 @@ async def quote(symbol: str) -> dict:
                 "low": q.get("l"), "open": q.get("o"), "prev_close": q.get("pc"), "ts": q.get("t")}
     meta = _meta(symbol)
     try:
-        data = await cached(f"quote:{symbol}", 60, load)
+        data = await cached(f"quote:{symbol}", 300 if symbol in SECTOR_SYMBOLS else 60, load)
     except Exception as e:
         logger.warning(f"quote {symbol} failed: {e}")
         data = {"price": None, "change": None, "pct": None}

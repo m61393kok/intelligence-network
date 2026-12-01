@@ -1931,7 +1931,8 @@ async def public_episode(episode_id: str):
         raise HTTPException(404, "Episode not found")
     answered = await db.listener_questions.find({"episode_id": episode_id, "status": "answered"},
                                                 {"_id": 0, "first_name": 1, "question": 1}).to_list(5)
-    return {**ep, "has_clip": ep.pop("clip_status", None) == "ready", "listener_questions": answered}
+    has_clip = ep.pop("clip_status", None) == "ready"
+    return {**ep, "has_clip": has_clip, "listener_questions": answered}
 
 @api_router.get("/public/clips/{episode_id}.mp4")
 async def public_clip(episode_id: str):
@@ -1970,7 +1971,9 @@ async def all_questions(status: str = "pending", user: User = Depends(require_ad
 
 @api_router.delete("/questions/{question_id}")
 async def dismiss_question(question_id: str, user: User = Depends(require_admin)):
-    await db.listener_questions.update_one({"question_id": question_id, "status": "pending"}, {"$set": {"status": "dismissed"}})
+    res = await db.listener_questions.update_one({"question_id": question_id, "status": "pending"}, {"$set": {"status": "dismissed"}})
+    if not res.modified_count:
+        raise HTTPException(404, "Pending question not found")
     return {"ok": True}
 
 # ============== HEALTH CHECK ==============
