@@ -1,0 +1,27 @@
+{
+  "summary": "Re-audit verification of SEC-001, SEC-002 and the media hardening. Backend: 63/63 pass, covering the new test_reaudit_questions_media.py plus the test_security_audit.py and test_public_episodes_questions.py regression suites. One old assertion expected GET /api/questions?status=dismissed, which the new design removes on purpose; I updated it to the new rules. SEC-001: GET /api/episodes/{id} has no full_script for test_free_token or test_pay_token, admin still gets it, and anonymous gets 401. SEC-002: member questions are created as pending; non-admins get 403 on approve, list and dismiss; approve moves pending to approved and returns 404 for unknown or already-approved ids; dismiss works on pending and approved and returns 404 afterwards; the admin queue shows only pending and approved; /mine shows each status without user_id. Media: in-feed audio plays anonymously (206). No ready episode outside the feed existed (b489c877 is in_feed), so I inserted a temporary TEST_ episode doc that reuses an existing audio_path. It returned 404 for anonymous, member and free users (bearer and cookie) and 206 for admin (bearer and cookie). I deleted it afterwards. UI: member submits a question and sees 'Awaiting review'; admin sees the question-approve-* button, clicks it, and the row shows 'Approved' with the button gone; member then sees 'Up next Friday'. Audio regression: the public episode page plays both the audio and the mp4 clip; the Markets briefing-audio and weekly-wrap-audio players play; the admin Publishing episode-audio-player plays. Code review: run_weekly_wrap only selects status 'approved' (3 oldest) and wraps them in <question> tags with an untrusted-text instruction. The public episode page only shows 'answered' questions. No Weekly Wrap recording was triggered.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/media/episodes/{id}.mp3", "issue": "Audio that only admins can access (not in the feed) is still served with 'Cache-Control: public, max-age=86400'. A shared cache or CDN could store it and hand it to anonymous users, which gets around the new admin check. Use 'private, no-store' when in_feed is false."},
+      {"endpoint": "run_weekly_wrap prompt", "issue": "Question text and first_name go into <question name=\"...\">...</question> without escaping, so a question containing '</question>' can break out of the tag. Admin approval reduces the risk, but escaping '<', '>' and '\"' (or using html.escape) would close it."}
+    ]
+  },
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/test_reaudit_questions_media.py", "/app/backend/tests/test_public_episodes_questions.py", "/app/backend/tests/test_security_audit.py", "/app/test_reports/pytest/pytest_results_iter11.xml"],
+  "action_items": [
+    "Optional: send Cache-Control 'private, no-store' for audio that is not in the feed in stream_episode_audio",
+    "Optional: html.escape the question text and first_name before putting them in the <question> tags in run_weekly_wrap"
+  ],
+  "critical_code_review_comments": [
+    "Cache-Control is 'public' on admin-gated audio (see minor issue)",
+    "Question text is not escaped inside the <question> tags (see minor issue)",
+    "AdminQueue approve and dismiss calls ignore errors (no toast if they fail)"
+  ],
+  "updated_files": ["/app/backend/tests/test_reaudit_questions_media.py (new)", "/app/backend/tests/test_public_episodes_questions.py (replaced the stale ?status=dismissed assertion)"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary only: test questions and a TEST_ episode doc, all deleted by id. The UI-approved question db6d8fb1 was deleted right away so no Weekly Wrap can use it. The pre-existing pending question b9bf6994 from test_pay_token was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test_pay_token can send 3 questions a week; the tests create them and delete them by id through pymongo. No ready episode outside the feed exists in the db, so test_reaudit_questions_media.py inserts and deletes a TEST_ episode to check the audio gate. Do not trigger Weekly Wrap runs."
+}

@@ -199,7 +199,11 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Listener questions: members POST /api/questions (10-280 chars, 3/week), /questions/mine; admin queue + dismiss; Weekly Wrap answers 3 oldest pending in a Listener Questions segment and marks them answered
 - YouTube keys saved but INVALID (Google: OAuth client not found) — user must re-enter Web OAuth client ID/secret
 
+### Dec 1, 2026 - Security re-audit fixes
+- get_episode strips full_script for non-admins; listener questions need admin approval (pending -> approved -> answered), Weekly Wrap uses approved only with escaped <question> tags; non-feed audio admin-only with private,no-store caching
+
 ## Backlog
+- P3 hardening: pin public base URL (PUBLIC_BASE_URL) instead of Host header; SameSite=Lax session cookie
 - P2: stale automation_runs 'running' expiry; weekly wrap card summary; market screen label contrast
 - P2 security hardening: bind payments/status to owner, stream media instead of loading whole file, pin trusted base URL for emails/feed, generic error messages instead of str(e)
 - P2: Round EPS in earnings-preview LLM facts; briefing email deep link to episode; cap /api/briefings limit; hamburger backdrop on scroll; 'No decliners today' empty text; has_preview badge

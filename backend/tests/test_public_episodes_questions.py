@@ -118,8 +118,11 @@ class TestQuestions:
         pend = requests.get(f"{API}/questions", headers=ADMIN, timeout=20).json()["questions"]
         assert ids[0] in [q["question_id"] for q in pend]
         assert requests.delete(f"{API}/questions/{ids[0]}", headers=ADMIN, timeout=20).status_code == 200
-        dis = requests.get(f"{API}/questions?status=dismissed", headers=ADMIN, timeout=20).json()["questions"]
-        assert ids[0] in [q["question_id"] for q in dis]
+        # iteration 11: queue only returns pending+approved; dismissed shows on member's /mine
+        queue = requests.get(f"{API}/questions", headers=ADMIN, timeout=20).json()["questions"]
+        assert ids[0] not in [q["question_id"] for q in queue]
+        mine = requests.get(f"{API}/questions/mine", headers=PAY, timeout=20).json()["questions"]
+        assert [q for q in mine if q["question_id"] == ids[0]][0]["status"] == "dismissed"
 
 
 # ---- YouTube + ticker sectors ----
