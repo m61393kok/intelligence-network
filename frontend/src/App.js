@@ -168,6 +168,7 @@ const Premium = React.lazy(() => import('./pages/Premium'));
 const Analytics = React.lazy(() => import('./pages/Analytics'));
 const Markets = React.lazy(() => import('./pages/Markets'));
 const EpisodePage = React.lazy(() => import('./pages/EpisodePage'));
+const EpisodesArchive = React.lazy(() => import('./pages/EpisodesArchive'));
 const Membership = React.lazy(() => import('./pages/Membership'));
 const PaymentSuccess = React.lazy(() => import('./pages/PaymentResult').then((m) => ({ default: m.PaymentSuccess })));
 const PaymentCancel = React.lazy(() => import('./pages/PaymentResult').then((m) => ({ default: m.PaymentCancel })));
@@ -208,6 +209,7 @@ const AppRouter = () => {
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route path="/episode/:episodeId" element={<EpisodePage />} />
+        <Route path="/episodes" element={<EpisodesArchive />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </React.Suspense>

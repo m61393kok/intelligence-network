@@ -1923,11 +1923,21 @@ async def latest_weekly_wrap(user: User = Depends(require_auth)):
 PUBLIC_KINDS = ["briefing", "weekly_wrap"]
 
 @api_router.get("/public/episodes")
-async def public_episodes(limit: int = Query(12, le=50)):
-    items = await db.episodes.find({"kind": {"$in": PUBLIC_KINDS}, "in_feed": True, "audio_status": "ready"},
-                                   {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "duration_seconds": 1,
-                                    "feed_published_at": 1}).sort("feed_published_at", -1).limit(limit).to_list(limit)
-    return {"episodes": items}
+async def public_episodes(limit: int = Query(12, ge=1, le=50), skip: int = Query(0, ge=0), kind: Optional[str] = None):
+    query = {"kind": {"$in": PUBLIC_KINDS} if kind not in PUBLIC_KINDS else kind, "in_feed": True, "audio_status": "ready"}
+    items = await db.episodes.find(query, {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "duration_seconds": 1,
+                                           "feed_published_at": 1}).sort("feed_published_at", -1).skip(skip).limit(limit).to_list(limit)
+    total = await db.episodes.count_documents(query)
+    return {"episodes": items, "total": total}
+
+@api_router.get("/public/on-air")
+async def on_air():
+    since = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat()
+    run = await db.automation_runs.find_one({"status": "running", "started_at": {"$gt": since},
+                                             "key": {"$regex": "briefing|weekly-wrap"}}, {"_id": 0, "key": 1})
+    if not run:
+        return {"on_air": False, "label": None}
+    return {"on_air": True, "label": "Weekly Wrap" if "weekly-wrap" in run["key"] else "Market Open Briefing"}
 
 @api_router.get("/public/episodes/{episode_id}")
 async def public_episode(episode_id: str):

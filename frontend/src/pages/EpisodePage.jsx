@@ -30,7 +30,10 @@ const MoreEpisodes = ({ currentId }) => {
   if (!list.length) return null;
   return (
     <section className="mt-20" data-testid="more-episodes">
-      <p className="text-[10px] uppercase tracking-[0.35em] text-zinc-500 mb-4">More from the network</p>
+      <div className="flex items-center justify-between mb-4">
+        <p className="text-[10px] uppercase tracking-[0.35em] text-zinc-500">More from the network</p>
+        <Link to="/episodes" data-testid="episode-archive-link" className="text-[10px] uppercase tracking-[0.25em] text-white underline underline-offset-4">All episodes</Link>
+      </div>
       <div className="divide-y divide-white/10 border-y border-white/10">
         {list.map((e) => (
           <Link key={e.episode_id} to={`/episode/${e.episode_id}`} data-testid={`more-episode-${e.episode_id}`} className="flex items-center gap-4 py-4 group">
