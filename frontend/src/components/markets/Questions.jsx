@@ -12,7 +12,7 @@ const opts = { credentials: 'include' };
 const StatusTag = ({ q }) => (
   q.status === 'answered'
     ? <Link to={`/episode/${q.episode_id}`} className="text-[10px] uppercase tracking-[0.2em] bg-white text-black px-2 py-0.5 shrink-0" data-testid={`question-answered-${q.question_id}`}>Answered · listen</Link>
-    : <span className="text-[10px] uppercase tracking-[0.2em] border border-white/30 text-zinc-300 px-2 py-0.5 shrink-0">{q.status === 'dismissed' ? 'Not selected' : 'Up next Friday'}</span>
+    : <span className="text-[10px] uppercase tracking-[0.2em] border border-white/30 text-zinc-300 px-2 py-0.5 shrink-0">{q.status === 'dismissed' ? 'Not selected' : q.status === 'approved' ? 'Up next Friday' : 'Awaiting review'}</span>
 );
 
 const AdminQueue = () => {
@@ -20,14 +20,18 @@ const AdminQueue = () => {
   const load = useCallback(() => fetch(`${API}/questions`, opts).then((r) => r.json()).then((d) => setItems(d.questions || [])).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
   const dismiss = async (id) => { await fetch(`${API}/questions/${id}`, { ...opts, method: 'DELETE' }); load(); };
+  const approve = async (id) => { await fetch(`${API}/questions/${id}/approve`, { ...opts, method: 'POST' }); load(); };
   return (
     <div className="mt-5 border-t border-white/10 pt-4" data-testid="questions-admin-queue">
-      <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-2">Queue for Friday ({items.length}) · the 3 oldest are answered</p>
+      <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-2">Question queue ({items.length}) · only approved questions are answered on Friday (3 oldest)</p>
       {items.map((q) => (
         <div key={q.question_id} className="flex items-start gap-3 py-2 border-b border-white/5 text-sm">
           <span className="text-white font-semibold shrink-0">{q.first_name}</span>
           <span className="text-zinc-300 flex-1 min-w-0">{q.question}</span>
-          <button onClick={() => dismiss(q.question_id)} data-testid={`question-dismiss-${q.question_id}`} className="text-zinc-500 hover:text-white"><X className="w-4 h-4" /></button>
+          {q.status === 'pending'
+            ? <button onClick={() => approve(q.question_id)} data-testid={`question-approve-${q.question_id}`} className="text-[10px] uppercase tracking-[0.2em] border border-white/40 text-white px-2 py-0.5 hover:bg-white hover:text-black shrink-0">Approve</button>
+            : <span className="text-[10px] uppercase tracking-[0.2em] bg-white text-black px-2 py-0.5 shrink-0">Approved</span>}
+          <button onClick={() => dismiss(q.question_id)} data-testid={`question-dismiss-${q.question_id}`} className="text-zinc-300 hover:text-white shrink-0" title="Dismiss"><X className="w-4 h-4" /></button>
         </div>
       ))}
       {!items.length && <p className="text-xs text-zinc-500">No questions waiting.</p>}
@@ -50,7 +54,7 @@ export const QuestionsCard = ({ isAdmin }) => {
       const res = await fetch(`${API}/questions`, { ...opts, method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: text }) });
       const d = await res.json();
       if (!res.ok) throw new Error(typeof d.detail === 'string' ? d.detail : 'Questions need 10–280 characters');
-      setText(''); toast.success('Sent — Alex & Sophie may answer it this Friday'); load();
+      setText(''); toast.success('Sent — once approved, Alex & Sophie may answer it on Friday'); load();
     } catch (err) { toast.error(err.message); } finally { setBusy(false); }
   };
   return (
