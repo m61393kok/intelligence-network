@@ -183,6 +183,11 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - SEC-003: episodes list/get require auth, non-admins see published only w/o full_script; analytics auth + published-only recent list; publish queue admin-only
 - Studio nav items hidden for non-admins
 
+### Nov 29, 2026 - Weekly Wrap + Earnings Recaps
+- Weekly Wrap: cron weekly-wrap Fri 16:30 ET (/api/cron/weekly-wrap), ~1100-word 2-host episode from the week's briefings, earnings recaps, today's quotes and headlines -> TTS -> auto-published to feed -> 30s clip (+Shorts when connected); admin "Record weekly wrap now"; WeeklyWrapCard on Markets
+- Earnings Recaps: run inside 8:30 briefing cron (before the script, so briefing mentions overnight results) for watched symbols that reported prev trading day after close or today bmo with actuals; cached earnings_recaps; email to earnings_email opt-ins (kind recap); on-demand /api/markets/earnings/{sym}/recap (watchlist only); Recap button + Latest recaps list in Earnings card
+- crons.yml now 5 entries (max)
+
 ## Backlog
 - P2 security hardening: bind payments/status to owner, stream media instead of loading whole file, pin trusted base URL for emails/feed, generic error messages instead of str(e)
 - P2: Round EPS in earnings-preview LLM facts; briefing email deep link to episode; cap /api/briefings limit; hamburger backdrop on scroll; 'No decliners today' empty text; has_preview badge

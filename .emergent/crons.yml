@@ -31,3 +31,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/earnings-previews"
     method: POST
     enabled: true
+  - name: weekly-wrap
+    description: "Records and publishes the Friday Weekly Wrap episode after the close"
+    cron: "30 16 * * 5"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/weekly-wrap"
+    method: POST
+    enabled: true

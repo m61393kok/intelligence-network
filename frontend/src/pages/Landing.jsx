@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import AIAvatar, { HostCard, LiveHostsPanel } from '../components/AIAvatar';
 import { FoundingCountdown } from '../components/FoundingCountdown';
 import { MarketTicker } from '../components/MarketTicker';
+import { MarketScreen } from '../components/MarketScreen';
 import { 
   Play, 
   Mic, 
@@ -111,7 +112,7 @@ const Landing = () => {
       </nav>
 
       {/* Hero Section */}
-      <section className="relative min-h-screen flex items-center pt-32" data-testid="hero-section">
+      <section className="relative min-h-screen flex items-center pt-40 pb-16" data-testid="hero-section">
         {/* Background */}
         <div className="absolute inset-0 z-0">
           <div 
@@ -258,6 +259,7 @@ const Landing = () => {
               </div>
             </motion.div>
           </div>
+          <MarketScreen />
         </div>
       </section>
 

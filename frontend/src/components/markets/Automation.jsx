@@ -19,7 +19,7 @@ const Title = ({ icon: Icon, children }) => (
   <CardTitle className="text-white uppercase tracking-[0.2em] text-xs flex items-center gap-2"><Icon className="w-4 h-4" />{children}</CardTitle>
 );
 
-const ClipRow = ({ b, isAdmin, onMake }) => {
+export const ClipRow = ({ b, isAdmin, onMake }) => {
   if (b.clip_status === 'processing') return <p className="text-xs flex items-center gap-2" data-testid="clip-processing"><Loader2 className="w-3 h-3 animate-spin" /> Cutting the 30-second vertical clip…</p>;
   if (b.clip_status === 'ready') return (
     <div className="flex flex-wrap items-center gap-2" data-testid="clip-ready">
@@ -105,14 +105,46 @@ const PreviewDialog = ({ p, onClose }) => (
   </Dialog>
 );
 
+const RecapDialog = ({ r, onClose }) => (
+  <Dialog open={!!r} onOpenChange={(o) => !o && onClose()}>
+    <DialogContent className="bg-black border-white/20 max-w-2xl max-h-[85vh] overflow-y-auto" data-testid="earnings-recap-dialog">
+      <DialogHeader><DialogTitle className="text-white flex items-center gap-2"><CalendarDays className="w-4 h-4" /> Earnings recap</DialogTitle></DialogHeader>
+      {r?.loading ? (
+        <div className="py-12 text-center text-zinc-400 text-sm"><Loader2 className="w-6 h-6 animate-spin mx-auto mb-3 text-white" />Reading the results…</div>
+      ) : r && (
+        <div className="space-y-5 text-sm" data-testid="earnings-recap-content">
+          <div>
+            <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{r.symbol} · reported {r.date}</p>
+            <h3 className="text-xl font-bold text-white mt-1"><span className="bg-white text-black px-2 mr-2 text-sm uppercase" data-testid="recap-verdict">{r.verdict}</span>{r.headline}</h3>
+          </div>
+          <div className="grid grid-cols-2 gap-3 font-mono">
+            <div className="border border-white/20 p-3"><p className="text-[10px] text-zinc-500 uppercase">EPS actual / est</p><p className="text-white text-lg">{r.eps_actual ?? '—'} / {r.eps_estimate ?? '—'}</p></div>
+            <div className="border border-white/20 p-3"><p className="text-[10px] text-zinc-500 uppercase">Revenue actual / est</p><p className="text-white text-lg">{r.revenue_actual ? `$${(r.revenue_actual / 1e9).toFixed(2)}B` : '—'} / {r.revenue_estimate ? `$${(r.revenue_estimate / 1e9).toFixed(2)}B` : '—'}</p></div>
+          </div>
+          <p className="text-zinc-200 leading-relaxed">{r.summary}</p>
+          <ul className="space-y-1">{r.highlights.map((h) => <li key={h} className="text-white border-l border-white/40 pl-3">{h}</li>)}</ul>
+          <p className="border border-white/20 p-3 text-white"><strong>What's next:</strong> {r.what_next}</p>
+          <p className="text-[10px] text-zinc-600">AI recap for information only — not investment advice.</p>
+        </div>
+      )}
+    </DialogContent>
+  </Dialog>
+);
+
 export const EarningsCard = ({ refreshKey }) => {
   const [preview, setPreview] = useState(null);
+  const [recap, setRecap] = useState(null);
+  const [recaps, setRecaps] = useState([]);
+  const openRecap = async (symbol) => {
+    setRecap({ loading: true });
+    try { setRecap(await send(`${API}/markets/earnings/${encodeURIComponent(symbol)}/recap`, 'GET')); } catch (e) { setRecap(null); toast.error(e.message); }
+  };
   const openPreview = async (symbol) => {
     setPreview({ loading: true });
     try { setPreview(await send(`${API}/markets/earnings/${encodeURIComponent(symbol)}/preview`, 'GET')); } catch (e) { setPreview(null); toast.error(e.message); }
   };
   const [items, setItems] = useState(null);
-  useEffect(() => { fetch(`${API}/markets/earnings`, opts).then((r) => r.json()).then((d) => setItems(d.items || [])).catch(() => setItems([])); }, [refreshKey]);
+  useEffect(() => { fetch(`${API}/markets/earnings`, opts).then((r) => r.json()).then((d) => { setItems(d.items || []); setRecaps(d.recaps || []); }).catch(() => setItems([])); }, [refreshKey]);
   const hour = (h) => ({ bmo: 'Before open', amc: 'After close', dmh: 'During market' }[h] || 'Time TBD');
   return (
     <Card className="bg-card border-white/10" data-testid="earnings-card">
@@ -123,11 +155,26 @@ export const EarningsCard = ({ refreshKey }) => {
             <span className="font-mono font-semibold text-white w-16">{e.symbol}</span>
             <span className="text-zinc-300 flex-1 min-w-[160px]">{new Date(`${e.date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · {hour(e.hour)}</span>
             <span className="font-mono text-xs text-zinc-400">EPS est {e.epsEstimate != null ? e.epsEstimate.toFixed(2) : '—'}{e.epsActual != null && ` · act ${e.epsActual}`}</span>
-            {e.epsActual == null && <ExplainButton onClick={() => openPreview(e.symbol)} testId={`earnings-preview-btn-${e.symbol}`} label="Preview" />}
+            {e.epsActual == null
+              ? <ExplainButton onClick={() => openPreview(e.symbol)} testId={`earnings-preview-btn-${e.symbol}`} label="Preview" />
+              : <ExplainButton onClick={() => openRecap(e.symbol)} testId={`earnings-recap-btn-${e.symbol}`} label="Recap" />}
           </div>
         )) : <p className="text-sm text-zinc-400" data-testid="earnings-empty">None of your watchlist stocks report earnings this week.</p>}
       </CardContent>
+        {recaps.length > 0 && (
+          <div className="mt-4" data-testid="recent-recaps">
+            <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-1">Latest recaps</p>
+            {recaps.map((r) => (
+              <button key={r.key} onClick={() => setRecap(r)} data-testid={`recap-item-${r.symbol}`} className="w-full text-left flex items-center gap-3 py-2 border-b border-white/5 text-sm hover:bg-white/[0.03]">
+                <span className="font-mono font-semibold text-white w-14 shrink-0">{r.symbol}</span>
+                <span className="text-[10px] uppercase border border-white/30 px-1.5 text-white shrink-0">{r.verdict}</span>
+                <span className="text-zinc-300 truncate min-w-0">{r.headline}</span>
+              </button>
+            ))}
+          </div>
+        )}
       <PreviewDialog p={preview} onClose={() => setPreview(null)} />
+      <RecapDialog r={recap} onClose={() => setRecap(null)} />
     </Card>
   );
 };
@@ -135,7 +182,7 @@ export const EarningsCard = ({ refreshKey }) => {
 const ALERT_ROWS = [
   { key: 'briefing_email', label: 'Morning briefing email — weekdays at 8:30 AM ET' },
   { key: 'enabled', label: 'Price alerts — watchlist stocks that moved 5%+, after the 4 PM close' },
-  { key: 'earnings_email', label: 'Earnings previews — the evening before a watchlist stock reports' },
+  { key: 'earnings_email', label: 'Earnings previews the evening before, and recaps the morning after' },
 ];
 
 export const AlertsPanel = () => {
@@ -217,3 +264,40 @@ export const ExplainButton = ({ onClick, testId, label = 'Explain' }) => (
     <Sparkles className="w-3 h-3" /> {label}
   </button>
 );
+
+export const WeeklyWrapCard = ({ isAdmin }) => {
+  const [data, setData] = useState({ episode: null, recording: false });
+  const load = useCallback(() => fetch(`${API}/weekly-wrap/latest`, opts).then((r) => r.json()).then(setData).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  const ep = data.episode;
+  const busy = data.recording || ep?.clip_status === 'processing';
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(load, 10000);
+    return () => clearInterval(t);
+  }, [busy, load]);
+  const record = async () => {
+    try { await send(`${API}/weekly-wrap/run`, 'POST'); toast.success('Recording the Weekly Wrap…'); load(); } catch (e) { toast.error(e.message); }
+  };
+  const makeClip = async () => {
+    try { await send(`${API}/briefings/${ep.episode_id}/clip`, 'POST'); toast.success('Cutting a 30-second clip…'); load(); } catch (e) { toast.error(e.message); }
+  };
+  if (!ep && !isAdmin) return null;
+  return (
+    <div className="border border-white/20 p-5 flex flex-col lg:flex-row lg:items-center gap-4 min-w-0" data-testid="weekly-wrap-card">
+      <div className="flex-1 min-w-0">
+        <p className="text-[10px] uppercase tracking-[0.35em] text-zinc-500 flex items-center gap-2"><Mic className="w-3.5 h-3.5" /> Weekly Wrap · Fridays after the close</p>
+        <h3 className="text-white font-bold mt-1 leading-snug" data-testid="weekly-wrap-title">{ep ? ep.title : 'The first Weekly Wrap drops this Friday at 4:30 PM ET.'}</h3>
+        {data.recording && <p className="text-xs text-zinc-400 mt-1 flex items-center gap-2"><Loader2 className="w-3 h-3 animate-spin" /> Recording the Weekly Wrap…</p>}
+      </div>
+      <div className="flex flex-col gap-2 w-full lg:w-96 text-white">
+        {ep && <audio data-testid="weekly-wrap-audio" controls preload="none" className="w-full" src={`${API}/media/episodes/${ep.episode_id}.mp3`} />}
+        {ep && <div className="[&_a]:border-white [&_a:hover]:bg-white [&_a:hover]:text-black"><ClipRow b={ep} isAdmin={isAdmin} onMake={makeClip} /></div>}
+        {isAdmin && (
+          <Button data-testid="weekly-wrap-record-btn" onClick={record} disabled={data.recording} variant="outline"
+            className="rounded-none border-white/30 bg-transparent text-white hover:bg-white hover:text-black uppercase tracking-[0.2em] text-xs">Record weekly wrap now</Button>
+        )}
+      </div>
+    </div>
+  );
+};

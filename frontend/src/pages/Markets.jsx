@@ -9,7 +9,7 @@ import { motion } from 'framer-motion';
 import { Plus, X, Newspaper, FileText, TrendingUp, TrendingDown, RefreshCw } from 'lucide-react';
 import { fmtPct, fmtPrice } from '../components/MarketTicker';
 import { CompanySheet, NewsRow } from '../components/markets/CompanySheet';
-import { AlertsPanel, BriefingCard, EarningsCard, ExplainButton, useExplainer } from '../components/markets/Automation';
+import { AlertsPanel, BriefingCard, EarningsCard, ExplainButton, useExplainer, WeeklyWrapCard } from '../components/markets/Automation';
 import { useAuth } from '../App';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -144,6 +144,7 @@ export default function Markets() {
       </div>
       <div className="p-4 sm:p-6 lg:p-8 space-y-6">
         <BriefingCard isAdmin={!!user?.is_admin} />
+        <WeeklyWrapCard isAdmin={!!user?.is_admin} />
         {data && !data.configured && (
           <div className="border border-white/20 p-4 text-sm text-zinc-300" data-testid="finnhub-missing">Live prices switch on once the Finnhub key is added. Headlines and SEC filings are already live.</div>
         )}

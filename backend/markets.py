@@ -82,7 +82,8 @@ async def finnhub_get(path: str, params: dict):
         raise RuntimeError("Finnhub budget exhausted")
     async with httpx.AsyncClient(timeout=10) as client:
         r = await client.get(f"{FINNHUB_BASE}{path}", params={**params, "token": os.environ["FINNHUB_API_KEY"]})
-    r.raise_for_status()
+    if r.status_code >= 400:
+        raise RuntimeError(f"Finnhub {path} HTTP {r.status_code}")
     return r.json()
 
 
@@ -300,3 +301,14 @@ async def filing_text(url: str, max_chars: int = 24000) -> str:
     text = re.sub(r"&amp;", "&", text)
     text = re.sub(r"\s+", " ", text).strip()
     return text[:max_chars]
+
+
+async def earnings_between(start, end) -> list:
+    async def load():
+        data = await finnhub_get("/calendar/earnings", {"from": str(start), "to": str(end)})
+        return data.get("earningsCalendar", [])
+    try:
+        return await cached(f"earnings-range:{start}:{end}", 1800, load)
+    except Exception as e:
+        logger.warning(f"earnings range failed: {e}")
+        return []
