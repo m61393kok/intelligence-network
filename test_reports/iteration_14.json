@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 14 tested the matchmaking fixes, paid Showcase Spotlight (real Stripe test-mode checkout, both plans) and in-app messaging. Backend: new tests/test_spotlight_messaging.py passed 16/16, and the regression tests/test_matchmaking.py passed 36/36. Frontend (Playwright, 390px and 1920px): all requested flows work. Two Stripe payments were completed in the sandbox with card 4242. The week plan set spotlight_until to now+7d (Dec 10). The month plan then extended it from the current end to exactly Dec 10+30d (Jan 9). Repeat status calls are idempotent. The paid card shows first on /showcase with the showcase-spotlight badge and the 'Your company' label. Only minor UX issues were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/public/showcase", "issue": "Spotlighted cards are sorted by spotlight_until ascending, so the card expiring soonest is shown first. This works, but check it is the order you want. Spotlights are capped at 20, and any extra spotlight cards fall into the normal list with spotlight:true."},
+      {"endpoint": "POST /api/match/matches/{id}/messages", "issue": "The 20/min rate limit uses count-then-insert, so concurrent requests can slightly exceed it. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Matches.jsx Party", "issue": "At 390px the layout is fixed: score and status sit on one row and the parties are stacked. However, the name still uses the `truncate` class, so long names are cut with an ellipsis. For example 'TEST_Brightwave Analytics Holdings …' and 'TEST_Northbridge Venture Capital Pa…' (names can be up to 80 chars). Short names such as Ledgerline and Harbor Growth Partners show in full. Use break-words instead of truncate if full names are required.", "selector": "[data-testid^=match-row-] p.font-semibold", "priority": "LOW"},
+      {"component": "Spotlight.jsx toasts", "issue": "The cancel toast and the 'Spotlight is live' toast each appear twice in preview. React.StrictMode runs effects twice in dev, which also fires two status polls (harmless because activation is atomic). Production builds should show one toast. A ref guard or a toast id would make it robust.", "selector": "[data-sonner-toast]", "priority": "LOW"},
+      {"component": "Matchmaking.jsx tab label / Matches.jsx unread", "issue": "After the user opens a chat, the row badge clears but the tab label keeps showing '· 1 new', because the parent matches state is not refreshed. The match list is not polled, so new messages for a closed chat only show after a reload. The row's unread value comes from useState(m.unread) and does not update on reload.", "selector": "[data-testid=match-tab-matches]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_spotlight_messaging.py", "/app/backend/tests/test_matchmaking.py", "/app/backend/tests/ui_seed_iter14.py", "/app/test_reports/pytest/iter14_spotlight_messaging.xml", "/app/test_reports/pytest/iter14_regression.xml"],
+  "action_items": [
+    "(Optional) Replace `truncate` with `break-words` on party names in Matches.jsx so long names show in full at 390px",
+    "(Optional) Guard the Spotlight toasts against double effects (useRef, or a sonner toast id)",
+    "(Optional) Refresh parent matches or unread counts after a chat is read, and optionally poll /match/matches so new-message badges appear without a reload"
+  ],
+  "critical_code_review_comments": [
+    "decide() now checks _wants in both directions; verified 404 for investor->company not seeking investors, customer->company not seeking customers, and company->unwanted role",
+    "toggle_interest: 4 parallel POSTs leave at most 1 row, thanks to the unique index and DuplicateKeyError handling; the public count matches the DB",
+    "activate_spotlight: find_one_and_update claim is idempotent; extension uses max(now, current end)",
+    "The spotlight stays active if the company later turns off 'listeners'. It is hidden from the showcase, but the time keeps running. Consider whether that is acceptable."
+  ],
+  "updated_files": ["/app/backend/tests/test_spotlight_messaging.py", "/app/backend/tests/ui_seed_iter14.py"],
+  "success_rate": {"backend": "100% (52/52)", "frontend": "100% of requested flows (3 low-priority UX notes)"},
+  "seed_data_creation": "Created temporary TEST users and profiles: t14-* for pytest and t14ui-* for UI. All were removed by the fixtures and by `python tests/ui_seed_iter14.py clean`. Ledgerline, Harbor and their match/message were not modified. A pending spotlight_payments row for test-pay-user (created 05:02, before my run) was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Stripe checkout automation: JS-click [data-testid=card-accordion-item-button], fill #cardNumber #cardExpiry #cardCvc #billingName, select #billingCountry US, then #billingAddressLine1 #billingLocality #billingPostalCode #billingAdministrativeArea NY, untick #enableStripePass, then JS-click [data-testid=hosted-payment-submit-button]. To seed a company/investor matched pair, run `python tests/ui_seed_iter14.py` (session tokens TEST_ui14_co / TEST_ui14_inv / TEST_ui14_nol) and run it with `clean` afterwards."
+}

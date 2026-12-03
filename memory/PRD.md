@@ -228,3 +228,10 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Frontend: /match (Discover, Matches, My profile, admin Feature queue), public /showcase, landing promo, archive Showcase filter
 - Fixed: TTS no longer blocks the server during audio production; showcase retry can't get stuck; atomic slot booking (unique index)
 - Backlog: enforce match preferences in /match/decide API, unique follow index, hide Follow on own card, mobile match row truncation, showcase empty-state copy, mobile nav Showcase link, N+1 interest counts
+
+## 2026-12-03 (cont.) Findings fixed, Paid Spotlight, Messaging
+- Fixed: match preferences enforced in decide API, unique follows, own-card label, mobile match rows, showcase archive filter/copy, mobile Showcase nav link, aggregated follow counts
+- Paid Spotlight: Stripe one-time checkout $299.99/7 days, $499.99/30 days; pins company card to top of /showcase; extends from current end; webhook + status polling activation
+- In-app messaging between matched parties (no emails), unread counts, 5s polling
+- Redeploy to wallstreetterminal.net queued
+- Backlog: poll match list for new-message badges, spotlight order (soonest-expiring first), message rate-limit race

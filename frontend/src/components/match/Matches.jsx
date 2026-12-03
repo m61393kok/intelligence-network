@@ -11,7 +11,7 @@ const fmtSlot = (s) => new Date(s).toLocaleString('en-US', { timeZone: 'America/
 const Party = ({ p }) => (
   <div className="min-w-0">
     <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{ROLE_LABEL[p.role]}</p>
-    <p className="font-semibold truncate">{p.name}</p>
+    <p className="font-semibold break-words">{p.name}</p>
     <p className="text-xs text-zinc-500 font-mono">{amountLine(p)}</p>
   </div>
 );
@@ -61,7 +61,8 @@ const MatchRow = ({ m, slots, reload }) => {
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState(false);
   const [unread, setUnread] = useState(m.unread || 0);
-  const markRead = React.useCallback(() => setUnread(0), []);
+  React.useEffect(() => { setUnread(m.unread || 0); }, [m.unread]);
+  const markRead = React.useCallback(() => { setUnread(0); if (m.unread) reload(); }, [m.unread, reload]);
   return (
     <div className="border border-white/15 p-5" data-testid={`match-row-${m.match_id}`}>
       <div className="flex flex-col sm:flex-row sm:items-center gap-4">

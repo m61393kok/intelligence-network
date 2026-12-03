@@ -14,7 +14,7 @@ export const Spotlight = ({ profile, onActivated }) => {
 
   useEffect(() => {
     const sid = params.get('spotlight_session');
-    if (params.get('spotlight') === 'cancelled') { toast('Spotlight checkout cancelled — you were not charged'); setParams({}, { replace: true }); return; }
+    if (params.get('spotlight') === 'cancelled') { toast('Spotlight checkout cancelled — you were not charged', { id: 'spotlight-cancel' }); setParams({}, { replace: true }); return; }
     if (!sid) return;
     let tries = 0;
     let timer;
@@ -22,7 +22,7 @@ export const Spotlight = ({ profile, onActivated }) => {
     const poll = async () => {
       try {
         const d = await call(`/spotlight/status/${sid}`);
-        if (d.payment_status === 'paid') { toast.success('Spotlight is live — you are at the top of the Showcase'); setBusy(''); setParams({}, { replace: true }); onActivated(d.spotlight_until); return; }
+        if (d.payment_status === 'paid') { toast.success('Spotlight is live — you are at the top of the Showcase', { id: 'spotlight-live' }); setBusy(''); setParams({}, { replace: true }); onActivated(d.spotlight_until); return; }
         if (d.payment_status === 'expired') { toast.error('Payment was not completed'); setBusy(''); setParams({}, { replace: true }); return; }
       } catch (e) { /* retry */ }
       if (++tries >= 15) { setBusy(''); toast('Payment still processing — refresh in a minute'); return; }
