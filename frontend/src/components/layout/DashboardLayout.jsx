@@ -14,7 +14,8 @@ import {
   CreditCard,
   LogOut,
   Menu,
-  X
+  X,
+  Handshake
 } from 'lucide-react';
 import { Button } from '../ui/button';
 
@@ -28,6 +29,7 @@ const navItems = [
   { path: '/premium', label: 'Premium Vault', icon: Crown },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
   { path: '/markets', label: 'Markets & News', icon: LineChart },
+  { path: '/match', label: 'Matchmaking', icon: Handshake },
   { path: '/membership', label: 'Membership', icon: CreditCard },
 ];
 

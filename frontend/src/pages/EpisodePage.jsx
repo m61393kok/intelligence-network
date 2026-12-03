@@ -6,7 +6,7 @@ import { Link2, Mic, Clock, ArrowRight, MessageSquare } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const FACADE = 'https://static.prod-images.emergentagent.com/jobs/124faf84-b842-4f7b-95ca-fb3a3b8d2989/images/1824e191b7a658d37b966f085be5fc8a2b84c4f60b061ca318938cbcc632adc1.jpeg';
-const KIND = { briefing: 'Market Open Briefing', weekly_wrap: 'Weekly Wrap' };
+const KIND = { briefing: 'Market Open Briefing', weekly_wrap: 'Weekly Wrap', showcase: 'Showcase' };
 const mins = (s) => (s ? `${Math.max(1, Math.round(s / 60))} min` : '');
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '');
 

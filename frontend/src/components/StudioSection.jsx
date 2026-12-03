@@ -40,7 +40,7 @@ const useOnAir = () => {
 const OnAirSign = ({ onAir, label }) => (
   <>
     {onAir && <div className="absolute inset-0 pointer-events-none mix-blend-screen animate-pulse" style={{ background: 'radial-gradient(circle at 48.5% 57%, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.12) 9%, transparent 22%)' }} />}
-    <div className="absolute top-4 left-4 flex items-center gap-3" data-testid="on-air-sign" data-on-air={onAir ? 'true' : 'false'}>
+    <div className="absolute bottom-4 left-4 flex flex-wrap items-center gap-3" data-testid="on-air-sign" data-on-air={onAir ? 'true' : 'false'}>
       <span className={`px-3 py-1.5 font-mono text-xs font-bold tracking-[0.3em] border transition-all duration-700 ${onAir
         ? 'bg-white text-black border-white shadow-[0_0_24px_6px_rgba(255,255,255,0.55)] animate-pulse'
         : 'bg-black/70 text-zinc-500 border-white/20'}`}>{onAir ? 'ON AIR' : 'OFF AIR'}</span>

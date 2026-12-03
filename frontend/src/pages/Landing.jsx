@@ -7,6 +7,7 @@ import { FoundingCountdown } from '../components/FoundingCountdown';
 import { MarketTicker } from '../components/MarketTicker';
 import { MarketScreen } from '../components/MarketScreen';
 import { StudioSection } from '../components/StudioSection';
+import { MatchmakingPromo } from '../components/MatchmakingPromo';
 import { 
   Play, 
   Mic, 
@@ -88,6 +89,8 @@ const Landing = () => {
             <Radio className="w-6 h-6 text-white" />
             <span className="font-display text-lg text-white tracking-wide">WSI</span>
           </div>
+          <div className="flex items-center gap-5">
+          <a href="/showcase" className="hidden sm:inline text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white transition-colors" data-testid="nav-showcase-link">Showcase</a>
           {user ? (
             <Button 
               onClick={() => window.location.href = '/dashboard'}
@@ -105,6 +108,7 @@ const Landing = () => {
               Get Started
             </Button>
           )}
+          </div>
         </div>
         <div className="max-w-7xl mx-auto mt-3 border-t border-white/10">
           <FoundingCountdown compact onClaim={user ? () => (window.location.href = '/membership') : login} />
@@ -265,6 +269,7 @@ const Landing = () => {
       </section>
 
       <StudioSection />
+      <MatchmakingPromo />
 
       {/* Features Section */}
       <section className="py-24 px-6 lg:px-12 bg-zinc-950">

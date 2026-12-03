@@ -1920,13 +1920,13 @@ async def latest_weekly_wrap(user: User = Depends(require_auth)):
 
 # ---- Public episode pages & listener questions ----
 
-PUBLIC_KINDS = ["briefing", "weekly_wrap"]
+PUBLIC_KINDS = ["briefing", "weekly_wrap", "showcase"]
 
 @api_router.get("/public/episodes")
 async def public_episodes(limit: int = Query(12, ge=1, le=50), skip: int = Query(0, ge=0), kind: Optional[str] = None):
     query = {"kind": {"$in": PUBLIC_KINDS} if kind not in PUBLIC_KINDS else kind, "in_feed": True, "audio_status": "ready"}
-    items = await db.episodes.find(query, {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "duration_seconds": 1,
-                                           "feed_published_at": 1}).sort("feed_published_at", -1).skip(skip).limit(limit).to_list(limit)
+    items = await db.episodes.find(query, {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "slot": 1,
+                                           "duration_seconds": 1, "feed_published_at": 1}).sort("feed_published_at", -1).skip(skip).limit(limit).to_list(limit)
     total = await db.episodes.count_documents(query)
     return {"episodes": items, "total": total}
 
@@ -1934,10 +1934,14 @@ async def public_episodes(limit: int = Query(12, ge=1, le=50), skip: int = Query
 async def on_air():
     since = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat()
     run = await db.automation_runs.find_one({"status": "running", "started_at": {"$gt": since},
-                                             "key": {"$regex": "briefing|weekly-wrap"}}, {"_id": 0, "key": 1})
+                                             "key": {"$regex": "briefing|weekly-wrap|showcase"}}, {"_id": 0, "key": 1}, sort=[("started_at", -1)])
     if not run:
         return {"on_air": False, "label": None}
-    return {"on_air": True, "label": "Weekly Wrap" if "weekly-wrap" in run["key"] else "Market Open Briefing"}
+    if "weekly-wrap" in run["key"]:
+        return {"on_air": True, "label": "Weekly Wrap"}
+    if "showcase" in run["key"]:
+        return {"on_air": True, "label": "Showcase"}
+    return {"on_air": True, "label": "Pre-Bell Update" if "briefing-0900" in run["key"] else "Market Open Briefing"}
 
 @api_router.get("/public/episodes/{episode_id}")
 async def public_episode(episode_id: str):
@@ -2000,6 +2004,8 @@ async def dismiss_question(question_id: str, user: User = Depends(require_admin)
     if not res.modified_count:
         raise HTTPException(404, "Open question not found")
     return {"ok": True}
+
+import matchmaking  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

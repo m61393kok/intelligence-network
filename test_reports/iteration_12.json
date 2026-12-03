@@ -1,0 +1,41 @@
+{
+  "summary": "Iteration 12: Tested Episode Archive (latest-episodes on homepage, /episodes archive with filters, episode-archive-link) and the Live On-Air Light (GET /api/public/on-air + homepage OnAirSign). Backend: 18/18 pytest pass (limit/skip/kind/total, invalid params 422, studio and unknown kinds fall back to all public kinds, no full_script/_id; on-air off, briefing on, stale >20 min off, weekly-wrap label, done status off, non-recording key off). Frontend: the homepage shows 3 episode cards with kind, duration, title, summary and date. Cards open /episode/{id}. 'All 3' opens /episodes. Filters work (3/2/1) and the count updates. Load-more is hidden at 3 episodes. Links to home and to the archive work. The on-air sign lit up about 18s after a running doc was inserted (data-on-air=true, 'ON AIR', 'Recording · Market Open Briefing') and stays lit after reload. The off state shows 'OFF AIR / Next briefing 8:30 AM ET'. Mobile at 390px has no horizontal overflow. Regression checks passed: hero facade, market screen, sector heatmap, ticker, studio photos and gear tiles.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/public/on-air", "issue": "Every key matching 'briefing' returns the label 'Market Open Briefing', including the briefing-0900 slot (Pre-Bell Update) and manual-briefing-0900. Map the slot to BRIEFING_SLOTS[slot][0] instead."},
+      {"endpoint": "/api/public/on-air", "issue": "find_one has no sort. If several runs are running at once, the label returned is arbitrary. Minor."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "OnAirSign position", "issue": "The spec says the sign sits at the BOTTOM-left of the desk photo, but the code uses 'absolute top-4 left-4', so it renders at the TOP-left. It is visible and works, but does not match the request.", "selector": "[data-testid='on-air-sign']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Episode cards (home + archive)", "issues": [
+        "The Pre-Bell Update episode (kind=briefing, slot briefing-0900) has the kind label 'MARKET OPEN BRIEFING', which contradicts its title. Derive the label from the slot.",
+        "Weekly Wrap titled 'Nov 30' shows the date 'Dec 1, 2026'. The feed_published_at date is shown in local time, which may confuse listeners.",
+        "The archive count reads '1 episodes' on the Weekly Wraps filter. Needs singular handling."
+      ]},
+      {"screen": "Studio desk photo", "issues": ["When the sign is lit, the radial glow over the in-photo ON-AIR prop is barely visible. Optional."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_episode_archive_onair.py", "/app/test_reports/pytest/iteration_12.xml"],
+  "action_items": [
+    "Optional: move OnAirSign to bottom-left (bottom-4 left-4) to match the request",
+    "Use the slot title for the on-air label and the card kind label (Pre-Bell Update vs Market Open Briefing)",
+    "Pluralize the archive count ('1 episode')"
+  ],
+  "critical_code_review_comments": [
+    "The EpisodesArchive load() has no abort or sequence guard. A quick filter switch could let a stale response overwrite results. It did not reproduce in testing, but an AbortController would make it safe.",
+    "Load more appends with skip=items.length. Not verifiable with only 3 episodes. The logic looks correct.",
+    "On backend restart, running automation_runs are marked failed, which correctly turns the sign off."
+  ],
+  "updated_files": ["/app/backend/tests/test_episode_archive_onair.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% functional (1 low-priority spec deviation: sign position)"},
+  "seed_data_creation": "Temporary automation_runs docs with keys 'TEST-T1-*' were inserted for on-air tests, then deleted by key (0 remain). A pre-existing 'TEST-briefing-onair' doc, not created by me, was found running. It was then marked failed by a server restart and was left untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Public data: 3 public episodes (2 briefings, 1 weekly_wrap). Test on-air by inserting into test_database.automation_runs {key:'TEST-...briefing...', status:'running', started_at: ISO UTC}, then delete it by key. The frontend polls every 20s. No real recordings were triggered."
+}

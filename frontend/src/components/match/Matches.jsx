@@ -1,0 +1,84 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { Bot, Mail, Mic, Play } from 'lucide-react';
+import { Textarea } from '../ui/textarea';
+import { call, amountLine, ROLE_LABEL, STATUS_LABEL } from './api';
+
+const fmtSlot = (s) => new Date(s).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
+
+const Party = ({ p }) => (
+  <div className="min-w-0">
+    <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{ROLE_LABEL[p.role]}</p>
+    <p className="font-semibold truncate">{p.name}</p>
+    <p className="text-xs text-zinc-500 font-mono">{amountLine(p)}</p>
+  </div>
+);
+
+const FeatureForm = ({ m, onDone }) => {
+  const [format, setFormat] = useState('live');
+  const [note, setNote] = useState('');
+  const submit = async () => {
+    try { await call(`/match/matches/${m.match_id}/feature`, 'POST', { format, note }); toast.success('Feature requested — we will email you once reviewed'); onDone(); } catch (e) { toast.error(e.message); }
+  };
+  const opt = (k, Icon, label, hint) => (
+    <button type="button" onClick={() => setFormat(k)} data-testid={`feature-format-${k}`}
+      className={`text-left p-3 border transition-colors ${format === k ? 'bg-white text-black border-white' : 'border-white/20 hover:border-white/60'}`}>
+      <span className="flex items-center gap-2 text-sm font-semibold"><Icon className="w-4 h-4" />{label}</span>
+      <span className={`block text-xs mt-1 ${format === k ? 'text-zinc-600' : 'text-zinc-500'}`}>{hint}</span>
+    </button>
+  );
+  return (
+    <div className="mt-4 space-y-3" data-testid={`feature-form-${m.match_id}`}>
+      <div className="grid sm:grid-cols-2 gap-2">
+        {opt('live', Mic, 'Live guest slot', 'Both of you join Alex & Sophie to record')}
+        {opt('ai', Bot, 'AI hosts episode', 'Alex & Sophie present you both, no recording needed')}
+      </div>
+      <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={400} rows={2} placeholder="Anything the hosts should know (optional)" data-testid="feature-note-input" className="rounded-none bg-black border-white/20" />
+      <button onClick={submit} data-testid="feature-submit-btn" className="bg-white text-black px-6 h-10 text-[11px] uppercase tracking-[0.25em] font-semibold hover:bg-zinc-200 transition-colors">Request podcast feature</button>
+    </div>
+  );
+};
+
+const SlotPicker = ({ m, slots, onDone }) => {
+  const [slot, setSlot] = useState('');
+  const book = async () => {
+    try { await call(`/match/matches/${m.match_id}/book`, 'POST', { slot }); toast.success('Recording booked — confirmation sent to both of you'); onDone(); } catch (e) { toast.error(e.message); onDone(); }
+  };
+  return (
+    <div className="mt-4 flex flex-wrap gap-2 items-center" data-testid={`slot-picker-${m.match_id}`}>
+      <select value={slot} onChange={(e) => setSlot(e.target.value)} data-testid="slot-select" className="bg-black border border-white/30 h-10 px-3 text-sm font-mono">
+        <option value="">Choose a recording time</option>
+        {slots.map((s) => <option key={s} value={s}>{fmtSlot(s)}</option>)}
+      </select>
+      <button disabled={!slot} onClick={book} data-testid="slot-book-btn" className="bg-white text-black px-6 h-10 text-[11px] uppercase tracking-[0.25em] font-semibold hover:bg-zinc-200 disabled:opacity-40 transition-colors">Book slot</button>
+    </div>
+  );
+};
+
+const MatchRow = ({ m, slots, reload }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="border border-white/15 p-5" data-testid={`match-row-${m.match_id}`}>
+      <div className="flex flex-wrap items-center gap-4">
+        <span className="font-mono text-2xl font-bold w-16" data-testid="match-score">{m.score}%</span>
+        <div className="flex-1 grid sm:grid-cols-2 gap-4 min-w-0"><Party p={m.company} /><Party p={m.partner} /></div>
+        <span className={`text-[10px] uppercase tracking-[0.2em] px-2 py-1 ${m.status === 'episode_live' || m.status === 'booked' ? 'bg-white text-black' : 'border border-white/30 text-zinc-300'}`} data-testid="match-status">{STATUS_LABEL[m.status]}</span>
+      </div>
+      {m.contact_email && <a href={`mailto:${m.contact_email}`} className="mt-3 flex w-fit items-center gap-2 text-xs text-zinc-400 hover:text-white" data-testid="match-contact"><Mail className="w-3.5 h-3.5" />{m.contact_email}</a>}
+      {m.status === 'booked' && <p className="mt-3 text-sm font-mono" data-testid="match-slot">Recording {fmtSlot(m.slot)}</p>}
+      {m.status === 'episode_live' && <Link to={`/episode/${m.episode_id}`} className="mt-3 inline-flex items-center gap-2 text-sm underline" data-testid="match-episode-link"><Play className="w-4 h-4" />Play your Showcase episode</Link>}
+      {m.error && <p className="mt-3 text-xs text-zinc-400">{m.error}</p>}
+      {['matched', 'declined'].includes(m.status) && (open ? <FeatureForm m={m} onDone={reload} /> : (
+        <button onClick={() => setOpen(true)} data-testid="match-feature-btn" className="mt-4 block border border-white/40 px-5 h-10 text-[11px] uppercase tracking-[0.25em] hover:bg-white hover:text-black transition-colors">Get featured on the podcast</button>
+      ))}
+      {m.status === 'approved' && m.format === 'live' && <SlotPicker m={m} slots={slots} onDone={reload} />}
+    </div>
+  );
+};
+
+export const Matches = ({ matches, slots, reload }) => (
+  !matches.length
+    ? <p className="text-zinc-500 py-16" data-testid="matches-empty">No matches yet. Say “Interested” in Discover — when they say yes too, you match.</p>
+    : <div className="space-y-3" data-testid="matches-list">{matches.map((m) => <MatchRow key={m.match_id} m={m} slots={slots} reload={reload} />)}</div>
+);

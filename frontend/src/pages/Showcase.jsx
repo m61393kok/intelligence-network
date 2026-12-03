@@ -1,0 +1,71 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { toast } from 'sonner';
+import { motion } from 'framer-motion';
+import { ExternalLink, Heart, Loader2 } from 'lucide-react';
+import { useAuth } from '../App';
+import { call, money } from '../components/match/api';
+
+const CompanyCard = ({ c, i, following, onFollow }) => (
+  <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: (i % 12) * 0.04 }}
+    className="border border-white/15 p-6 flex flex-col hover:border-white/50 transition-colors" data-testid={`showcase-card-${c.profile_id}`}>
+    <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{c.sectors.join(' · ')}</p>
+    <h3 className="text-xl font-bold mt-2">{c.name}</h3>
+    <p className="text-zinc-300 text-sm mt-1">{c.headline}</p>
+    <p className="text-zinc-500 text-sm mt-4 leading-relaxed flex-1 line-clamp-5">{c.about}</p>
+    <div className="mt-5 flex items-center gap-4 font-mono text-xs text-zinc-400">
+      <span>{c.stage}</span><span>{c.region}</span>{c.amount_max ? <span>Raising {money(c.amount_max)}</span> : null}
+    </div>
+    <div className="mt-5 flex items-center gap-3">
+      <button onClick={() => onFollow(c)} data-testid={`showcase-follow-${c.profile_id}`}
+        className={`h-10 px-4 text-[11px] uppercase tracking-[0.2em] flex items-center gap-2 transition-colors ${following ? 'bg-white text-black' : 'border border-white/40 hover:bg-white hover:text-black'}`}>
+        <Heart className={`w-3.5 h-3.5 ${following ? 'fill-black' : ''}`} />{following ? 'Following' : 'Follow'} · <span data-testid={`showcase-interest-${c.profile_id}`}>{c.interest}</span>
+      </button>
+      {c.website && <a href={c.website} target="_blank" rel="noopener noreferrer nofollow" className="text-zinc-400 hover:text-white" data-testid={`showcase-website-${c.profile_id}`}><ExternalLink className="w-4 h-4" /></a>}
+    </div>
+  </motion.div>
+);
+
+export default function Showcase() {
+  const { user, login } = useAuth();
+  const [data, setData] = useState(null);
+  const [sector, setSector] = useState('');
+  const [mine, setMine] = useState([]);
+
+  useEffect(() => { document.title = 'Showcase | THE WALL STREET INTELLIGENCE'; }, []);
+  useEffect(() => { call(`/public/showcase${sector ? `?sector=${encodeURIComponent(sector)}` : ''}`).then(setData).catch(() => setData({ companies: [], sectors: [] })); }, [sector]);
+  useEffect(() => { if (user) call('/showcase/mine').then((d) => setMine(d.profile_ids)).catch(() => {}); }, [user]);
+
+  const follow = async (c) => {
+    if (!user) { toast('Sign in to follow companies'); login(); return; }
+    try {
+      const r = await call(`/showcase/${c.profile_id}/interest`, 'POST');
+      setMine((m) => (r.interested ? [...m, c.profile_id] : m.filter((x) => x !== c.profile_id)));
+      setData((d) => ({ ...d, companies: d.companies.map((x) => (x.profile_id === c.profile_id ? { ...x, interest: r.interest } : x)) }));
+    } catch (e) { toast.error(e.message); }
+  };
+
+  return (
+    <div className="min-h-screen bg-black text-white" data-testid="showcase-page">
+      <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
+        <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="showcase-home-link">The Wall Street Intelligence</Link>
+        <Link to={user ? '/match' : '/membership'} onClick={(e) => { if (!user) { e.preventDefault(); login(); } }} data-testid="showcase-join-link"
+          className="text-[11px] uppercase tracking-[0.25em] bg-white text-black px-4 py-2 hover:bg-zinc-200 transition-colors">List your company</Link>
+      </header>
+      <main className="max-w-6xl mx-auto px-6 pt-12 pb-24">
+        <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500">The Showcase</p>
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mt-3">Companies pitching to our listeners.</h1>
+        <p className="text-zinc-400 mt-4 max-w-2xl">Follow the businesses you want to hear more from. The most-followed get featured by Alex & Sophie. <Link to="/episodes" className="underline" data-testid="showcase-episodes-link">Hear past Showcase episodes</Link>.</p>
+        <div className="flex flex-wrap gap-2 mt-8" data-testid="showcase-filters">
+          {['', ...(data?.sectors || [])].map((s) => (
+            <button key={s || 'all'} onClick={() => setSector(s)} data-testid={`showcase-filter-${s || 'all'}`}
+              className={`px-3 py-1.5 text-[11px] uppercase tracking-[0.15em] border transition-colors ${sector === s ? 'bg-white text-black border-white' : 'border-white/25 text-zinc-300 hover:text-white'}`}>{s || 'All'}</button>
+          ))}
+        </div>
+        {!data ? <Loader2 className="w-6 h-6 animate-spin mx-auto mt-10" /> : !data.companies.length
+          ? <p className="text-zinc-500 mt-10" data-testid="showcase-empty">No companies listed here yet — be the first.</p>
+          : <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">{data.companies.map((c, i) => <CompanyCard key={c.profile_id} c={c} i={i} following={mine.includes(c.profile_id)} onFollow={follow} />)}</div>}
+      </main>
+    </div>
+  );
+}

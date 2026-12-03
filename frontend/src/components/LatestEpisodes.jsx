@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowRight, Clock } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
-export const KIND_LABEL = { briefing: 'Market Open Briefing', weekly_wrap: 'Weekly Wrap' };
+export const KIND_LABEL = { briefing: 'Market Open Briefing', weekly_wrap: 'Weekly Wrap', showcase: 'Showcase' };
 export const epMins = (s) => (s ? `${Math.max(1, Math.round(s / 60))} min` : '');
 export const epDate = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 
@@ -13,7 +13,7 @@ export const EpisodeCard = ({ e, i = 0 }) => (
     <Link to={`/episode/${e.episode_id}`} data-testid={`episode-card-${e.episode_id}`}
       className="group flex flex-col h-full border border-white/10 p-5 hover:border-white/40 hover:bg-white/[0.03] transition-colors">
       <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.25em] text-zinc-500">
-        <span className={e.kind === 'weekly_wrap' ? 'text-white' : ''}>{KIND_LABEL[e.kind]}</span>
+        <span className={e.kind === 'weekly_wrap' ? 'text-white' : ''}>{e.slot === 'briefing-0900' ? 'Pre-Bell Update' : KIND_LABEL[e.kind]}</span>
         <span className="font-mono normal-case tracking-normal flex items-center gap-1"><Clock className="w-3 h-3" />{epMins(e.duration_seconds)}</span>
       </div>
       <p className="text-white font-semibold leading-snug mt-3 group-hover:underline underline-offset-4">{e.title}</p>

@@ -205,7 +205,12 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 ### Dec 1, 2026 - Studio equipment section
 - New StudioSection on landing (after hero, existing sections untouched): 3 generated B&W images (2-host studio desk w/ skyline, broadcast mic, headphones on mixing console) + 4 gear tiles
 
+### Dec 1, 2026 - Episode archive + On-Air light
+- LatestEpisodes row (6 cards) under studio photos + /episodes public archive page (filters All/Briefings/Weekly Wraps, load more); /api/public/episodes supports skip, kind, returns total
+- On-air sign on studio desk photo lit (glow + pulsing ON AIR badge, "Recording · <show>") while a briefing/weekly-wrap automation run is running (<20 min) via public /api/public/on-air (polled 20s)
+
 ## Backlog
+- P2: episode date shown in local tz vs title date; brighter on-air glow
 - P3 hardening: pin public base URL (PUBLIC_BASE_URL) instead of Host header; SameSite=Lax session cookie
 - P2: stale automation_runs 'running' expiry; weekly wrap card summary; market screen label contrast
 - P2 security hardening: bind payments/status to owner, stream media instead of loading whole file, pin trusted base URL for emails/feed, generic error messages instead of str(e)

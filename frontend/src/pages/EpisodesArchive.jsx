@@ -5,7 +5,7 @@ import { EpisodeCard } from '../components/LatestEpisodes';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const PAGE = 24;
-const FILTERS = [['all', 'All'], ['briefing', 'Briefings'], ['weekly_wrap', 'Weekly Wraps']];
+const FILTERS = [['all', 'All'], ['briefing', 'Briefings'], ['weekly_wrap', 'Weekly Wraps'], ['showcase', 'Showcase']];
 
 export default function EpisodesArchive() {
   const [kind, setKind] = useState('all');
@@ -34,13 +34,13 @@ export default function EpisodesArchive() {
       </header>
       <main className="max-w-6xl mx-auto px-6 pt-12 pb-24">
         <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500">The archive</p>
-        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mt-3">Every briefing. Every Weekly Wrap.</h1>
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight mt-3">Every briefing, Weekly Wrap and Showcase.</h1>
         <div className="flex flex-wrap gap-2 mt-8" data-testid="archive-filters">
           {FILTERS.map(([k, label]) => (
             <button key={k} onClick={() => setKind(k)} data-testid={`archive-filter-${k}`}
               className={`px-4 py-2 text-[11px] uppercase tracking-[0.2em] border transition-colors ${kind === k ? 'bg-white text-black border-white' : 'border-white/30 text-zinc-300 hover:text-white'}`}>{label}</button>
           ))}
-          <span className="ml-auto self-center font-mono text-xs text-zinc-500" data-testid="archive-count">{total} episodes</span>
+          <span className="ml-auto self-center font-mono text-xs text-zinc-500" data-testid="archive-count">{total} {total === 1 ? 'episode' : 'episodes'}</span>
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">{items.map((e, i) => <EpisodeCard key={e.episode_id} e={e} i={i % PAGE} />)}</div>
         {loading && <Loader2 className="w-6 h-6 animate-spin mx-auto mt-10 text-white" />}
