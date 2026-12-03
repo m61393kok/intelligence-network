@@ -1,0 +1,48 @@
+{
+  "summary": "Iteration 13 tested Matchmaking and the Showcase. Backend: 36/36 pytest pass (tests/test_matchmaking.py). Covered: access gates (free user 403, logged-out 401, admin-only queue), profile validation and upsert, suggestions that only show the complementary roles (company→investors/customers it seeks; investor→companies seeking investors; customer→companies seeking customers), exclusion of decided and own profiles, the likes_you flag, mutual-yes matching with no duplicates, the feature request flow (non-participant 404, duplicate request 400, non-admin 403, live approve, slots, booking a slot not in the list 400, booking before approval 400, double-booking 409, decline then re-request), the public showcase (listeners-only, sector filter, no user_id/email), interest toggling (free user OK, own profile and non-listing 404), and the full AI Showcase run end to end. The AI run took about 2.5 min: status producing → episode_live, on-air label 'Showcase', and the episode was served by /api/public/episodes/{id}, ?kind=showcase and the default list. Frontend: every requested flow passed (locked state, profile form for a new member, Discover pass/interested, match toast, Matches tab, feature form, admin queue approve, slot booking, Showcase cards/filters/follow, logged-out follow sends to Google login, landing nav and promo links, archive showcase filter, no horizontal overflow at 390px). Main finding: the API stops responding while a Showcase episode's audio is produced.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "ALL endpoints while AI Showcase (and any episode) audio is produced", "issue": "Event loop is blocked. media.synthesize_episode -> emergentintegrations OpenAITextToSpeech.generate_speech calls the sync litellm speech() inside an async def. The TTS segments therefore run one after another on the event loop (the Semaphore(5)/gather gives no parallelism), and every other request stalls. Measured while the showcase was producing: GET /api/public/on-air took 48s, and poll latencies were 79s and 60s. One request returned a non-JSON gateway response. The site and API are effectively down for about 2 minutes per episode. Fix: in media.gen run the call in a thread, e.g. `await asyncio.to_thread(lambda: asyncio.run(tts.generate_speech(text=text, model='tts-1-hd', voice=voice)))`, or call litellm.speech via asyncio.to_thread.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/match/admin/features/{id}/approve (format ai, retry)", "issue": "Approve sets status=producing before run_showcase calls _claim_run('showcase-{id}'). If the claim fails, run_showcase returns silently and the match stays 'producing' forever with no retry button. The claim fails when a previous run is still marked 'running' (e.g. a restart mid-run before cleanup) or after 3 failed attempts (attempts>=3). Claim first, or reset the status to approved with an error when the claim fails. Found by code review, not reproduced."},
+      {"endpoint": "POST /api/match/matches/{id}/book", "issue": "The check-then-update is not atomic and there is no unique index on booked slot, so two concurrent bookings can take the same slot. The update_one result is also ignored, so it returns ok even if the status changed. Add a unique partial index on {slot} where status=booked, or do an atomic conditional update."},
+      {"endpoint": "POST /api/match/decide", "issue": "Does not check _wants(). Via the API, an investor can say yes to a company that is not seeking investors (and vice versa) and create a match against that company's preferences. The UI never offers these, so it is only reachable through the API."},
+      {"endpoint": "POST /api/showcase/{id}/interest", "issue": "The find-then-insert toggle has no unique index on (profile_id,user_id), so a double click can create duplicate follows and inflate counts."},
+      {"endpoint": "GET /api/public/showcase", "issue": "Runs one count_documents per company (N+1, up to 60). Use a $group aggregate."},
+      {"endpoint": "GET /api/match/slots / book", "issue": "Slots start from 'now + 1 day'. A slot listed before midnight ET can return 400 'not available' if booked just after midnight. The admin queue also does not show the booked slot time."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Showcase follow on own company", "issue": "A company owner viewing /showcase sees an active Follow button on their own card. Clicking it shows the error toast 'Company not found'. Hide or disable it for the owner, e.g. compare with /match/me profile_id.", "selector": "[data-testid^='showcase-follow-']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/match Matches tab @390px", "issues": ["Party names are truncated to 'Ledge…' and 'TEST…' because the w-16 score and the status pill squeeze the flex-1 grid. Stack the status pill under the parties on mobile."]},
+      {"screen": "/episodes Showcase filter", "issues": ["The empty state reads 'No episodes yet — the next briefing airs at 8:30 AM ET', which does not fit Showcase. The 'Hear past Showcase episodes' link on /showcase opens the unfiltered archive."]},
+      {"screen": "Landing nav", "issues": ["nav-showcase-link is 'hidden sm:inline', so mobile users have no Showcase entry in the top nav. The promo section links still work."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_matchmaking.py", "/app/backend/tests/ui_seed_matchmaking.py", "/app/test_reports/pytest/iteration_13.xml"],
+  "action_items": [
+    "HIGH: stop the TTS blocking the event loop in media.synthesize_episode (wrap the sync litellm speech in asyncio.to_thread). This affects Showcase, briefings and weekly wraps.",
+    "Make the showcase retry safe: if _claim_run fails, do not leave the match in 'producing'.",
+    "Make slot booking atomic (unique partial index or conditional update) and show the booked slot in the admin queue.",
+    "Enforce _wants() in /match/decide. Add a unique index for showcase_interest.",
+    "Hide Follow on the owner's own showcase card. Fix the mobile match row truncation. Fix the showcase empty-state copy in the archive."
+  ],
+  "critical_code_review_comments": [
+    "The sync litellm.speech call inside async TTS blocks the whole API for the duration of production (measured 48-79s request latencies).",
+    "run_showcase sets status=producing before claiming the run. A failed claim leaves the match stuck with no UI recovery.",
+    "If the role is changed from company to investor after matches exist, the match view and suggestions mix roles (PAIRS lookup on old matches). Consider locking the role once matched.",
+    "Emails to non-deliverable addresses only log warnings (verified, no crash). Sends to delivered@resend.dev raised no errors."
+  ],
+  "updated_files": ["/app/backend/tests/test_matchmaking.py", "/app/backend/tests/ui_seed_matchmaking.py"],
+  "success_rate": {"backend": "100% (36/36) functional; 1 HIGH perf/availability issue", "frontend": "100% of requested flows; 1 low UI bug + 3 design nits"},
+  "seed_data_creation": "Temporary TEST users (t1-*-<run>, t1ui-inv, t1ui-new) with sessions, payment_transactions (TEST_cs_*) and match profiles were created. They were deleted by id along with their matches, likes, scores, interests, automation_runs (showcase-<match_id>) and the one generated showcase episode. Verified afterwards: 2 profiles, 1 match (Ledgerline×Harbor, status matched), 2 likes, 0 showcase_interest, 0 showcase episodes. Seed data unchanged.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... python -m pytest backend/tests/test_matchmaking.py -v -s. It seeds its own paid TEST users and cleans up at module teardown. The AI showcase test takes about 3-4 min, so run it in the background. Note: module cleanup must happen AFTER the background production finishes, otherwise the episode is orphaned. For UI, use `python backend/tests/ui_seed_matchmaking.py seed|clean` (TEST_ui_inv_tok investor who already said yes to Ledgerline, TEST_ui_new_tok member with no profile). After the TTS fix, re-measure API latency during production (it should be under 1s).",
+  "rca of the issue": "API stall: server._produce_audio -> media.synthesize_episode -> OpenAITextToSpeech.generate_speech (async def) -> litellm.speech() (sync HTTP). Each segment blocks the loop for about 2-3s, with about 40 segments per episode, so the loop is blocked for about 2 min. Reproduce: approve an AI feature, then curl /api/public/on-air (took 48s). Mitigation: run the sync speech call with asyncio.to_thread so the Semaphore(5) concurrency also works."
+}

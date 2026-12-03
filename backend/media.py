@@ -87,7 +87,7 @@ async def synthesize_episode(script: str) -> tuple:
         async with sem:
             for attempt in range(3):
                 try:
-                    return await tts.generate_speech(text=text, model="tts-1-hd", voice=voice)
+                    return await asyncio.to_thread(lambda: asyncio.run(tts.generate_speech(text=text, model="tts-1-hd", voice=voice)))
                 except Exception:
                     if attempt == 2:
                         raise
@@ -141,7 +141,7 @@ async def synthesize_lines(lines: list) -> tuple:
     """lines: [(speaker, text)] -> (mp3_bytes, cues[(start, end, text)])"""
     from emergentintegrations.llm.openai import OpenAITextToSpeech
     tts = OpenAITextToSpeech(api_key=os.environ["EMERGENT_LLM_KEY"])
-    parts = await asyncio.gather(*[tts.generate_speech(text=t, model="tts-1-hd", voice=VOICE_MAP.get(s.upper(), "echo"))
+    parts = await asyncio.gather(*[asyncio.to_thread(lambda t=t, v=VOICE_MAP.get(s.upper(), "echo"): asyncio.run(tts.generate_speech(text=t, model="tts-1-hd", voice=v)))
                                    for s, t in lines])
     return await asyncio.to_thread(_build_cues, parts, lines)
 

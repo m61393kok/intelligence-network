@@ -221,3 +221,10 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - P1: Low-contrast status badges, lock icon on unlocked vault items, green insight border (theme)
 - P1: Async Stripe calls in checkout, membership caching, malformed Range -> 416, OAuth state TTL
 - P2: TikTok/X/LinkedIn auto posting, real lip-sync video hosts, daily autonomous pipeline (cron)
+
+
+## 2026-12-03 Matchmaking + Showcase (Hum Capital style, Match.com mutual-yes)
+- backend/matchmaking.py: profiles (company/investor/customer), rule pre-rank + AI compatibility score (cached), mutual-yes matches with email, feature requests (live slot booking or AI Showcase episode), admin queue, public /showcase with listener follows
+- Frontend: /match (Discover, Matches, My profile, admin Feature queue), public /showcase, landing promo, archive Showcase filter
+- Fixed: TTS no longer blocks the server during audio production; showcase retry can't get stuck; atomic slot booking (unique index)
+- Backlog: enforce match preferences in /match/decide API, unique follow index, hide Follow on own card, mobile match row truncation, showcase empty-state copy, mobile nav Showcase link, N+1 interest counts

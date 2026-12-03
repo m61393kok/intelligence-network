@@ -9,6 +9,7 @@ from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, HttpUrl
 
 import mailer
+from pymongo.errors import DuplicateKeyError
 from server import (api_router, db, User, Episode, require_auth, require_admin, get_access, generate_with_llm,
                     _parse_llm_json, _produce_audio, _claim_run, _finish_run, _email_shell, public_base, NY,
                     make_briefing_clip)
@@ -303,9 +304,13 @@ async def book_slot(match_id: str, req: BookRequest, request: Request, backgroun
         raise HTTPException(400, "This match is not approved for a live recording yet")
     if req.slot not in _slot_options():
         raise HTTPException(400, "That slot is not available")
-    if await db.matches.find_one({"status": "booked", "slot": req.slot}):
+    try:
+        res = await db.matches.update_one({"match_id": match_id, "status": "approved"},
+                                          {"$set": {"status": "booked", "slot": req.slot, "booked_at": _now()}})
+    except DuplicateKeyError:
         raise HTTPException(409, "That slot was just taken, pick another")
-    await db.matches.update_one({"match_id": match_id, "status": "approved"}, {"$set": {"status": "booked", "slot": req.slot, "booked_at": _now()}})
+    if not res.modified_count:
+        raise HTTPException(400, "This match is not approved for a live recording yet")
     view = await _match_view(m)
     when = datetime.fromisoformat(req.slot).strftime("%A %B %d at %I:%M %p ET")
     body = (f"{html_escape(view['company']['name'])} and {html_escape(view['partner']['name'])} are booked to record with "
@@ -325,6 +330,8 @@ async def admin_features(user: User = Depends(require_admin)):
 async def run_showcase(match_id: str, base_url: str):
     run_key = f"showcase-{match_id}"
     if not await _claim_run(run_key):
+        await db.matches.update_one({"match_id": match_id, "status": "producing"},
+                                    {"$set": {"status": "approved", "error": "Episode is already recording or failed too many times"}})
         return
     m = await db.matches.find_one({"match_id": match_id}, {"_id": 0})
     view = await _match_view(m)
@@ -424,3 +431,8 @@ async def toggle_interest(profile_id: str, user: User = Depends(require_auth)):
 @api_router.get("/showcase/mine")
 async def my_interest(user: User = Depends(require_auth)):
     return {"profile_ids": [d["profile_id"] async for d in db.showcase_interest.find({"user_id": user.user_id}, {"_id": 0, "profile_id": 1})]}
+
+
+@api_router.on_event("startup")
+async def _match_indexes():
+    await db.matches.create_index("slot", unique=True, partialFilterExpression={"status": "booked"})
