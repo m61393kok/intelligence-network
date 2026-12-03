@@ -90,7 +90,7 @@ const Landing = () => {
             <span className="font-display text-lg text-white tracking-wide">WSI</span>
           </div>
           <div className="flex items-center gap-5">
-          <a href="/showcase" className="hidden sm:inline text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white transition-colors" data-testid="nav-showcase-link">Showcase</a>
+          <a href="/showcase" className="text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white transition-colors" data-testid="nav-showcase-link">Showcase</a>
           {user ? (
             <Button 
               onClick={() => window.location.href = '/dashboard'}

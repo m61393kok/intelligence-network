@@ -885,6 +885,9 @@ async def stripe_webhook(request: Request):
         raise HTTPException(400, "Invalid signature")
     obj, t = event["data"]["object"], event["type"]
     now = datetime.now(timezone.utc).isoformat()
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and (obj.get("metadata") or {}).get("kind") == "spotlight":
+        await matchmaking.activate_spotlight(obj["id"])
+        return {"status": "ok"}
     if t == "checkout.session.completed":
         await db.payment_transactions.update_one(
             {"session_id": obj["id"], "payment_status": {"$ne": "paid"}},

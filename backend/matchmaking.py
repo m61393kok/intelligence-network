@@ -5,6 +5,9 @@ from datetime import datetime, timezone, timedelta
 from html import escape as html_escape
 from typing import List, Literal, Optional
 
+import asyncio
+
+import stripe
 from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, HttpUrl
 
@@ -221,7 +224,8 @@ async def suggestions(user: User = Depends(_member)):
 async def decide(req: DecideRequest, request: Request, background_tasks: BackgroundTasks, user: User = Depends(_member)):
     me = await _my_profile(user)
     other = await db.match_profiles.find_one({"profile_id": req.profile_id}, {"_id": 0})
-    if not other or other["user_id"] == user.user_id or other["role"] not in PAIRS[me["role"]]:
+    if (not other or other["user_id"] == user.user_id or other["role"] not in PAIRS[me["role"]]
+            or not _wants(me, other["role"]) or not _wants(other, me["role"])):
         raise HTTPException(404, "Profile not found")
     await db.match_likes.update_one({"from_profile": me["profile_id"], "to_profile": other["profile_id"]},
                                     {"$set": {"decision": req.decision, "at": _now()}}, upsert=True)
@@ -266,7 +270,13 @@ async def _match_view(m: dict, user_id: Optional[str] = None) -> dict:
 @api_router.get("/match/matches")
 async def my_matches(user: User = Depends(_member)):
     items = await db.matches.find({"user_ids": user.user_id}, {"_id": 0}).sort("created_at", -1).to_list(100)
-    return {"matches": [await _match_view(m, user.user_id) for m in items]}
+    out = []
+    for m in items:
+        v = await _match_view(m, user.user_id)
+        seen = (m.get("read_at") or {}).get(user.user_id, "")
+        v["unread"] = await db.match_messages.count_documents({"match_id": m["match_id"], "sender_id": {"$ne": user.user_id}, "created_at": {"$gt": seen}})
+        out.append(v)
+    return {"matches": out}
 
 
 @api_router.post("/match/matches/{match_id}/feature")
@@ -407,9 +417,16 @@ async def public_showcase(sector: Optional[str] = None):
     query = {"role": "company", "seeking": "listeners"}
     if sector in SECTORS:
         query["sectors"] = sector
-    items = await db.match_profiles.find(query, PUBLIC_FIELDS).sort("updated_at", -1).limit(60).to_list(60)
+    now = _now()
+    proj = {**PUBLIC_FIELDS, "spotlight_until": 1}
+    items = await db.match_profiles.find({**query, "spotlight_until": {"$gt": now}}, proj).sort("spotlight_until", 1).to_list(20)
+    items += await db.match_profiles.find({**query, "profile_id": {"$nin": [p["profile_id"] for p in items]}}, proj).sort("updated_at", -1).limit(60).to_list(60)
+    counts = {c["_id"]: c["n"] async for c in db.showcase_interest.aggregate([
+        {"$match": {"profile_id": {"$in": [p["profile_id"] for p in items]}}}, {"$group": {"_id": "$profile_id", "n": {"$sum": 1}}}])}
     for p in items:
-        p["interest"] = await db.showcase_interest.count_documents({"profile_id": p["profile_id"]})
+        p["interest"] = counts.get(p["profile_id"], 0)
+        until = p.pop("spotlight_until", None)
+        p["spotlight"] = bool(until and until > now)
     return {"companies": items, "sectors": SECTORS}
 
 
@@ -423,7 +440,10 @@ async def toggle_interest(profile_id: str, user: User = Depends(require_auth)):
         await db.showcase_interest.delete_one(key)
         interested = False
     else:
-        await db.showcase_interest.insert_one({**key, "first_name": (user.name or "Listener").split()[0][:30], "at": _now()})
+        try:
+            await db.showcase_interest.insert_one({**key, "first_name": (user.name or "Listener").split()[0][:30], "at": _now()})
+        except DuplicateKeyError:
+            pass
         interested = True
     return {"interested": interested, "interest": await db.showcase_interest.count_documents({"profile_id": profile_id})}
 
@@ -436,3 +456,117 @@ async def my_interest(user: User = Depends(require_auth)):
 @api_router.on_event("startup")
 async def _match_indexes():
     await db.matches.create_index("slot", unique=True, partialFilterExpression={"status": "booked"})
+    await db.showcase_interest.create_index([("profile_id", 1), ("user_id", 1)], unique=True)
+    await db.spotlight_payments.create_index("session_id", unique=True)
+    await db.match_messages.create_index([("match_id", 1), ("created_at", 1)])
+
+
+# ---- Paid Spotlight ----
+
+SPOTLIGHT_PLANS = {"week": {"days": 7, "amount": 29999, "label": "7-day Spotlight"},
+                   "month": {"days": 30, "amount": 49999, "label": "30-day Spotlight"}}
+
+
+class SpotlightRequest(BaseModel):
+    plan: Literal["week", "month"]
+    origin_url: HttpUrl
+
+
+@api_router.get("/spotlight/plans")
+async def spotlight_plans():
+    return {k: {"days": v["days"], "amount": v["amount"] / 100, "label": v["label"]} for k, v in SPOTLIGHT_PLANS.items()}
+
+
+@api_router.post("/spotlight/checkout")
+async def spotlight_checkout(req: SpotlightRequest, user: User = Depends(_member)):
+    me = await _my_profile(user)
+    if me["role"] != "company" or "listeners" not in me.get("seeking", []):
+        raise HTTPException(400, "Turn on 'Podcast listeners' in your company profile to buy a Spotlight")
+    plan = SPOTLIGHT_PLANS[req.plan]
+    origin = str(req.origin_url).rstrip("/")
+    kwargs = dict(
+        mode="payment",
+        line_items=[{"quantity": 1, "price_data": {"currency": "usd", "unit_amount": plan["amount"],
+                     "product_data": {"name": f"Showcase {plan['label']}: {me['name']}"[:120], "tax_code": "txcd_10302000"}}}],
+        success_url=f"{origin}/match?spotlight_session={{CHECKOUT_SESSION_ID}}",
+        cancel_url=f"{origin}/match?spotlight=cancelled",
+        customer_email=user.email,
+        metadata={"kind": "spotlight", "user_id": user.user_id, "profile_id": me["profile_id"], "plan": req.plan},
+    )
+    try:
+        session = await asyncio.to_thread(lambda: stripe.checkout.Session.create(**kwargs, managed_payments={"enabled": True}))
+    except stripe.error.InvalidRequestError as e:
+        msg = (e.user_message or str(e)).lower()
+        if "managed" not in msg and "ineligible" not in msg:
+            raise
+        session = await asyncio.to_thread(lambda: stripe.checkout.Session.create(**kwargs, automatic_tax={"enabled": True},
+                                                                                 billing_address_collection="required"))
+    await db.spotlight_payments.insert_one({"session_id": session.id, "user_id": user.user_id, "profile_id": me["profile_id"],
+                                            "plan": req.plan, "amount": plan["amount"] / 100, "currency": "usd",
+                                            "payment_status": "pending", "activated": False, "created_at": _now()})
+    return {"checkout_url": session.url, "session_id": session.id}
+
+
+async def activate_spotlight(session_id: str) -> dict:
+    rec = await db.spotlight_payments.find_one({"session_id": session_id}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "Payment not found")
+    if rec["activated"]:
+        return rec
+    s = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id)
+    if s.payment_status != "paid":
+        status = "expired" if s.status == "expired" else "pending"
+        await db.spotlight_payments.update_one({"session_id": session_id}, {"$set": {"payment_status": status}})
+        return {**rec, "payment_status": status}
+    claimed = await db.spotlight_payments.find_one_and_update({"session_id": session_id, "activated": False},
+                                                              {"$set": {"activated": True, "payment_status": "paid", "paid_at": _now()}})
+    if claimed:
+        prof = await db.match_profiles.find_one({"profile_id": rec["profile_id"]}, {"_id": 0, "spotlight_until": 1})
+        base = max(datetime.now(timezone.utc), datetime.fromisoformat(prof["spotlight_until"])) if prof and prof.get("spotlight_until") else datetime.now(timezone.utc)
+        until = (base + timedelta(days=SPOTLIGHT_PLANS[rec["plan"]]["days"])).isoformat()
+        await db.match_profiles.update_one({"profile_id": rec["profile_id"]}, {"$set": {"spotlight_until": until}})
+        await db.spotlight_payments.update_one({"session_id": session_id}, {"$set": {"spotlight_until": until}})
+    return await db.spotlight_payments.find_one({"session_id": session_id}, {"_id": 0})
+
+
+@api_router.get("/spotlight/status/{session_id}")
+async def spotlight_status(session_id: str, user: User = Depends(require_auth)):
+    rec = await db.spotlight_payments.find_one({"session_id": session_id, "user_id": user.user_id}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "Payment not found")
+    rec = await activate_spotlight(session_id)
+    return {"payment_status": rec["payment_status"], "spotlight_until": rec.get("spotlight_until")}
+
+
+# ---- In-app messaging between matched parties ----
+
+class MessageRequest(BaseModel):
+    body: str = Field(..., min_length=1, max_length=1000)
+
+
+@api_router.get("/match/matches/{match_id}/messages")
+async def list_messages(match_id: str, user: User = Depends(_member)):
+    await _get_match(match_id, user)
+    items = await db.match_messages.find({"match_id": match_id}, {"_id": 0}).sort("created_at", 1).to_list(500)
+    await db.matches.update_one({"match_id": match_id}, {"$set": {f"read_at.{user.user_id}": _now()}})
+    for m in items:
+        m["mine"] = m.pop("sender_id") == user.user_id
+    return {"messages": items}
+
+
+@api_router.post("/match/matches/{match_id}/messages")
+async def send_message(match_id: str, req: MessageRequest, user: User = Depends(_member)):
+    await _get_match(match_id, user)
+    body = req.body.strip()
+    if not body:
+        raise HTTPException(400, "Message is empty")
+    minute_ago = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    if await db.match_messages.count_documents({"match_id": match_id, "sender_id": user.user_id, "created_at": {"$gt": minute_ago}}) >= 20:
+        raise HTTPException(429, "Slow down — too many messages in a minute")
+    msg = {"message_id": str(uuid.uuid4()), "match_id": match_id, "sender_id": user.user_id,
+           "sender_name": (user.name or "Member").split()[0][:30], "body": body, "created_at": _now()}
+    await db.match_messages.insert_one(msg)
+    await db.matches.update_one({"match_id": match_id}, {"$set": {f"read_at.{user.user_id}": msg["created_at"], "last_message_at": msg["created_at"]}})
+    msg.pop("_id", None)
+    msg.pop("sender_id")
+    return {**msg, "mine": True}

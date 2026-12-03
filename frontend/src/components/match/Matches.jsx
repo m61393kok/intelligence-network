@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Bot, Mail, Mic, Play } from 'lucide-react';
+import { Bot, Mail, MessageSquare, Mic, Play } from 'lucide-react';
+import { Chat } from './Chat';
 import { Textarea } from '../ui/textarea';
 import { call, amountLine, ROLE_LABEL, STATUS_LABEL } from './api';
 
@@ -58,17 +59,27 @@ const SlotPicker = ({ m, slots, onDone }) => {
 
 const MatchRow = ({ m, slots, reload }) => {
   const [open, setOpen] = useState(false);
+  const [chat, setChat] = useState(false);
+  const [unread, setUnread] = useState(m.unread || 0);
+  const markRead = React.useCallback(() => setUnread(0), []);
   return (
     <div className="border border-white/15 p-5" data-testid={`match-row-${m.match_id}`}>
-      <div className="flex flex-wrap items-center gap-4">
-        <span className="font-mono text-2xl font-bold w-16" data-testid="match-score">{m.score}%</span>
-        <div className="flex-1 grid sm:grid-cols-2 gap-4 min-w-0"><Party p={m.company} /><Party p={m.partner} /></div>
-        <span className={`text-[10px] uppercase tracking-[0.2em] px-2 py-1 ${m.status === 'episode_live' || m.status === 'booked' ? 'bg-white text-black' : 'border border-white/30 text-zinc-300'}`} data-testid="match-status">{STATUS_LABEL[m.status]}</span>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+        <div className="flex items-center justify-between sm:contents">
+          <span className="font-mono text-2xl font-bold sm:w-16 sm:order-1" data-testid="match-score">{m.score}%</span>
+          <span className={`sm:order-3 text-[10px] uppercase tracking-[0.2em] px-2 py-1 ${m.status === 'episode_live' || m.status === 'booked' ? 'bg-white text-black' : 'border border-white/30 text-zinc-300'}`} data-testid="match-status">{STATUS_LABEL[m.status]}</span>
+        </div>
+        <div className="sm:order-2 flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4 min-w-0"><Party p={m.company} /><Party p={m.partner} /></div>
       </div>
       {m.contact_email && <a href={`mailto:${m.contact_email}`} className="mt-3 flex w-fit items-center gap-2 text-xs text-zinc-400 hover:text-white" data-testid="match-contact"><Mail className="w-3.5 h-3.5" />{m.contact_email}</a>}
       {m.status === 'booked' && <p className="mt-3 text-sm font-mono" data-testid="match-slot">Recording {fmtSlot(m.slot)}</p>}
       {m.status === 'episode_live' && <Link to={`/episode/${m.episode_id}`} className="mt-3 inline-flex items-center gap-2 text-sm underline" data-testid="match-episode-link"><Play className="w-4 h-4" />Play your Showcase episode</Link>}
       {m.error && <p className="mt-3 text-xs text-zinc-400">{m.error}</p>}
+      <button onClick={() => setChat(!chat)} data-testid="match-chat-toggle" className="mt-4 flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white">
+        <MessageSquare className="w-4 h-4" />{chat ? 'Hide messages' : 'Messages'}
+        {unread > 0 && !chat && <span className="bg-white text-black font-mono text-[10px] px-1.5" data-testid="match-unread">{unread}</span>}
+      </button>
+      {chat && <Chat matchId={m.match_id} onRead={markRead} />}
       {['matched', 'declined'].includes(m.status) && (open ? <FeatureForm m={m} onDone={reload} /> : (
         <button onClick={() => setOpen(true)} data-testid="match-feature-btn" className="mt-4 block border border-white/40 px-5 h-10 text-[11px] uppercase tracking-[0.25em] hover:bg-white hover:text-black transition-colors">Get featured on the podcast</button>
       ))}

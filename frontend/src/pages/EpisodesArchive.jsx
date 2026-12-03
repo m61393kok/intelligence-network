@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { EpisodeCard } from '../components/LatestEpisodes';
 
@@ -7,8 +7,16 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const PAGE = 24;
 const FILTERS = [['all', 'All'], ['briefing', 'Briefings'], ['weekly_wrap', 'Weekly Wraps'], ['showcase', 'Showcase']];
 
+const EMPTY = {
+  all: 'No episodes yet — the next briefing airs at 8:30 AM ET.',
+  briefing: 'No briefings yet — the next one airs at 8:30 AM ET.',
+  weekly_wrap: 'No Weekly Wraps yet — the next one airs Friday after the close.',
+  showcase: 'No Showcase episodes yet — matched companies are featured here once approved.',
+};
+
 export default function EpisodesArchive() {
-  const [kind, setKind] = useState('all');
+  const [params] = useSearchParams();
+  const [kind, setKind] = useState(FILTERS.some(([k]) => k === params.get('kind')) ? params.get('kind') : 'all');
   const [items, setItems] = useState([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -44,7 +52,7 @@ export default function EpisodesArchive() {
         </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-8">{items.map((e, i) => <EpisodeCard key={e.episode_id} e={e} i={i % PAGE} />)}</div>
         {loading && <Loader2 className="w-6 h-6 animate-spin mx-auto mt-10 text-white" />}
-        {!loading && !items.length && <p className="text-zinc-500 mt-10" data-testid="archive-empty">No episodes yet — the next briefing airs at 8:30 AM ET.</p>}
+        {!loading && !items.length && <p className="text-zinc-500 mt-10" data-testid="archive-empty">{EMPTY[kind]}</p>}
         {!loading && items.length < total && (
           <button onClick={() => load(items.length, false)} data-testid="archive-load-more"
             className="block mx-auto mt-10 border border-white/30 px-6 py-3 text-[11px] uppercase tracking-[0.25em] hover:bg-white hover:text-black transition-colors">Load more</button>

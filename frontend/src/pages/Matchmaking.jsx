@@ -7,6 +7,7 @@ import { ProfileForm } from '../components/match/ProfileForm';
 import { Discover } from '../components/match/Discover';
 import { Matches } from '../components/match/Matches';
 import { AdminFeatures } from '../components/match/AdminFeatures';
+import { Spotlight } from '../components/match/Spotlight';
 
 const Locked = () => (
   <div className="border border-white/15 p-10 max-w-2xl" data-testid="match-locked">
@@ -35,7 +36,9 @@ export default function Matchmaking() {
     }).catch(() => setMe({ has_access: false }));
   }, [loadMatches]);
 
-  const tabs = [['discover', 'Discover'], ['matches', `Matches${matches.length ? ` (${matches.length})` : ''}`], ['profile', 'My profile']];
+  const onSpotlight = useCallback((until) => setMe((m) => ({ ...m, profile: { ...m.profile, spotlight_until: until } })), []);
+  const unread = matches.reduce((n, m) => n + (m.unread || 0), 0);
+  const tabs = [['discover', 'Discover'], ['matches', `Matches${matches.length ? ` (${matches.length})` : ''}${unread ? ` · ${unread} new` : ''}`], ['profile', 'My profile']];
   if (me?.is_admin) tabs.push(['admin', 'Feature queue']);
 
   return (
@@ -53,6 +56,7 @@ export default function Matchmaking() {
               ))}
               {me.profile?.role === 'company' && <span className="ml-auto self-center font-mono text-xs text-zinc-500" data-testid="listener-interest">{me.listener_interest} listeners following</span>}
             </div>
+            {me.profile?.role === 'company' && tab !== 'admin' && <Spotlight profile={me.profile} onActivated={onSpotlight} />}
             {tab === 'profile' && <ProfileForm profile={me.profile} options={options} onSaved={(p) => { setMe({ ...me, profile: p }); setTab('discover'); loadMatches(); }} />}
             {tab === 'discover' && me.profile && <Discover onMatched={loadMatches} />}
             {tab === 'matches' && <Matches matches={matches} slots={slots} reload={loadMatches} />}
