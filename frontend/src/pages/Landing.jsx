@@ -169,8 +169,9 @@ const Landing = () => {
                 transition={{ duration: 0.6, delay: 0.2 }}
                 className="font-body text-base lg:text-lg text-zinc-400 mb-10 max-w-xl leading-relaxed"
               >
-                The autonomous AI podcast engine for elite listeners. 
-                Generate scripts, viral clips, and premium content—24/7.
+                The autonomous AI podcast engine for elite listeners.
+                Generate scripts, viral clips, and premium content—24/7, with Wall Street Terminal Market Intelligence.
+                <span className="block mt-3 text-white font-headline uppercase tracking-[0.2em] text-sm" data-testid="hero-tagline">Where High Tech Meets High Touch.</span>
               </motion.p>
 
               {/* CTA Buttons */}
@@ -226,7 +227,7 @@ const Landing = () => {
                   <div className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-full ${isPlaying ? 'bg-white animate-pulse' : 'bg-zinc-600'}`}></div>
                     <span className="font-mono text-xs text-zinc-400 uppercase">
-                      {isPlaying ? 'Live Preview' : 'Demo Available'}
+                      {isPlaying ? 'Live Preview' : 'The autonomous AI podcast engine members'}
                     </span>
                   </div>
                   <Button
