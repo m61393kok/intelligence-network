@@ -107,6 +107,29 @@ const YouTubeCard = ({ yt, onConnect, onDisconnect }) => (
   </Card>
 );
 
+const ClipRefreshCard = () => {
+  const [st, setSt] = React.useState(null);
+  const load = React.useCallback(() => fetch(`${API}/clips/refresh-status`, { credentials: 'include' }).then((r) => r.json()).then(setSt).catch(() => {}), []);
+  React.useEffect(() => { load(); const t = setInterval(load, 10000); return () => clearInterval(t); }, [load]);
+  const start = async () => {
+    const r = await post(`${API}/clips/refresh-all`);
+    const d = await r.json();
+    if (!r.ok) { toast.error(d.detail || 'Could not start'); return; }
+    toast.success(d.queued ? `Re-cutting ${d.queued} clip(s) with the new artwork` : 'No clips to refresh');
+    load();
+  };
+  return (
+    <Card className="bg-card border-white/10" data-testid="clip-refresh-card">
+      <CardHeader><SectionTitle icon={Clock}>Refresh clips</SectionTitle></CardHeader>
+      <CardContent className="space-y-3 text-sm">
+        <p className="text-zinc-400">Re-cut every vertical clip so it carries the current Wall Street Terminal artwork.</p>
+        {st && <p className="font-mono text-xs text-zinc-500" data-testid="clip-refresh-status">{st.running ? `Working… ${st.processing} left · ` : ''}{st.ready} clip(s) ready</p>}
+        <Button data-testid="clip-refresh-btn" onClick={start} disabled={st?.running} className="rounded-none bg-white text-black hover:bg-zinc-200 text-xs uppercase tracking-[0.2em]">{st?.running ? 'Refreshing…' : 'Re-cut all clips'}</Button>
+      </CardContent>
+    </Card>
+  );
+};
+
 const QueueItem = ({ item, title, idx }) => (
   <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: idx * 0.05 }}
     className="p-3 bg-black border border-white/5 space-y-2" data-testid={`queue-item-${item.publish_id}`}>
@@ -244,6 +267,7 @@ const Publishing = () => {
         <div className="space-y-6">
           <FeedCard feed={feed} />
           {isAdmin && <YouTubeCard yt={yt} onConnect={connectYt} onDisconnect={disconnectYt} />}
+          {isAdmin && <ClipRefreshCard />}
           <Card className="bg-card border-white/10">
             <CardHeader><SectionTitle icon={Clock}>Publishing activity</SectionTitle></CardHeader>
             <CardContent className="space-y-3" data-testid="publish-queue">

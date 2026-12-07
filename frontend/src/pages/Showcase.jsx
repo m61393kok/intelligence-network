@@ -34,7 +34,7 @@ export default function Showcase() {
   const [mine, setMine] = useState([]);
   const [ownId, setOwnId] = useState(null);
 
-  useEffect(() => { document.title = 'Showcase | THE WALL STREET INTELLIGENCE'; }, []);
+  useEffect(() => { document.title = 'Showcase | WALL STREET TERMINAL'; }, []);
   useEffect(() => { call(`/public/showcase${sector ? `?sector=${encodeURIComponent(sector)}` : ''}`).then(setData).catch(() => setData({ companies: [], sectors: [] })); }, [sector]);
   useEffect(() => {
     if (!user) return;
@@ -54,7 +54,7 @@ export default function Showcase() {
   return (
     <div className="min-h-screen bg-black text-white" data-testid="showcase-page">
       <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
-        <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="showcase-home-link">The Wall Street Intelligence</Link>
+        <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="showcase-home-link">Wall Street Terminal</Link>
         <Link to={user ? '/match' : '/membership'} onClick={(e) => { if (!user) { e.preventDefault(); login(); } }} data-testid="showcase-join-link"
           className="text-[11px] uppercase tracking-[0.25em] bg-white text-black px-4 py-2 hover:bg-zinc-200 transition-colors">List your company</Link>
       </header>

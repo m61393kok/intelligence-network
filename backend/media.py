@@ -179,7 +179,7 @@ def render_vertical_clip(mp3_bytes: bytes, cues: list, hook: str, out_path: str)
     """1080x1920 MP4: brand header, cover art, big 3-word captions synced to the audio."""
     esc = lambda s: s.replace("\\", "").replace("{", "(").replace("}", ")").replace("\n", " ")
     end = cues[-1][1] if cues else 30
-    events = [f"Dialogue: 0,{_ass_time(0)},{_ass_time(end)},Brand,,0,0,0,,THE WALL STREET INTELLIGENCE",
+    events = [f"Dialogue: 0,{_ass_time(0)},{_ass_time(end)},Brand,,0,0,0,,WALL STREET TERMINAL",
               f"Dialogue: 0,{_ass_time(0)},{_ass_time(end)},Hook,,0,0,0,,{esc(hook.upper())}"]
     events += [f"Dialogue: 1,{_ass_time(s)},{_ass_time(e)},Caption,,0,0,0,,{esc(t.upper())}" for s, e, t in cues]
     ass = f"""[Script Info]

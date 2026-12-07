@@ -248,3 +248,25 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Showcase episodes get vertical clips (download/share X, LinkedIn, Facebook; YouTube Short link when OAuth connected); clip runs even if email fails
 - /match polls matches every 15s for unread badges
 - Backlog from code review (unverified): stuck producing/processing after restart, clip retry button for admin, refunds not deducted from spotlight revenue, YouTube OAuth keys still invalid
+
+## 2026-12-07 Rename + recovery
+- Brand renamed to WALL STREET TERMINAL (frontend, emails, RSS PODCAST_TITLE, LLM prompts, page title). Stripe plan names still "WSI Insider/Inner Circle"; podcast cover art image still shows old name
+- Startup recovery: matches producing->approved, showcase runs running->failed, clips processing->failed; admin Retry clip button
+- Redeploy queued; YouTube keys re-requested (still invalid since Dec 1)
+
+## 2026-12-07 Artwork, plan rename, spotlight refunds
+- New 3000x3000 WST cover (backend/assets/cover.jpg; old kept as cover_old_wsi.jpg), shown on episode pages and used for feed + new clips
+- Plans renamed WST Insider / WST Inner Circle; Stripe product names synced on backend startup (_sync_plan_names)
+- Admin Spotlight refund: POST /api/spotlight/admin/refund/{session_id} (Stripe refund, revenue excludes refunded, spotlight time removed); charge.refunded webhook handled
+
+## 2026-12-07 Clip refresh, share previews, refund emails
+- Admin Publishing "Refresh clips" card: POST /api/clips/refresh-all, GET /api/clips/refresh-status (sequential re-cut with new artwork)
+- Share previews: GET /api/share/episode/{id} returns OG/Twitter meta (title, summary, cover) then redirects to /episode/{id}; share buttons use it
+- Spotlight refund email to company (amount + new end date or ended)
+- YouTube keys requested again
+
+## 2026-12-07 News network + Spotlight receipts
+- markets.FEED_CATALOG: 41 RSS outlets in 5 categories (Wires & Papers, Markets Media, Blogs & Analysis, TV & Video via YouTube channel RSS, AI & Tech) + Finnhub; Google News site: feeds for Reuters/AP/Barrons/CNN/Motley Fool/Anthropic/VentureBeat
+- /api/markets/news?category=; briefings/topics/weekly wrap use category "markets" (excludes TV & AI)
+- Markets page: category tabs + outlet dropdown + Video badge
+- Spotlight receipt email on activation (status poll or webhook)

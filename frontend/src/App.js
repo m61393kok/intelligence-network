@@ -109,7 +109,7 @@ const AuthCallback = () => {
           if (response.ok) {
             const userData = await response.json();
             setUser(userData);
-            toast.success('Welcome to THE WALL STREET INTELLIGENCE');
+            toast.success('Welcome to WALL STREET TERMINAL');
             const next = sessionStorage.getItem('post_login_redirect');
             sessionStorage.removeItem('post_login_redirect');
             const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';

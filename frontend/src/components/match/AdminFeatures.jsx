@@ -10,6 +10,9 @@ export const AdminFeatures = () => {
   const act = async (id, action) => {
     try { await call(`/match/admin/features/${id}/${action}`, 'POST'); toast.success(action === 'approve' ? 'Approved — both parties notified' : 'Declined'); load(); } catch (e) { toast.error(e.message); }
   };
+  const retryClip = async (m) => {
+    try { await call(`/briefings/${m.episode_id}/clip`, 'POST'); toast.success('Cutting a new clip — this takes a few minutes'); load(); } catch (e) { toast.error(e.message); }
+  };
   if (!items) return <Loader2 className="w-5 h-5 animate-spin" />;
   return (
     <div className="space-y-3" data-testid="admin-features">
@@ -21,6 +24,12 @@ export const AdminFeatures = () => {
             <p className="text-xs text-zinc-500 mt-1">{m.format === 'ai' ? 'AI hosts episode' : 'Live guest slot'}{m.note ? ` · “${m.note}”` : ''}</p>
           </div>
           <span className="text-[10px] uppercase tracking-[0.2em] border border-white/30 px-2 py-1">{STATUS_LABEL[m.status]}</span>
+          {m.status === 'episode_live' && m.clip_status !== 'ready' && (
+            m.clip_status === 'processing'
+              ? <span className="text-xs text-zinc-400 flex items-center gap-2" data-testid={`admin-clip-processing-${m.match_id}`}><Loader2 className="w-3.5 h-3.5 animate-spin" />Cutting clip…</span>
+              : <button onClick={() => retryClip(m)} data-testid={`admin-retry-clip-${m.match_id}`} className="bg-white text-black px-4 h-9 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-zinc-200">Retry clip</button>
+          )}
+          {m.status === 'episode_live' && m.clip_status === 'ready' && <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-400" data-testid={`admin-clip-ready-${m.match_id}`}>Clip ready</span>}
           {(m.status === 'feature_requested' || (m.status === 'approved' && m.format === 'ai')) && (
             <>
               <button onClick={() => act(m.match_id, 'approve')} data-testid={`admin-approve-${m.match_id}`} className="bg-white text-black px-4 h-9 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-zinc-200">{m.status === 'approved' ? 'Retry episode' : 'Approve'}</button>

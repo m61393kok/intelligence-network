@@ -88,7 +88,7 @@ const Landing = () => {
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Radio className="w-6 h-6 text-white" />
-            <span className="font-display text-lg text-white tracking-wide">WSI</span>
+            <span className="font-display text-lg text-white tracking-wide">WST</span>
           </div>
           <div className="flex items-center gap-5">
           <a href="/showcase" className="text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white transition-colors" data-testid="nav-showcase-link">Showcase</a>
@@ -454,7 +454,7 @@ const Landing = () => {
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <Radio className="w-5 h-5 text-white" />
-            <span className="font-display text-sm text-zinc-400">THE WALL STREET INTELLIGENCE</span>
+            <span className="font-display text-sm text-zinc-400">WALL STREET TERMINAL</span>
           </div>
           <p className="font-headline text-xs uppercase tracking-[0.25em] text-white" data-testid="footer-tagline">Where High Tech Meets High Touch.</p>
           <p className="font-mono text-xs text-zinc-600">© 2026 All rights reserved</p>

@@ -9,7 +9,7 @@ stripe.api_key = os.environ.get("STRIPE_SECRET_KEY") or "sk_test_emergent"
 CATALOG = [
     {
         "emergent_product_id": "wsi_insider",
-        "name": "WSI Insider",
+        "name": "WST Insider",
         "tax_code": "txcd_10302000",
         "prices": [
             {"lookup_key": "insider_monthly", "amount": 1900, "currency": "usd", "interval": "month"},
@@ -18,7 +18,7 @@ CATALOG = [
     },
     {
         "emergent_product_id": "wsi_inner_circle",
-        "name": "WSI Inner Circle",
+        "name": "WST Inner Circle",
         "tax_code": "txcd_10302000",
         "prices": [
             {"lookup_key": "inner_circle_monthly", "amount": 4900, "currency": "usd", "interval": "month"},

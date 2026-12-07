@@ -10,8 +10,8 @@ const KIND = { briefing: 'Market Open Briefing', weekly_wrap: 'Weekly Wrap', sho
 const mins = (s) => (s ? `${Math.max(1, Math.round(s / 60))} min` : '');
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '');
 
-const ShareBar = ({ title }) => {
-  const url = window.location.href;
+const ShareBar = ({ title, id }) => {
+  const url = `${API}/share/episode/${id}`;
   const enc = encodeURIComponent;
   const btn = 'inline-flex items-center gap-2 border border-white/30 px-3 py-2 text-[11px] uppercase tracking-[0.2em] text-white hover:bg-white hover:text-black transition-colors';
   return (
@@ -56,14 +56,14 @@ export default function EpisodePage() {
     window.scrollTo(0, 0);
     fetch(`${API}/public/episodes/${episodeId}`).then((r) => (r.ok ? r.json() : null)).then(setEp).catch(() => setEp(null));
   }, [episodeId]);
-  useEffect(() => { if (ep?.title) document.title = `${ep.title} | THE WALL STREET INTELLIGENCE`; }, [ep]);
+  useEffect(() => { if (ep?.title) document.title = `${ep.title} | WALL STREET TERMINAL`; }, [ep]);
 
   return (
     <div className="min-h-screen bg-black text-white relative overflow-hidden" data-testid="episode-page">
       <div className="absolute inset-x-0 top-0 h-[520px] opacity-30" style={{ backgroundImage: `url(${FACADE})`, backgroundSize: 'cover', backgroundPosition: 'center 35%', filter: 'grayscale(100%)' }} />
       <div className="absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-black/40 via-black/80 to-black" />
       <header className="relative z-10 max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
-        <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="episode-home-link">The Wall Street Intelligence</Link>
+        <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="episode-home-link">Wall Street Terminal</Link>
         <Link to="/" className="text-[11px] uppercase tracking-[0.25em] bg-white text-black px-4 py-2 hover:bg-zinc-200 transition-colors" data-testid="episode-cta-top">Get full access</Link>
       </header>
       <main className="relative z-10 max-w-5xl mx-auto px-6 pt-16 pb-24">
@@ -85,11 +85,14 @@ export default function EpisodePage() {
             {ep.summary && <p className="text-zinc-300 text-base md:text-lg mt-6 max-w-2xl" data-testid="episode-summary">{ep.summary}</p>}
             <div className="mt-10 grid lg:grid-cols-[1fr_auto] gap-10 items-start">
               <div className="space-y-6 min-w-0">
-                <div className="border border-white/20 bg-black/60 backdrop-blur p-5">
+                <div className="border border-white/20 bg-black/60 backdrop-blur p-5 flex gap-5 items-center">
+                  <img src={`${API}/podcast/cover.jpg`} alt="Wall Street Terminal AI Podcast artwork" className="w-20 h-20 sm:w-24 sm:h-24 shrink-0 border border-white/10" data-testid="episode-artwork" />
+                  <div className="flex-1 min-w-0">
                   <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-3">Hosted by Alex Mercer & Sophie Kade</p>
                   <audio controls preload="metadata" className="w-full" data-testid="episode-audio" src={`${API}/media/episodes/${ep.episode_id}.mp3`} />
+                  </div>
                 </div>
-                <ShareBar title={ep.title} />
+                <ShareBar title={ep.title} id={ep.episode_id} />
                 {ep.listener_questions?.length > 0 && (
                   <div className="border border-white/10 p-5" data-testid="episode-listener-questions">
                     <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-3 flex items-center gap-2"><MessageSquare className="w-3.5 h-3.5" /> Listener questions answered</p>

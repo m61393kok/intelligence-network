@@ -11,13 +11,13 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const TIERS = [
   {
     tier: 'insider',
-    name: 'WSI Insider',
+    name: 'WST Insider',
     tagline: 'For operators who want the edge',
     perks: ['Full Premium Vault deep dives', 'Strategic frameworks & playbooks', 'Ad-free long-form episodes', 'Weekly market intelligence brief'],
   },
   {
     tier: 'inner_circle',
-    name: 'WSI Inner Circle',
+    name: 'WST Inner Circle',
     tagline: 'For founders, investors & strategists',
     perks: ['Everything in Insider', 'Early access to every episode', 'Private investor-grade dossiers', 'Priority topic requests'],
   },

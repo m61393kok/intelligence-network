@@ -49,25 +49,40 @@ const Movers = ({ title, icon, list, onOpen, testId }) => (
   </Card>
 );
 
+const CATEGORIES = ['all', 'Wires & Papers', 'Markets Media', 'Blogs & Analysis', 'TV & Video', 'AI & Tech'];
+const tid = (s) => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+
 const NewsStream = () => {
+  const [category, setCategory] = useState('all');
   const [source, setSource] = useState('all');
-  const [news, setNews] = useState({ items: [], sources: [] });
+  const [news, setNews] = useState({ items: [], catalog: {} });
   useEffect(() => {
-    const load = () => fetch(`${API}/markets/news?source=${encodeURIComponent(source)}`, opts).then((r) => r.json()).then(setNews).catch(() => {});
+    const q = `source=${encodeURIComponent(source)}&category=${encodeURIComponent(category)}&limit=80`;
+    const load = () => fetch(`${API}/markets/news?${q}`, opts).then((r) => r.json()).then(setNews).catch(() => {});
     load();
     const t = setInterval(load, 120000);
     return () => clearInterval(t);
-  }, [source]);
-  const sources = ['all', ...news.sources.filter((s) => s !== 'Finnhub' || news.finnhub_configured)];
+  }, [source, category]);
+  const outlets = category === 'all' ? Object.values(news.catalog || {}).flat() : (news.catalog || {})[category] || [];
+  const pickCategory = (c) => { setCategory(c); setSource('all'); };
   return (
     <Card className="bg-card border-white/10 min-w-0" data-testid="news-stream">
       <CardHeader className="pb-2 space-y-3">
-        <Title icon={Newspaper}>Live financial news</Title>
-        <Tabs value={source} onValueChange={setSource}>
+        <div className="flex items-center justify-between gap-3">
+          <Title icon={Newspaper}>Live financial news</Title>
+          <span className="font-mono text-[10px] text-zinc-500" data-testid="news-outlet-count">{Object.values(news.catalog || {}).flat().length + (news.finnhub_configured ? 1 : 0)} sources</span>
+        </div>
+        <Tabs value={category} onValueChange={pickCategory}>
           <TabsList className="bg-black border border-white/10 flex-wrap h-auto">
-            {sources.map((s) => <TabsTrigger key={s} value={s} data-testid={`news-source-${s.replace(/\s+/g, '-').toLowerCase()}`} className="text-xs">{s === 'all' ? 'All' : s}</TabsTrigger>)}
+            {CATEGORIES.map((c) => <TabsTrigger key={c} value={c} data-testid={`news-category-${tid(c)}`} className="text-xs">{c === 'all' ? 'All' : c}</TabsTrigger>)}
           </TabsList>
         </Tabs>
+        <select value={source} onChange={(e) => setSource(e.target.value)} data-testid="news-source-select"
+          className="w-full bg-black border border-white/10 text-white text-xs h-9 px-2 font-mono">
+          <option value="all">All {category === 'all' ? 'outlets' : category}</option>
+          {category === 'all' && news.finnhub_configured && <option value="Finnhub">Finnhub</option>}
+          {outlets.map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
       </CardHeader>
       <CardContent className="max-h-[720px] overflow-y-auto">
         {news.items.length ? news.items.map((n, i) => <NewsRow key={n.id || i} item={n} testId={`news-item-${i}`} />) : <p className="text-xs text-zinc-500 py-6">Loading headlines…</p>}

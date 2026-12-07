@@ -16,6 +16,7 @@ export const NewsRow = ({ item, testId }) => (
     className="block py-3 border-b border-white/5 group hover:bg-white/[0.03] transition-colors px-1">
     <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-zinc-500 mb-1">
       <span className="text-zinc-300">{item.source}</span><span>·</span><span>{timeAgo(item.datetime)}</span>
+      {item.category === 'TV & Video' && <span className="border border-white/30 text-white px-1">Video</span>}
     </div>
     <p className="text-sm text-white leading-snug group-hover:underline underline-offset-4">{item.headline}</p>
   </a>

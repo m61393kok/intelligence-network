@@ -36,11 +36,64 @@ SECTOR_SYMBOLS = {s for s, _ in SECTORS}
 DEFAULT_WATCHLIST = ["AAPL", "NVDA", "MSFT", "JPM", "GS", "TSLA"]
 MAX_WATCHLIST = 12
 
-RSS_FEEDS = {
-    "CNBC": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
-    "MarketWatch": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
-    "Yahoo Finance": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC,%5EDJI&region=US&lang=en-US",
+GN = "https://news.google.com/rss/search?q=site:{}&hl=en-US&gl=US&ceid=US:en"
+YT = "https://www.youtube.com/feeds/videos.xml?channel_id="
+FEED_CATALOG = {
+    "Wires & Papers": {
+        "Reuters": GN.format("reuters.com+markets"),
+        "AP Business": GN.format("apnews.com+business"),
+        "Bloomberg": "https://feeds.bloomberg.com/markets/news.rss",
+        "Bloomberg Economics": "https://feeds.bloomberg.com/economics/news.rss",
+        "WSJ Markets": "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain",
+        "WSJ Business": "https://feeds.content.dowjones.io/public/rss/WSJcomUSBusiness",
+        "Financial Times": "https://www.ft.com/markets?format=rss",
+        "Barron's": GN.format("barrons.com"),
+        "NYT Business": "https://rss.nytimes.com/services/xml/rss/nyt/Business.xml",
+        "The Economist": "https://www.economist.com/finance-and-economics/rss.xml",
+        "BBC Business": "https://feeds.bbci.co.uk/news/business/rss.xml",
+        "CNN Business": GN.format("cnn.com/business"),
+    },
+    "Markets Media": {
+        "CNBC": "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=100003114",
+        "MarketWatch": "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+        "Yahoo Finance": "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,%5EIXIC,%5EDJI&region=US&lang=en-US",
+        "Fox Business": "https://moxie.foxbusiness.com/google-publisher/markets.xml",
+        "Business Insider": "https://markets.businessinsider.com/rss/news",
+        "Forbes": "https://www.forbes.com/business/feed/",
+        "Fortune": "https://fortune.com/feed/fortune-feeds/?id=3230629",
+        "Investing.com": "https://www.investing.com/rss/news_25.rss",
+        "Kiplinger": "https://www.kiplinger.com/feeds/all",
+        "Federal Reserve": "https://www.federalreserve.gov/feeds/press_all.xml",
+    },
+    "Blogs & Analysis": {
+        "Seeking Alpha": "https://seekingalpha.com/market_currents.xml",
+        "Benzinga": "https://www.benzinga.com/feed",
+        "Zero Hedge": "https://feeds.feedburner.com/zerohedge/feed",
+        "Motley Fool": GN.format("fool.com"),
+    },
+    "TV & Video": {
+        "CNBC TV": YT + "UCvJJ_dzjViJCoLf5uKUTwoA",
+        "CNBC Television": YT + "UCrp_UI8XtuYfpiqluWLD7Lw",
+        "Bloomberg TV": YT + "UCIALMKvObZNtJ6AmdCLP7Lg",
+        "Yahoo Finance TV": YT + "UCEAZeUIeJs0IjQiqTCdVSIg",
+        "Fox Business TV": YT + "UCCXoCcu9Rp7NPbTzIvogpZg",
+    },
+    "AI & Tech": {
+        "OpenAI": "https://openai.com/news/rss.xml",
+        "Anthropic": GN.format("anthropic.com"),
+        "Google AI": "https://blog.google/technology/ai/rss/",
+        "Google DeepMind": "https://deepmind.google/blog/rss.xml",
+        "NVIDIA": "https://blogs.nvidia.com/feed/",
+        "Hugging Face": "https://huggingface.co/blog/feed.xml",
+        "MIT Tech Review AI": "https://www.technologyreview.com/topic/artificial-intelligence/feed",
+        "TechCrunch AI": "https://techcrunch.com/category/artificial-intelligence/feed/",
+        "The Verge AI": "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+        "VentureBeat AI": GN.format("venturebeat.com/ai"),
+    },
 }
+RSS_FEEDS = {name: url for group in FEED_CATALOG.values() for name, url in group.items()}
+FEED_CATEGORY = {name: cat for cat, group in FEED_CATALOG.items() for name in group}
+MARKET_CATEGORIES = ("Wires & Papers", "Markets Media", "Blogs & Analysis")
 SEC_CURRENT = "https://www.sec.gov/cgi-bin/browse-edgar?action=getcurrent&type={form}&company=&dateb=&owner=include&start=0&count=40&output=atom"
 
 _cache: dict = {}
@@ -177,12 +230,22 @@ def _ts(entry) -> int:
 async def _rss(source: str, url: str) -> list:
     async def load():
         async with httpx.AsyncClient(timeout=10, follow_redirects=True) as c:
-            r = await c.get(url, headers={"User-Agent": "Mozilla/5.0 (WallStreetIntelligence)"})
+            r = await c.get(url, headers={"User-Agent": "Mozilla/5.0 (WallStreetTerminal)"})
         r.raise_for_status()
         feed = feedparser.parse(r.content)
-        return [{"id": e.get("id") or e.get("link"), "headline": e.get("title", "").strip(), "url": e.get("link"),
-                 "summary": re.sub(r"<[^>]+>", "", e.get("summary", ""))[:300], "source": source, "datetime": _ts(e)}
-                for e in feed.entries[:30] if e.get("title")]
+        entries = sorted(feed.entries, key=_ts, reverse=True)[:20]
+        gnews = url.startswith("https://news.google.com")
+        out = []
+        for e in entries:
+            title = (e.get("title") or "").strip()
+            if not title:
+                continue
+            if gnews:
+                title = re.sub(r"\s+-\s+[^-]{2,40}$", "", title)
+            out.append({"id": e.get("id") or e.get("link"), "headline": title, "url": e.get("link"),
+                        "summary": "" if gnews else re.sub(r"<[^>]+>", "", e.get("summary", ""))[:300],
+                        "source": source, "category": FEED_CATEGORY.get(source, "Markets Media"), "datetime": _ts(e)})
+        return out
     try:
         return await cached(f"rss:{source}", 300, load)
     except Exception as e:
@@ -194,7 +257,7 @@ async def _finnhub_news() -> list:
     async def load():
         items = await finnhub_get("/news", {"category": "general"})
         return [{"id": str(i.get("id")), "headline": i.get("headline"), "url": i.get("url"), "summary": (i.get("summary") or "")[:300],
-                 "source": f"Finnhub · {i.get('source')}", "datetime": i.get("datetime", 0), "image": i.get("image")}
+                 "source": f"Finnhub · {i.get('source')}", "category": "Markets Media", "datetime": i.get("datetime", 0), "image": i.get("image")}
                 for i in items[:40]]
     if not finnhub_configured():
         return []
@@ -204,12 +267,14 @@ async def _finnhub_news() -> list:
         return []
 
 
-async def headlines(source: str = "all", limit: int = 60) -> list:
+async def headlines(source: str = "all", limit: int = 60, category: str = "all") -> list:
     tasks = []
-    if source in ("all", "Finnhub"):
+    if source in ("all", "Finnhub") and category in ("all", "markets", "Markets Media"):
         tasks.append(_finnhub_news())
     for name, url in RSS_FEEDS.items():
-        if source in ("all", name):
+        cat = FEED_CATEGORY[name]
+        in_cat = category == "all" or cat == category or (category == "markets" and cat in MARKET_CATEGORIES)
+        if source in ("all", name) and in_cat:
             tasks.append(_rss(name, url))
     items = [i for group in await asyncio.gather(*tasks) for i in group]
     seen, out = set(), []

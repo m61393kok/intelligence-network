@@ -42,7 +42,7 @@ const DashboardLayout = ({ children }) => {
     <div className="min-h-screen bg-black">
       {/* Mobile top bar */}
       <div className="lg:hidden fixed top-0 inset-x-0 h-14 z-40 bg-black/90 backdrop-blur-md border-b border-white/10 flex items-center justify-center" data-testid="mobile-top-bar">
-        <span className="font-mono text-[10px] uppercase tracking-[0.35em] text-white">The Wall Street Intelligence</span>
+        <span className="font-mono text-[10px] uppercase tracking-[0.35em] text-white">Wall Street Terminal</span>
       </div>
       <button
         onClick={() => setSidebarOpen(!sidebarOpen)}
@@ -61,8 +61,8 @@ const DashboardLayout = ({ children }) => {
         {/* Logo */}
         <div className="p-6 border-b border-white/10">
           <Link to="/dashboard" className="block" data-testid="sidebar-logo">
-            <h1 className="font-display text-white text-lg tracking-wide">THE WALL STREET</h1>
-            <p className="font-headline text-xs text-zinc-400 uppercase tracking-widest mt-1">INTELLIGENCE</p>
+            <h1 className="font-display text-white text-lg tracking-wide">WALL STREET</h1>
+            <p className="font-headline text-xs text-zinc-400 uppercase tracking-widest mt-1">TERMINAL</p>
           </Link>
         </div>
 

@@ -61,12 +61,12 @@ const ClipActions = ({ m }) => {
   const btn = 'inline-flex items-center gap-2 border border-white/30 px-3 h-9 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors';
   if (m.clip_status === 'processing') return <p className="mt-3 text-xs text-zinc-400" data-testid="match-clip-processing">Your vertical clip is being cut — check back in a few minutes.</p>;
   if (m.clip_status !== 'ready') return null;
-  const url = `${window.location.origin}/episode/${m.episode_id}`;
+  const url = `${API}/share/episode/${m.episode_id}`;
   const enc = encodeURIComponent;
   return (
     <div className="mt-3 flex flex-wrap gap-2" data-testid="match-clip-actions">
       <a className={btn} href={`${API}/public/clips/${m.episode_id}.mp4?download=true`} data-testid="match-clip-download"><Download className="w-3.5 h-3.5" />Download clip</a>
-      <a className={btn} target="_blank" rel="noreferrer" href={`https://twitter.com/intent/tweet?text=${enc(`We're on THE WALL STREET INTELLIGENCE Showcase`)}&url=${enc(url)}`} data-testid="match-clip-share-x">Share on X</a>
+      <a className={btn} target="_blank" rel="noreferrer" href={`https://twitter.com/intent/tweet?text=${enc(`We're on WALL STREET TERMINAL Showcase`)}&url=${enc(url)}`} data-testid="match-clip-share-x">Share on X</a>
       <a className={btn} target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`} data-testid="match-clip-share-linkedin">LinkedIn</a>
       {m.shorts_url && <a className={btn} target="_blank" rel="noreferrer" href={m.shorts_url} data-testid="match-clip-shorts">YouTube Short</a>}
     </div>
