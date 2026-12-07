@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { Link2, Mic, Clock, ArrowRight, MessageSquare } from 'lucide-react';
+import { Link2, Mic, Clock, ArrowRight, MessageSquare, Download } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const FACADE = 'https://static.prod-images.emergentagent.com/jobs/124faf84-b842-4f7b-95ca-fb3a3b8d2989/images/1824e191b7a658d37b966f085be5fc8a2b84c4f60b061ca318938cbcc632adc1.jpeg';
@@ -19,6 +19,7 @@ const ShareBar = ({ title }) => {
       <button className={btn} data-testid="episode-copy-link" onClick={() => { navigator.clipboard?.writeText(url); toast.success('Link copied'); }}><Link2 className="w-3.5 h-3.5" /> Copy link</button>
       <a className={btn} data-testid="episode-share-x" target="_blank" rel="noreferrer" href={`https://twitter.com/intent/tweet?text=${enc(title)}&url=${enc(url)}`}>Share on X</a>
       <a className={btn} data-testid="episode-share-linkedin" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`}>LinkedIn</a>
+      <a className={btn} data-testid="episode-share-facebook" target="_blank" rel="noreferrer" href={`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`}>Facebook</a>
     </div>
   );
 };
@@ -104,7 +105,13 @@ export default function EpisodePage() {
                 </div>
               </div>
               {ep.has_clip && (
-                <video data-testid="episode-clip" controls playsInline preload="metadata" className="w-full max-w-[280px] mx-auto lg:mx-0 aspect-[9/16] bg-zinc-900 border border-white/10" src={`${API}/public/clips/${ep.episode_id}.mp4`} />
+                <div className="w-full max-w-[280px] mx-auto lg:mx-0">
+                  <video data-testid="episode-clip" controls playsInline preload="metadata" className="w-full aspect-[9/16] bg-zinc-900 border border-white/10" src={`${API}/public/clips/${ep.episode_id}.mp4`} />
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <a href={`${API}/public/clips/${ep.episode_id}.mp4?download=true`} data-testid="episode-clip-download" className="inline-flex items-center gap-2 border border-white/30 px-3 py-2 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors"><Download className="w-3.5 h-3.5" />Download clip</a>
+                    {ep.clip_shorts_url && <a href={ep.clip_shorts_url} target="_blank" rel="noreferrer" data-testid="episode-clip-shorts" className="inline-flex items-center gap-2 border border-white/30 px-3 py-2 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors">YouTube Short</a>}
+                  </div>
+                </div>
               )}
             </div>
           </motion.div>

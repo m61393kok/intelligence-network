@@ -53,7 +53,9 @@ const AuthProvider = ({ children }) => {
     checkAuth();
   }, [checkAuth]);
 
-  const login = () => {
+  const login = (next) => {
+    if (typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')) sessionStorage.setItem('post_login_redirect', next);
+    else sessionStorage.removeItem('post_login_redirect');
     // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
     const redirectUrl = window.location.origin + '/dashboard';
     window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
@@ -108,7 +110,10 @@ const AuthCallback = () => {
             const userData = await response.json();
             setUser(userData);
             toast.success('Welcome to THE WALL STREET INTELLIGENCE');
-            navigate('/dashboard', { replace: true, state: { user: userData } });
+            const next = sessionStorage.getItem('post_login_redirect');
+            sessionStorage.removeItem('post_login_redirect');
+            const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
+            navigate(target, { replace: true, state: { user: userData } });
           } else {
             toast.error('Authentication failed');
             navigate('/', { replace: true });

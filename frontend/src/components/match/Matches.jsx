@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
-import { Bot, Mail, MessageSquare, Mic, Play } from 'lucide-react';
+import { Bot, Download, Mail, MessageSquare, Mic, Play } from 'lucide-react';
 import { Chat } from './Chat';
 import { Textarea } from '../ui/textarea';
-import { call, amountLine, ROLE_LABEL, STATUS_LABEL } from './api';
+import { API, call, amountLine, ROLE_LABEL, STATUS_LABEL } from './api';
 
 const fmtSlot = (s) => new Date(s).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET';
 
@@ -57,6 +57,22 @@ const SlotPicker = ({ m, slots, onDone }) => {
   );
 };
 
+const ClipActions = ({ m }) => {
+  const btn = 'inline-flex items-center gap-2 border border-white/30 px-3 h-9 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors';
+  if (m.clip_status === 'processing') return <p className="mt-3 text-xs text-zinc-400" data-testid="match-clip-processing">Your vertical clip is being cut — check back in a few minutes.</p>;
+  if (m.clip_status !== 'ready') return null;
+  const url = `${window.location.origin}/episode/${m.episode_id}`;
+  const enc = encodeURIComponent;
+  return (
+    <div className="mt-3 flex flex-wrap gap-2" data-testid="match-clip-actions">
+      <a className={btn} href={`${API}/public/clips/${m.episode_id}.mp4?download=true`} data-testid="match-clip-download"><Download className="w-3.5 h-3.5" />Download clip</a>
+      <a className={btn} target="_blank" rel="noreferrer" href={`https://twitter.com/intent/tweet?text=${enc(`We're on THE WALL STREET INTELLIGENCE Showcase`)}&url=${enc(url)}`} data-testid="match-clip-share-x">Share on X</a>
+      <a className={btn} target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`} data-testid="match-clip-share-linkedin">LinkedIn</a>
+      {m.shorts_url && <a className={btn} target="_blank" rel="noreferrer" href={m.shorts_url} data-testid="match-clip-shorts">YouTube Short</a>}
+    </div>
+  );
+};
+
 const MatchRow = ({ m, slots, reload }) => {
   const [open, setOpen] = useState(false);
   const [chat, setChat] = useState(false);
@@ -75,6 +91,7 @@ const MatchRow = ({ m, slots, reload }) => {
       {m.contact_email && <a href={`mailto:${m.contact_email}`} className="mt-3 flex w-fit items-center gap-2 text-xs text-zinc-400 hover:text-white" data-testid="match-contact"><Mail className="w-3.5 h-3.5" />{m.contact_email}</a>}
       {m.status === 'booked' && <p className="mt-3 text-sm font-mono" data-testid="match-slot">Recording {fmtSlot(m.slot)}</p>}
       {m.status === 'episode_live' && <Link to={`/episode/${m.episode_id}`} className="mt-3 inline-flex items-center gap-2 text-sm underline" data-testid="match-episode-link"><Play className="w-4 h-4" />Play your Showcase episode</Link>}
+      {m.status === 'episode_live' && <ClipActions m={m} />}
       {m.error && <p className="mt-3 text-xs text-zinc-400">{m.error}</p>}
       <button onClick={() => setChat(!chat)} data-testid="match-chat-toggle" className="mt-4 flex items-center gap-2 text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white">
         <MessageSquare className="w-4 h-4" />{chat ? 'Hide messages' : 'Messages'}

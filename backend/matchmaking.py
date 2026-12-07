@@ -274,6 +274,10 @@ async def my_matches(user: User = Depends(_member)):
     for m in items:
         v = await _match_view(m, user.user_id)
         seen = (m.get("read_at") or {}).get(user.user_id, "")
+        if m.get("episode_id"):
+            ep = await db.episodes.find_one({"episode_id": m["episode_id"]}, {"_id": 0, "clip_status": 1, "clip_shorts_url": 1})
+            v["clip_status"] = (ep or {}).get("clip_status")
+            v["shorts_url"] = (ep or {}).get("clip_shorts_url")
         v["unread"] = await db.match_messages.count_documents({"match_id": m["match_id"], "sender_id": {"$ne": user.user_id}, "created_at": {"$gt": seen}})
         out.append(v)
     return {"matches": out}
@@ -570,3 +574,23 @@ async def send_message(match_id: str, req: MessageRequest, user: User = Depends(
     msg.pop("_id", None)
     msg.pop("sender_id")
     return {**msg, "mine": True}
+
+
+@api_router.get("/spotlight/admin/summary")
+async def spotlight_summary(user: User = Depends(require_admin)):
+    paid = await db.spotlight_payments.find({"payment_status": "paid"}, {"_id": 0}).sort("paid_at", -1).to_list(1000)
+    month_ago = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    names = {p["profile_id"]: p["name"] async for p in db.match_profiles.find(
+        {"profile_id": {"$in": list({x["profile_id"] for x in paid})}}, {"_id": 0, "profile_id": 1, "name": 1})}
+    now = _now()
+    pinned = await db.match_profiles.find({"spotlight_until": {"$gt": now}}, {"_id": 0, "profile_id": 1, "name": 1, "spotlight_until": 1}
+                                          ).sort("spotlight_until", -1).to_list(100)
+    return {
+        "total_revenue": round(sum(p["amount"] for p in paid), 2),
+        "last_30_days": round(sum(p["amount"] for p in paid if p.get("paid_at", "") > month_ago), 2),
+        "sales": len(paid),
+        "by_plan": {k: sum(1 for p in paid if p["plan"] == k) for k in SPOTLIGHT_PLANS},
+        "pinned": pinned,
+        "recent": [{"company": names.get(p["profile_id"], "Deleted company"), "plan": SPOTLIGHT_PLANS[p["plan"]]["label"],
+                    "amount": p["amount"], "paid_at": p.get("paid_at")} for p in paid[:10]],
+    }

@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../App';
 import { Button } from '../components/ui/button';
@@ -23,6 +24,7 @@ import {
 
 const Landing = () => {
   const { user, login } = useAuth();
+  const navigate = useNavigate();
   const [isPlaying, setIsPlaying] = useState(false);
   const [activeSpeaker, setActiveSpeaker] = useState('Alex Mercer');
 
@@ -230,7 +232,7 @@ const Landing = () => {
                       <span className="font-mono text-xs text-zinc-400 uppercase">Live Preview</span>
                     ) : (
                       <button
-                        onClick={() => (user ? (window.location.href = '/membership') : login())}
+                        onClick={() => (user ? navigate('/membership') : login('/membership'))}
                         className="font-mono text-xs uppercase tracking-wider bg-white text-black px-3 py-1.5 hover:bg-zinc-200 transition-colors"
                         data-testid="hosts-join-members-btn"
                       >

@@ -1587,7 +1587,8 @@ async def make_briefing_clip(episode_id: str):
     await db.episodes.update_one({"episode_id": episode_id}, {"$set": {"clip_status": "processing", "clip_error": None}})
     try:
         system = ("You cut viral 30-second vertical clips for THE WALL STREET INTELLIGENCE. Hosts: ALEX MERCER and SOPHIE KADE. "
-                  "Use only facts from the briefing. Punchy, curiosity-driven, no investment advice.")
+                  "Use only facts from the episode script. Punchy, curiosity-driven, no investment advice. "
+                  "For a Showcase episode, name the featured companies and what they offer.")
         prompt = ("From this briefing script, write a 30-second clip (70-80 spoken words total, 3-5 lines) built around the single "
                   "strongest moment, opening with a scroll-stopping hook. Return ONLY JSON: "
                   '{"hook": "on-screen hook, max 6 words", "title": "Shorts title, max 70 chars", '
@@ -1624,7 +1625,7 @@ async def make_briefing_clip(episode_id: str):
 
 @api_router.post("/briefings/{episode_id}/clip")
 async def create_briefing_clip(episode_id: str, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
-    ep = await db.episodes.find_one({"episode_id": episode_id, "kind": {"$in": ["briefing", "weekly_wrap"]}}, {"_id": 0, "clip_status": 1, "episode_id": 1})
+    ep = await db.episodes.find_one({"episode_id": episode_id, "kind": {"$in": PUBLIC_KINDS}}, {"_id": 0, "clip_status": 1, "episode_id": 1})
     if not ep:
         raise HTTPException(404, "Briefing not found")
     if ep.get("clip_status") == "processing":
@@ -1950,7 +1951,7 @@ async def on_air():
 async def public_episode(episode_id: str):
     ep = await db.episodes.find_one({"episode_id": episode_id, "kind": {"$in": PUBLIC_KINDS}, "in_feed": True, "audio_status": "ready"},
                                     {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "kind": 1, "duration_seconds": 1,
-                                     "feed_published_at": 1, "clip_status": 1})
+                                     "feed_published_at": 1, "clip_status": 1, "clip_shorts_url": 1})
     if not ep:
         raise HTTPException(404, "Episode not found")
     answered = await db.listener_questions.find({"episode_id": episode_id, "status": "answered"},
@@ -1959,13 +1960,16 @@ async def public_episode(episode_id: str):
     return {**ep, "has_clip": has_clip, "listener_questions": answered}
 
 @api_router.get("/public/clips/{episode_id}.mp4")
-async def public_clip(episode_id: str):
+async def public_clip(episode_id: str, download: bool = False):
     ep = await db.episodes.find_one({"episode_id": episode_id, "kind": {"$in": PUBLIC_KINDS}, "in_feed": True, "clip_status": "ready"},
                                     {"_id": 0, "clip_path": 1})
     if not ep:
         raise HTTPException(404, "Clip not found")
     data, _ = await asyncio.to_thread(media.get_object, ep["clip_path"])
-    return Response(data, media_type="video/mp4", headers={"Cache-Control": "public, max-age=86400"})
+    headers = {"Cache-Control": "public, max-age=86400"}
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="wsi-clip-{episode_id[:8]}.mp4"'
+    return Response(data, media_type="video/mp4", headers=headers)
 
 class QuestionRequest(BaseModel):
     question: str = Field(..., min_length=10, max_length=280)

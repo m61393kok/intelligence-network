@@ -8,6 +8,7 @@ import { Discover } from '../components/match/Discover';
 import { Matches } from '../components/match/Matches';
 import { AdminFeatures } from '../components/match/AdminFeatures';
 import { Spotlight } from '../components/match/Spotlight';
+import { SpotlightRevenue } from '../components/match/SpotlightRevenue';
 
 const Locked = () => (
   <div className="border border-white/15 p-10 max-w-2xl" data-testid="match-locked">
@@ -38,8 +39,13 @@ export default function Matchmaking() {
 
   const onSpotlight = useCallback((until) => setMe((m) => ({ ...m, profile: { ...m.profile, spotlight_until: until } })), []);
   const unread = matches.reduce((n, m) => n + (m.unread || 0), 0);
+  useEffect(() => {
+    if (!me?.has_access || !me?.profile) return undefined;
+    const t = setInterval(() => { if (!document.hidden) loadMatches(); }, 15000);
+    return () => clearInterval(t);
+  }, [me?.has_access, me?.profile, loadMatches]);
   const tabs = [['discover', 'Discover'], ['matches', `Matches${matches.length ? ` (${matches.length})` : ''}${unread ? ` · ${unread} new` : ''}`], ['profile', 'My profile']];
-  if (me?.is_admin) tabs.push(['admin', 'Feature queue']);
+  if (me?.is_admin) tabs.push(['admin', 'Admin']);
 
   return (
     <DashboardLayout>
@@ -60,7 +66,7 @@ export default function Matchmaking() {
             {tab === 'profile' && <ProfileForm profile={me.profile} options={options} onSaved={(p) => { setMe({ ...me, profile: p }); setTab('discover'); loadMatches(); }} />}
             {tab === 'discover' && me.profile && <Discover onMatched={loadMatches} />}
             {tab === 'matches' && <Matches matches={matches} slots={slots} reload={loadMatches} />}
-            {tab === 'admin' && <AdminFeatures />}
+            {tab === 'admin' && <><SpotlightRevenue /><AdminFeatures /></>}
           </>
         )}
       </div>
