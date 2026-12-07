@@ -226,9 +226,17 @@ const Landing = () => {
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-2">
                     <div className={`w-3 h-3 rounded-full ${isPlaying ? 'bg-white animate-pulse' : 'bg-zinc-600'}`}></div>
-                    <span className="font-mono text-xs text-zinc-400 uppercase">
-                      {isPlaying ? 'Live Preview' : 'The autonomous AI podcast engine members'}
-                    </span>
+                    {isPlaying ? (
+                      <span className="font-mono text-xs text-zinc-400 uppercase">Live Preview</span>
+                    ) : (
+                      <button
+                        onClick={() => (user ? (window.location.href = '/membership') : login())}
+                        className="font-mono text-xs uppercase tracking-wider bg-white text-black px-3 py-1.5 hover:bg-zinc-200 transition-colors"
+                        data-testid="hosts-join-members-btn"
+                      >
+                        Join the members
+                      </button>
+                    )}
                   </div>
                   <Button
                     onClick={() => setIsPlaying(!isPlaying)}
@@ -451,6 +459,7 @@ const Landing = () => {
             <Radio className="w-5 h-5 text-white" />
             <span className="font-display text-sm text-zinc-400">THE WALL STREET INTELLIGENCE</span>
           </div>
+          <p className="font-headline text-xs uppercase tracking-[0.25em] text-white" data-testid="footer-tagline">Where High Tech Meets High Touch.</p>
           <p className="font-mono text-xs text-zinc-600">© 2026 All rights reserved</p>
         </div>
       </footer>

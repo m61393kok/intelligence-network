@@ -419,7 +419,7 @@ async def public_showcase(sector: Optional[str] = None):
         query["sectors"] = sector
     now = _now()
     proj = {**PUBLIC_FIELDS, "spotlight_until": 1}
-    items = await db.match_profiles.find({**query, "spotlight_until": {"$gt": now}}, proj).sort("spotlight_until", 1).to_list(20)
+    items = await db.match_profiles.find({**query, "spotlight_until": {"$gt": now}}, proj).sort("spotlight_until", -1).to_list(60)
     items += await db.match_profiles.find({**query, "profile_id": {"$nin": [p["profile_id"] for p in items]}}, proj).sort("updated_at", -1).limit(60).to_list(60)
     counts = {c["_id"]: c["n"] async for c in db.showcase_interest.aggregate([
         {"$match": {"profile_id": {"$in": [p["profile_id"] for p in items]}}}, {"$group": {"_id": "$profile_id", "n": {"$sum": 1}}}])}

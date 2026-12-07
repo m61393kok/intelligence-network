@@ -235,3 +235,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - In-app messaging between matched parties (no emails), unread counts, 5s polling
 - Redeploy to wallstreetterminal.net queued
 - Backlog: poll match list for new-message badges, spotlight order (soonest-expiring first), message rate-limit race
+
+## 2026-12-07 Homepage wording + tagline
+- Hero copy updated; tagline "Where High Tech Meets High Touch." in hero, landing footer and appended to all emails (mailer.send_email)
+- Hosts panel "Join the members" button -> /membership (login if signed out)
+- Spotlight order: longest remaining spotlight first
+- Redeploy queued

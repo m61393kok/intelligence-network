@@ -87,9 +87,14 @@ def _assert_safe_email(subject: str, html: str) -> None:
                 raise ValueError(f"Anchor text {m.group(1)!r} != real link host {real!r} (G3)")
 
 
+TAGLINE_HTML = ('<table role="presentation" width="100%" style="background:#000"><tr><td style="padding:0 32px 28px;'
+                'font-family:Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#fff">WHERE HIGH TECH MEETS HIGH TOUCH.</td></tr></table>')
+
+
 async def send_email(*, to: str, subject: str, html: str) -> str:
     """Internal only: recipient and html always come from server-side records/templates."""
     _assert_safe_email(subject, html)
+    html += TAGLINE_HTML
     payload = {"to": [to], "subject": subject, "html": html, "from_name": os.environ["EMAIL_FROM_NAME"]}
     if os.environ.get("EMAIL_REPLY_TO"):
         payload["contact_email"] = os.environ["EMAIL_REPLY_TO"]
