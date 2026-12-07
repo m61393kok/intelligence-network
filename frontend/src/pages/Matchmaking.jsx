@@ -57,7 +57,7 @@ export default function Matchmaking() {
           <>
             <div className="flex flex-wrap gap-2 mt-10 mb-8 border-b border-white/10 pb-4" data-testid="match-tabs">
               {tabs.map(([k, label]) => (
-                <button key={k} disabled={!me.profile && k !== 'profile'} onClick={() => setTab(k)} data-testid={`match-tab-${k}`}
+                <button key={k} disabled={!me.profile && k !== 'profile' && k !== 'admin'} onClick={() => setTab(k)} data-testid={`match-tab-${k}`}
                   className={`px-4 py-2 text-[11px] uppercase tracking-[0.2em] border transition-colors disabled:opacity-30 ${tab === k ? 'bg-white text-black border-white' : 'border-white/25 text-zinc-300 hover:text-white'}`}>{label}</button>
               ))}
               {me.profile?.role === 'company' && <span className="ml-auto self-center font-mono text-xs text-zinc-500" data-testid="listener-interest">{me.listener_interest} listeners following</span>}

@@ -191,6 +191,14 @@ const Landing = () => {
                   <Play size={18} />
                   Start Creating
                 </Button>
+                <Button
+                  onClick={() => (user ? navigate('/membership') : login('/membership'))}
+                  variant="ghost"
+                  className="lg:hidden btn-outline px-8 py-4 rounded-sm text-sm"
+                  data-testid="hero-join-members-btn"
+                >
+                  Join the members
+                </Button>
                 <Button 
                   variant="ghost"
                   className="btn-outline px-8 py-4 rounded-sm text-sm flex items-center gap-2"

@@ -241,3 +241,10 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Hosts panel "Join the members" button -> /membership (login if signed out)
 - Spotlight order: longest remaining spotlight first
 - Redeploy queued
+
+## 2026-12-07 Sign-in return, Spotlight revenue, Showcase Shorts, live unread
+- login(next) + sessionStorage post_login_redirect; Join the members (desktop panel + mobile hero) returns to /membership
+- Admin tab: Spotlight revenue panel (/api/spotlight/admin/summary); admin tab usable without a matchmaking profile
+- Showcase episodes get vertical clips (download/share X, LinkedIn, Facebook; YouTube Short link when OAuth connected); clip runs even if email fails
+- /match polls matches every 15s for unread badges
+- Backlog from code review (unverified): stuck producing/processing after restart, clip retry button for admin, refunds not deducted from spotlight revenue, YouTube OAuth keys still invalid

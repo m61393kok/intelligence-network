@@ -385,8 +385,11 @@ async def run_showcase(match_id: str, base_url: str):
         return
     body = (f"Alex Mercer and Sophie Kade just featured {html_escape(c['name'])} and {html_escape(p['name'])} "
             f"in a Showcase episode. It is live in the podcast feed and on its own page.")
-    await _email_pair(m, f"You're on air: {ep['title']}", "Your Showcase episode is live", body, base_url,
-                      "Play the episode", "requested a podcast feature", path=f"/episode/{ep['episode_id']}")
+    try:
+        await _email_pair(m, f"You're on air: {ep['title']}", "Your Showcase episode is live", body, base_url,
+                          "Play the episode", "requested a podcast feature", path=f"/episode/{ep['episode_id']}")
+    except Exception as e:
+        logger.warning(f"Showcase live email failed for {match_id}: {e}")
     await make_briefing_clip(ep["episode_id"])
 
 
