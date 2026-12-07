@@ -270,3 +270,8 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - /api/markets/news?category=; briefings/topics/weekly wrap use category "markets" (excludes TV & AI)
 - Markets page: category tabs + outlet dropdown + Video badge
 - Spotlight receipt email on activation (status poll or webhook)
+
+## 2026-12-07 AI digest, favorites, breaking banner (backend/intel.py)
+- AI on Wall Street: daily 7:30 ET cron /api/cron/ai-digest (crons.yml ai-digest), episode kind ai_digest (not in feed), members get stories/takeaway/audio, others locked teaser; admin "Write now"
+- Outlet favorites: GET/PUT /api/markets/favorites, /api/markets/favorites/news; Markets news Favorites tab + star toggle
+- Breaking banner: /api/public/breaking (same story in >=3 top outlets within 3h, cached 5 min), homepage white bar, dismissible

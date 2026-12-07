@@ -6,6 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import AIAvatar, { HostCard, LiveHostsPanel } from '../components/AIAvatar';
 import { FoundingCountdown } from '../components/FoundingCountdown';
 import { MarketTicker } from '../components/MarketTicker';
+import { BreakingBanner } from '../components/BreakingBanner';
 import { MarketScreen } from '../components/MarketScreen';
 import { StudioSection } from '../components/StudioSection';
 import { MatchmakingPromo } from '../components/MatchmakingPromo';
@@ -115,6 +116,7 @@ const Landing = () => {
           <FoundingCountdown compact onClaim={user ? () => (window.location.href = '/membership') : login} />
         </div>
         <MarketTicker />
+        <div className="-mx-6 -mb-4 mt-0"><BreakingBanner /></div>
       </nav>
 
       {/* Hero Section */}

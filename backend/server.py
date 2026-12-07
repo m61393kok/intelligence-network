@@ -964,12 +964,13 @@ async def produce_episode_audio(episode_id: str, background_tasks: BackgroundTas
 
 @api_router.api_route("/media/episodes/{episode_id}.mp3", methods=["GET", "HEAD"])
 async def stream_episode_audio(episode_id: str, request: Request):
-    episode = await db.episodes.find_one({"episode_id": episode_id, "audio_status": "ready"}, {"_id": 0, "audio_path": 1, "in_feed": 1})
+    episode = await db.episodes.find_one({"episode_id": episode_id, "audio_status": "ready"}, {"_id": 0, "audio_path": 1, "in_feed": 1, "kind": 1})
     if not episode:
         raise HTTPException(404, "Audio not found")
     if not episode.get("in_feed"):
         viewer = await get_current_user(request)
-        if not viewer or not is_admin(viewer):
+        member_digest = viewer and episode.get("kind") == "ai_digest" and (await get_access(viewer))["has_vault_access"]
+        if not viewer or not (is_admin(viewer) or member_digest):
             raise HTTPException(404, "Audio not found")
     data, _ = await asyncio.to_thread(media.get_object, episode["audio_path"])
     total = len(data)
@@ -2063,6 +2064,7 @@ async def dismiss_question(question_id: str, user: User = Depends(require_admin)
     return {"ok": True}
 
 import matchmaking  # noqa: E402,F401
+import intel  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

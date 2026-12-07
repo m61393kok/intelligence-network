@@ -12,6 +12,8 @@ import { CompanySheet, NewsRow } from '../components/markets/CompanySheet';
 import { AlertsPanel, BriefingCard, EarningsCard, ExplainButton, useExplainer, WeeklyWrapCard } from '../components/markets/Automation';
 import { useAuth } from '../App';
 import { QuestionsCard } from '../components/markets/Questions';
+import { AIDigestCard } from '../components/markets/AIDigest';
+import { Star } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const opts = { credentials: 'include' };
@@ -49,21 +51,33 @@ const Movers = ({ title, icon, list, onOpen, testId }) => (
   </Card>
 );
 
-const CATEGORIES = ['all', 'Wires & Papers', 'Markets Media', 'Blogs & Analysis', 'TV & Video', 'AI & Tech'];
+const CATEGORIES = ['all', 'favorites', 'Wires & Papers', 'Markets Media', 'Blogs & Analysis', 'TV & Video', 'AI & Tech'];
 const tid = (s) => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 
 const NewsStream = () => {
   const [category, setCategory] = useState('all');
   const [source, setSource] = useState('all');
   const [news, setNews] = useState({ items: [], catalog: {} });
+  const [catalog, setCatalog] = useState({});
+  const [favs, setFavs] = useState([]);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { fetch(`${API}/markets/favorites`, opts).then((r) => r.json()).then((d) => setFavs(d.outlets || [])).catch(() => {}); }, []);
+  useEffect(() => { if (news.catalog && Object.keys(news.catalog).length) setCatalog(news.catalog); }, [news.catalog]);
+  const toggleFav = async (o) => {
+    const next = favs.includes(o) ? favs.filter((x) => x !== o) : [...favs, o];
+    const r = await fetch(`${API}/markets/favorites`, { ...opts, method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ outlets: next }) });
+    if (r.ok) { setFavs((await r.json()).outlets); toast.success(next.includes(o) ? `${o} added to favorites` : `${o} removed from favorites`); }
+  };
   useEffect(() => {
+    setLoaded(false);
     const q = `source=${encodeURIComponent(source)}&category=${encodeURIComponent(category)}&limit=80`;
-    const load = () => fetch(`${API}/markets/news?${q}`, opts).then((r) => r.json()).then(setNews).catch(() => {});
+    const url = category === 'favorites' ? `${API}/markets/favorites/news` : `${API}/markets/news?${q}`;
+    const load = () => fetch(url, opts).then((r) => r.json()).then((d) => { setNews((p) => ({ ...p, ...d })); setLoaded(true); }).catch(() => setLoaded(true));
     load();
     const t = setInterval(load, 120000);
     return () => clearInterval(t);
-  }, [source, category]);
-  const outlets = category === 'all' ? Object.values(news.catalog || {}).flat() : (news.catalog || {})[category] || [];
+  }, [source, category, favs.length]);
+  const outlets = category === 'all' ? Object.values(catalog).flat() : category === 'favorites' ? favs : catalog[category] || [];
   const pickCategory = (c) => { setCategory(c); setSource('all'); };
   return (
     <Card className="bg-card border-white/10 min-w-0" data-testid="news-stream">
@@ -74,18 +88,39 @@ const NewsStream = () => {
         </div>
         <Tabs value={category} onValueChange={pickCategory}>
           <TabsList className="bg-black border border-white/10 flex-wrap h-auto">
-            {CATEGORIES.map((c) => <TabsTrigger key={c} value={c} data-testid={`news-category-${tid(c)}`} className="text-xs">{c === 'all' ? 'All' : c}</TabsTrigger>)}
+            {CATEGORIES.map((c) => <TabsTrigger key={c} value={c} data-testid={`news-category-${tid(c)}`} className="text-xs">{c === 'all' ? 'All' : c === 'favorites' ? `★ Favorites${favs.length ? ` (${favs.length})` : ''}` : c}</TabsTrigger>)}
           </TabsList>
         </Tabs>
-        <select value={source} onChange={(e) => setSource(e.target.value)} data-testid="news-source-select"
-          className="w-full bg-black border border-white/10 text-white text-xs h-9 px-2 font-mono">
-          <option value="all">All {category === 'all' ? 'outlets' : category}</option>
-          {category === 'all' && news.finnhub_configured && <option value="Finnhub">Finnhub</option>}
-          {outlets.map((o) => <option key={o} value={o}>{o}</option>)}
-        </select>
+        {category !== 'favorites' && (
+          <div className="flex gap-2">
+            <select value={source} onChange={(e) => setSource(e.target.value)} data-testid="news-source-select"
+              className="flex-1 min-w-0 bg-black border border-white/10 text-white text-xs h-9 px-2 font-mono">
+              <option value="all">All {category === 'all' ? 'outlets' : category}</option>
+              {category === 'all' && news.finnhub_configured && <option value="Finnhub">Finnhub</option>}
+              {outlets.map((o) => <option key={o} value={o}>{favs.includes(o) ? '★ ' : ''}{o}</option>)}
+            </select>
+            {source !== 'all' && (
+              <button onClick={() => toggleFav(source)} data-testid="news-favorite-toggle" title="Favorite this outlet"
+                className={`h-9 px-3 border text-xs flex items-center gap-1 transition-colors ${favs.includes(source) ? 'bg-white text-black border-white' : 'border-white/30 text-white hover:border-white'}`}>
+                <Star className={`w-3.5 h-3.5 ${favs.includes(source) ? 'fill-black' : ''}`} />{favs.includes(source) ? 'Favorite' : 'Add to favorites'}
+              </button>
+            )}
+          </div>
+        )}
+        {category === 'favorites' && favs.length > 0 && (
+          <div className="flex flex-wrap gap-1.5" data-testid="news-favorites-list">
+            {favs.map((o) => (
+              <button key={o} onClick={() => toggleFav(o)} title="Remove from favorites" data-testid={`news-fav-chip-${tid(o)}`}
+                className="text-[10px] font-mono uppercase tracking-wider border border-white/30 px-2 py-1 hover:bg-white hover:text-black flex items-center gap-1">★ {o} ×</button>
+            ))}
+          </div>
+        )}
       </CardHeader>
       <CardContent className="max-h-[720px] overflow-y-auto">
-        {news.items.length ? news.items.map((n, i) => <NewsRow key={n.id || i} item={n} testId={`news-item-${i}`} />) : <p className="text-xs text-zinc-500 py-6">Loading headlines…</p>}
+        {category === 'favorites' && !favs.length
+          ? <p className="text-xs text-zinc-500 py-6" data-testid="news-favorites-empty">No favorites yet. Pick any outlet from another tab and tap “Add to favorites”.</p>
+          : news.items.length ? news.items.map((n, i) => <NewsRow key={n.id || i} item={n} testId={`news-item-${i}`} />)
+          : <p className="text-xs text-zinc-500 py-6">{loaded ? 'No headlines right now.' : 'Loading headlines…'}</p>}
       </CardContent>
     </Card>
   );
@@ -161,6 +196,7 @@ export default function Markets() {
       <div className="p-4 sm:p-6 lg:p-8 space-y-6">
         <BriefingCard isAdmin={!!user?.is_admin} />
         <WeeklyWrapCard isAdmin={!!user?.is_admin} />
+        <AIDigestCard isAdmin={!!user?.is_admin} />
         {data && !data.configured && (
           <div className="border border-white/20 p-4 text-sm text-zinc-300" data-testid="finnhub-missing">Live prices switch on once the Finnhub key is added. Headlines and SEC filings are already live.</div>
         )}
