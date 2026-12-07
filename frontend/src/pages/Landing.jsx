@@ -15,7 +15,6 @@ import {
   TrendingUp, 
   Zap, 
   ChevronRight,
-  Sparkles,
   Radio,
   Crown,
   Volume2,
@@ -142,38 +141,26 @@ const Landing = () => {
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             {/* Left Column - Text */}
             <div>
-              {/* Badge */}
-              <motion.div 
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.6 }}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 border border-white/20 rounded-sm mb-8"
-              >
-                <Sparkles className="w-4 h-4 text-white" />
-                <span className="font-mono text-xs text-white uppercase tracking-wider">AI-Powered Podcast Network</span>
-              </motion.div>
-
               {/* Main Heading */}
               <motion.h1 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.1 }}
                 className="font-display text-4xl sm:text-5xl lg:text-6xl text-white leading-tight mb-6"
+                data-testid="hero-heading"
               >
-                THE WALL STREET
-                <span className="block text-white/60">INTELLIGENCE</span>
+                WALL STREET TERMINAL.
+                <span className="block text-white/60">MARKET INTELLIGENCE.</span>
               </motion.h1>
 
-              {/* Subheading */}
               <motion.p 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6, delay: 0.2 }}
-                className="font-body text-base lg:text-lg text-zinc-400 mb-10 max-w-xl leading-relaxed"
+                className="text-white font-headline uppercase tracking-[0.2em] text-sm sm:text-base mb-10"
+                data-testid="hero-tagline"
               >
-                The autonomous AI podcast engine for elite listeners.
-                Generate scripts, viral clips, and premium content—24/7, with Wall Street Terminal Market Intelligence.
-                <span className="block mt-3 text-white font-headline uppercase tracking-[0.2em] text-sm" data-testid="hero-tagline">Where High Tech Meets High Touch.</span>
+                Where High Tech Meets High Touch
               </motion.p>
 
               {/* CTA Buttons */}
