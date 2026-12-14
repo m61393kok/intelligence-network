@@ -1,0 +1,41 @@
+{
+  "summary": "Tested new membership pricing, Capital Seeker gating for companies, and Road Show end to end. Backend: 20/20 pytest pass (new file test_seeker_roadshow.py). Frontend: membership monthly/yearly prices; the /match company flow for a non-member (locked panel, company-only form, project range buttons, SeekerPlans with only the matching tier enabled); a real Stripe test checkout for seeker_1_monthly at $2,500 returning to /match?seeker_session=..., which unlocked matching and showed the SeekerBar 'Capital Seeker · $1M–$5M $2,500/mo'; Spotlight still visible; Road Show showing 'Pricing coming soon' with booking disabled; admin set the price through the UI to $1,500; a real Stripe Road Show payment showed 'Paid · being scheduled'; admin marked it scheduled (prompt note) then completed; the admin investor Discover lists the paid TEST company and not Ledgerline. Everything requested works. Only UX/minor issues were found.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "seeker.seeker_subscription (used by _member on every matchmaking call)", "issue": "Calls stripe.Subscription.retrieve on every company request, including the 15s matches/slots polling. This adds about 300-600ms per call and risks hitting Stripe rate limits. Cache for a short time or rely on webhooks."},
+      {"endpoint": "matchmaking._active_seeker_ids", "issue": "Ignores whether the subscription tier matches the profile tier. A company that changed its range to seeker_2 while on a seeker_1 plan is locked out (seeker_upgrade) but still shows up in investor/customer suggestions."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Membership PlanCard", "issue": "Yearly Inner Circle showed '$1200' instead of '$1,200'. FIXED by T1 with toLocaleString.", "selector": "[data-testid=plan-price-inner_circle]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/match SeekerGate for a paying member whose legacy company profile has no project_tier (test_pay_token / Ledgerline)", "issues": ["Only the profile form shows, with no explanation that companies now need a Capital Seeker plan and must pick a project range. A member who used to have access sees no reason why matching is locked. Add a notice or banner above the form."]},
+      {"screen": "/match SeekerGate after saving a company profile", "issues": ["The toast says 'Profile saved — finding your matches', which is misleading because the company still has to subscribe.", "The SeekerPlans panel renders above the form but the page stays scrolled at the bottom, so the plans are off-screen. Scroll to [data-testid=seeker-plans] after saving."]},
+      {"screen": "Road Show booking form", "issues": ["Uses the browser's native date input (type=date) instead of the shadcn Calendar/Popover picker."]},
+      {"screen": "Admin > Road Show", "issues": ["The description (up to 600 chars) is a single-line Input and gets cut off. Use a Textarea."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_seeker_roadshow.py", "/app/test_reports/pytest/pytest_seeker.xml"],
+  "action_items": [
+    "Add an explanatory notice in SeekerGate for companies without project_tier/seeker plan (especially existing paying members)",
+    "After profile save in SeekerGate: change toast copy and scroll to the seeker-plans panel",
+    "Cache seeker_subscription Stripe sync (e.g. sync at most every few minutes; rely on webhooks)",
+    "Filter _active_seeker_ids by tier matching the company's project_tier",
+    "Optional: shadcn date picker for Road Show date; Textarea for admin description"
+  ],
+  "critical_code_review_comments": [
+    "seeker_subscription fails open: on a StripeError the local 'active' status is kept. This is acceptable for outages, but a deleted or invalid subscription id stays active until a webhook arrives.",
+    "Switching seeker plans via Subscription.modify with create_prorations bills immediately on the next invoice with no confirmation step in the UI: one click on another plan button switches the plan. Consider a confirm dialog.",
+    "matchmaking.py is 744 lines (>700). Consider splitting it."
+  ],
+  "updated_files": ["/app/frontend/src/pages/Membership.jsx (price thousands separator)", "/app/backend/tests/test_seeker_roadshow.py (new)"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% of requested flows; 4 minor UX issues"},
+  "seed_data_creation": "Temporary TEST users t1s-* and t1ui-seeker, each with a session, profiles, seeker records and a road show booking. All deleted. The real Stripe test-mode seeker subscription created through the UI was canceled. A Stripe test-mode Road Show payment of $1,500 remains in Stripe test history only. The app_settings 'roadshow' document (created during testing; it was absent before) was deleted, so GET /api/roadshow returns price_usd null again. The test_pay_token Ledgerline profile was never modified. Note: test-free-user has 2 payment_transactions from today that were not created by T1.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest /app/backend/tests/test_seeker_roadshow.py. It seeds its own TEST users, simulates an active seeker subscription with a fake sub id (the Stripe sync error is swallowed), and restores the Road Show price to null. To complete Stripe hosted checkout in Playwright: click the Card radio at about (1062,318) on a 1920x1080 viewport, fill fields by placeholder inside page.frames ('Card number', 'MM / YY', 'Security code', 'First and last name', 'ZIP code'), uncheck the Link save checkbox, then click button[type=submit] inside the frame."
+}

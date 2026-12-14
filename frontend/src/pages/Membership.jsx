@@ -38,7 +38,7 @@ const PlanCard = ({ locked, plan, price, interval, active, busy, onSelect, index
     <h3 className="text-2xl font-bold tracking-tight mb-6">{plan.name}</h3>
     <div className="mb-8" data-testid={`plan-price-${plan.tier}`}>
       {founding && <p className="text-xs uppercase tracking-[0.25em] mb-2" data-testid={`plan-founding-${plan.tier}`}>First month $0 · then</p>}
-      <span className="text-5xl font-bold">${price}</span>
+      <span className="text-5xl font-bold">${Number(price).toLocaleString('en-US')}</span>
       <span className="opacity-60 ml-2">/ {interval}</span>
     </div>
     <ul className="space-y-3 mb-10 flex-1">

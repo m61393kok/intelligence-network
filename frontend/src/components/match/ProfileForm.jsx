@@ -39,7 +39,7 @@ export const ProfileForm = ({ profile, options, onSaved, companyOnly }) => {
     const body = { ...f, amount_min: amt(isCo ? f.amount_max : f.amount_min), amount_max: amt(f.amount_max), website: f.website || null, stage: isCo ? f.stage || null : null, project_tier: isCo ? f.project_tier || null : null };
     try {
       const saved = await call('/match/profile', 'PUT', body);
-      toast.success('Profile saved — finding your matches');
+      toast.success(companyOnly || isCo ? 'Profile saved' : 'Profile saved — finding your matches');
       onSaved(saved);
     } catch (err) { toast.error(err.message); } finally { setBusy(false); }
   };

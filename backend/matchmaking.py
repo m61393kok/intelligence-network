@@ -74,7 +74,9 @@ async def _member(user: User = Depends(require_auth)) -> User:
 
 
 async def _active_seeker_ids() -> set:
-    return {s["user_id"] async for s in db.seeker_subscriptions.find({"status": {"$in": ["active", "trialing"]}}, {"_id": 0, "user_id": 1})}
+    subs = {s["user_id"]: s["tier"] async for s in db.seeker_subscriptions.find({"status": {"$in": ["active", "trialing"]}}, {"_id": 0, "user_id": 1, "tier": 1})}
+    return {p["user_id"] async for p in db.match_profiles.find({"role": "company", "user_id": {"$in": list(subs)}}, {"_id": 0, "user_id": 1, "project_tier": 1})
+            if p.get("project_tier") == subs[p["user_id"]]}
 
 
 async def _my_profile(user: User) -> dict:

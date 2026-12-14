@@ -11,6 +11,8 @@ import { Spotlight } from '../components/match/Spotlight';
 import { SpotlightRevenue } from '../components/match/SpotlightRevenue';
 import { SeekerPlans, SeekerBar, useCheckoutReturn } from '../components/match/Seeker';
 import { RoadShow, RoadShowAdmin } from '../components/match/RoadShow';
+import { VaultMatches } from '../components/match/Vault';
+import { VaultAdmin } from '../components/match/VaultAdmin';
 
 const Locked = ({ onCompany }) => (
   <div className="border border-white/15 p-10 max-w-2xl" data-testid="match-locked">
@@ -27,6 +29,14 @@ const Locked = ({ onCompany }) => (
 
 const SeekerGate = ({ me, options, onSaved, reload }) => (
   <div className="mt-10 space-y-10" data-testid="seeker-gate">
+    <div className="border border-white/30 bg-white/5 p-5 max-w-3xl" data-testid="seeker-gate-notice">
+      <p className="text-sm font-semibold">Companies now match with a Capital Seeker plan</p>
+      <p className="text-sm text-zinc-400 mt-1">
+        {me.profile?.project_tier
+          ? 'Subscribe to the plan for your project range below to unlock introductions, podcast features and Road Shows.'
+          : 'Pick your project range on your company profile below and save — then choose the matching Capital Seeker plan.'}
+      </p>
+    </div>
     {me.profile?.project_tier && <SeekerPlans tier={me.profile.project_tier} reason={me.access_reason} onChanged={reload} />}
     <div>
       <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500 mb-4">{me.profile ? 'Your company profile' : 'Step 1 · Create your company profile'}</p>
@@ -63,6 +73,7 @@ export default function Matchmaking() {
     return () => clearInterval(t);
   }, [me?.has_access, me?.profile, loadMatches]);
   const tabs = [['discover', 'Discover'], ['matches', `Matches${matches.length ? ` (${matches.length})` : ''}${unread ? ` · ${unread} new` : ''}`], ['profile', 'My profile']];
+  if (me?.profile?.role === 'company') tabs.splice(1, 0, ['vault', 'Investor Vault']);
   if (me?.is_admin) tabs.push(['admin', 'Admin']);
 
   return (
@@ -72,7 +83,10 @@ export default function Matchmaking() {
         <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mt-3">Meet your match. Then get on air.</h1>
         <p className="text-zinc-400 mt-4 max-w-2xl text-sm sm:text-base">AI scores how well companies fit investors and customers. When both sides say yes, you match — then request a live guest slot or an AI-hosted Showcase episode with Alex & Sophie.</p>
         {!me || !options ? <Loader2 className="w-6 h-6 animate-spin mt-10" /> : gated ? (
-          <SeekerGate me={me} options={options} reload={loadMe} onSaved={(p) => { setMe({ ...me, profile: p }); loadMe(); }} />
+          <SeekerGate me={me} options={options} reload={loadMe} onSaved={(p) => {
+            setMe({ ...me, profile: p });
+            loadMe().then(() => setTimeout(() => document.querySelector('[data-testid="seeker-plans"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300));
+          }} />
         ) : !me.has_access ? <div className="mt-10"><Locked onCompany={() => setCompanyStart(true)} /></div> : (
           <>
             <div className="flex flex-wrap gap-2 mt-10 mb-8 border-b border-white/10 pb-4" data-testid="match-tabs">
@@ -87,7 +101,8 @@ export default function Matchmaking() {
             {tab === 'profile' && <ProfileForm profile={me.profile} options={options} onSaved={(p) => { setMe({ ...me, profile: p }); setTab('discover'); loadMe(); }} />}
             {tab === 'discover' && me.profile && <Discover onMatched={loadMatches} />}
             {tab === 'matches' && <Matches matches={matches} slots={slots} reload={loadMatches} />}
-            {tab === 'admin' && <><RoadShowAdmin /><SpotlightRevenue /><AdminFeatures /></>}
+            {tab === 'vault' && <VaultMatches />}
+            {tab === 'admin' && <><VaultAdmin /><RoadShowAdmin /><SpotlightRevenue /><AdminFeatures /></>}
             {me.profile?.role === 'company' && tab !== 'admin' && <RoadShow />}
           </>
         )}

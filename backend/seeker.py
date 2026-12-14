@@ -143,6 +143,8 @@ async def activate_seeker(session_id: str) -> bool:
         {"$setOnInsert": {"created_at": _now()}, "$set": {"user_id": rec["user_id"], "lookup_key": key, "tier": SEEKER_PLANS[key]["tier"],
                                                           "status": "active", "stripe_customer_id": s.customer, "updated_at": _now()}},
         upsert=True)
+    import vault
+    asyncio.create_task(vault.research_for_company(rec["user_id"]))
     return True
 
 
