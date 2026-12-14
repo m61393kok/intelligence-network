@@ -3,8 +3,9 @@ import { call } from './api';
 import { DealSearch } from './DealSearch';
 import { DealLists, DealPipeline } from './DealLists';
 import { DealOutreach } from './DealOutreach';
+import { DealInbox } from './DealInbox';
 
-const TABS = [['search', 'Search'], ['lists', 'Lists & notes'], ['pipeline', 'Pipeline'], ['outreach', 'Sequences & meetings']];
+const TABS = [['search', 'Search'], ['lists', 'Lists & notes'], ['pipeline', 'Pipeline'], ['outreach', 'Sequences & meetings'], ['inbox', 'Inbox']];
 const STAGES = ['Prospect', 'Contacted', 'Meeting', 'Due diligence', 'Term sheet', 'Funded', 'Passed'];
 
 export const DealRoom = () => {
@@ -24,6 +25,7 @@ export const DealRoom = () => {
       {tab === 'lists' && <DealLists lists={lists} reload={loadLists} stages={STAGES} />}
       {tab === 'pipeline' && <DealPipeline />}
       {tab === 'outreach' && <DealOutreach />}
+      {tab === 'inbox' && <DealInbox />}
     </section>
   );
 };

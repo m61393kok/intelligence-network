@@ -324,3 +324,8 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - mailer.send_email reply_to param
 - Frontend Matchmaking tab Deal Room (components/match/DealRoom.jsx, DealSearch, DealLists, DealOutreach)
 - Vault fixes: auto research once per 30 days per company; approval blocked when no contact; declined intro can be re-requested
+
+## 2026-12-14 Deal Room v2
+- Fixes: note reload, meeting email status returned/shown + retries, enroll message with first-email day + last_error shown, _advance_deal forward-only (meetings/enroll/replies never move deals backwards)
+- AI Email Writer: POST /api/crm/ai/draft (Alex persona, gpt-5.2 via generate_with_llm), {{investor_name}}/{{company_name}} placeholders filled at send; remove step
+- Inbox: crm_messages (email_out auto-logged, meeting, reply_in logged manually by company since no inbound email available); GET /api/crm/conversations, /{pid}; POST /{pid}/replies stops sequences

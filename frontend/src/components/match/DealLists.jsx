@@ -3,10 +3,10 @@ import { toast } from 'sonner';
 import { Trash2 } from 'lucide-react';
 import { call } from './api';
 
-const Note = ({ p }) => {
+const Note = ({ p, onSaved }) => {
   const [t, setT] = useState(p.note || '');
   const [dirty, setDirty] = useState(false);
-  const save = () => call(`/crm/notes/${p.provider_id}`, 'PUT', { text: t }).then(() => { setDirty(false); toast.success('Note saved'); }).catch((e) => toast.error(e.message));
+  const save = () => call(`/crm/notes/${p.provider_id}`, 'PUT', { text: t }).then(() => { setDirty(false); toast.success('Note saved'); onSaved(); }).catch((e) => toast.error(e.message));
   return (
     <div className="flex gap-2 mt-2">
       <textarea value={t} onChange={(e) => { setT(e.target.value); setDirty(true); }} rows={2} placeholder="Notes (only your team sees these)"
@@ -41,7 +41,7 @@ export const DealLists = ({ lists, reload, stages }) => {
                   <button type="button" onClick={() => toPipeline(p)} className="ml-auto underline" data-testid={`deal-to-pipeline-${p.provider_id}`}>Add to pipeline</button>
                   <button type="button" onClick={() => call(`/crm/lists/${l.list_id}/items/${p.provider_id}`, 'DELETE').then(reload)} className="underline text-zinc-500">Remove</button>
                 </div>
-                <Note p={p} />
+                <Note p={p} onSaved={reload} />
               </div>
             ))}
           </div>
