@@ -58,7 +58,21 @@ def _valid_url(u) -> bool:
     return isinstance(u, str) and u.startswith("http") and len(u) < 400
 
 
+_CITE = re.compile(r"</?cite[^>]*(?:>|$)")
+
+
+def _strip(v):
+    if isinstance(v, str):
+        return _CITE.sub("", v)
+    if isinstance(v, list):
+        return [_strip(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _strip(x) for k, x in v.items()}
+    return v
+
+
 def _clean_guide(d: dict) -> dict:
+    d = _strip(d)
     def items(key, fields):
         out = []
         for x in d.get(key) or []:
@@ -160,4 +174,8 @@ async def refresh_global_outlook(user: User = Depends(_member)):
 @api_router.on_event("startup")
 async def guide_index():
     await db.business_guides.create_index("key", unique=True)
+    async for g in db.business_guides.find({"status": "ready"}, {"_id": 0, "key": 1, "guide": 1}):
+        cleaned = _strip(g["guide"])
+        if cleaned != g["guide"]:
+            await db.business_guides.update_one({"key": g["key"]}, {"$set": {"guide": cleaned}})
     await db.business_guides.update_many({"status": "generating"}, {"$set": {"status": "failed", "error": "Interrupted by a restart — try again"}})

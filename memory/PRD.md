@@ -329,3 +329,10 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Fixes: note reload, meeting email status returned/shown + retries, enroll message with first-email day + last_error shown, _advance_deal forward-only (meetings/enroll/replies never move deals backwards)
 - AI Email Writer: POST /api/crm/ai/draft (Alex persona, gpt-5.2 via generate_with_llm), {{investor_name}}/{{company_name}} placeholders filled at send; remove step
 - Inbox: crm_messages (email_out auto-logged, meeting, reply_in logged manually by company since no inbound email available); GET /api/crm/conversations, /{pid}; POST /{pid}/replies stops sequences
+
+## 2026-12-14 Business guides + Deal Room v3
+- backend/business_guide.py: GET /api/gm/countries/{slug}/business (10 World Bank WDI business indicators, business/investment news, cached guide); POST .../business/guide (members) -> Claude web-search guide (overview, setup steps, taxes, incentives, risks, trending sectors now, outlook 2026-2035/2035-2050/2050-2075 as scenarios, official links; every item has source URL), cached 30 days in business_guides; GET/POST /api/gm/global-outlook (global version). Doing Business indicators retired by World Bank (API rejects them)
+- World Bank fetch: timeout 40s, error bodies not cached
+- CRM: AI reply summary (summary, sentiment, next step, suggested stage) on logged replies + resummarize; daily cron crm-reminders 9:00 NY (7+ days no reply, once per deal per 7 days); pipeline amount per deal + stage totals + open total
+- Vault: admin research schedules (weekly weekday / monthly 1st), cron vault-schedules 6:00 NY
+- Frontend: components/gm/Business.jsx (BusinessSection on country page, GlobalOutlook on Global Markets), DealInbox summaries, DealPipeline totals, VaultAdmin Schedules

@@ -31,7 +31,7 @@ def seed():
 
 
 def clean():
-    for c in ("crm_saved_searches", "crm_lists", "crm_notes", "crm_deals", "crm_sequences", "crm_enrollments", "crm_meetings", "vault_intros"):
+    for c in ("crm_saved_searches", "crm_lists", "crm_notes", "crm_deals", "crm_sequences", "crm_enrollments", "crm_meetings", "crm_messages", "crm_reminders", "vault_intros"):
         print(c, db[c].delete_many({"profile_id": PID}).deleted_count)
     db.crm_suppressions.delete_many({"email": "delivered@resend.dev"})
     db.capital_providers.delete_one({"provider_id": CP})

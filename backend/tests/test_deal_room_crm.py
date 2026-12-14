@@ -75,7 +75,7 @@ def seed():
                                  "created_at": NOW.isoformat()})
     yield
     pids = list(PID.values())
-    for c in ("crm_saved_searches", "crm_lists", "crm_notes", "crm_deals", "crm_sequences", "crm_enrollments", "crm_meetings", "vault_intros"):
+    for c in ("crm_saved_searches", "crm_lists", "crm_notes", "crm_deals", "crm_sequences", "crm_enrollments", "crm_meetings", "crm_messages", "crm_reminders", "vault_intros"):
         mdb[c].delete_many({"profile_id": {"$in": pids}})
     mdb.crm_suppressions.delete_many({"email": "delivered@resend.dev"})
     mdb.capital_providers.delete_many({"provider_id": {"$in": [P1, P2, P3]}})
@@ -295,7 +295,7 @@ class TestMeetings:
         m = r.json()
         assert m["status"] == "scheduled" and m["investor_email"] == "delivered@resend.dev"
         deal = next(x for x in api("GET", "/crm/pipeline", "co").json()["deals"] if x["provider_id"] == P1)
-        assert deal["stage"] == "Meeting"
+        assert deal["stage"] == "Funded"  # forward-only stages: P1 was marked Funded earlier, a meeting never moves it back
         assert any(x["meeting_id"] == m["meeting_id"] for x in api("GET", "/crm/meetings", "co").json()["meetings"])
         assert api("POST", f"/crm/meetings/{m['meeting_id']}/cancel", "co2").status_code == 404
         assert api("POST", f"/crm/meetings/{m['meeting_id']}/cancel", "co").status_code == 200

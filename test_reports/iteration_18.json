@@ -1,0 +1,50 @@
+{
+  "summary": "Tested all 6 features in the backend (13/13 new pytest + 20/20 Deal Room regression after fixing 1 outdated assertion) and in the UI with Playwright. What works: Kenya Doing-business section (10 WDI tiles, 8 news items, a full guide with 52 source links and 3 outlook horizons), Australia generated once from the UI (generating state shown, ready in about 2 min), Global outlook generated once (about 2 min) and renders, free user gets 403 / 401 without auth, pipeline amounts and stage totals ($175,000 open, Passed $900,000 left out), reply logging -> 'Alex is reading' -> summary with sentiment, next step and move-stage button, resummarize, reminders cron (only the backdated eligible deal was reminded; duplicate on the same day; not resent within 7 days), vault schedules (admin add weekly/monthly and stop in the UI; cron queued only the due schedule, 1 research job with count 3 finished; non-admin 403). Found 3 bugs: (1) the Global outlook guide shows raw <cite index='..'> tags (91 of them) in the UI; (2) 'Move deal to <stage>' in the Inbox wipes the deal amount; (3) AI outreach drafts sign off as 'ALEX MERCER / WALL STREET TERMINAL' instead of the company.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/gm/global-outlook (business_guide._clean_guide)", "issue": "Claude web-search citation markup ends up in the stored guide. The 'global' doc has 91 '<cite index=\"1-4,1-5\">...</cite>' tags in overview, trending_now, setup_steps and other fields, and the UI shows them as raw text. ke and au guides happened to have none, but any regeneration can include them. Fix: in _clean_guide strip the tags with re.sub(r'</?cite[^>]*>', '', s) on every text field, then regenerate the 'global' doc (delete it or let the main agent re-run it).", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "PUT /api/crm/pipeline/{pid}", "issue": "DealReq.amount_usd defaults to None and set_deal always $sets it, so any stage-only PUT erases the stored amount. Seen in the UI: Inbox 'Move deal to Due diligence' turned a $100,000 deal into null and the open pipeline total dropped from $175,000 to $75,000. Fix: only $set amount_usd when it is in req.model_fields_set, or send the amount from DealInbox."},
+      {"endpoint": "PUT /api/crm/pipeline/{pid}", "issue": "Inbox suggested_stage can move a deal backwards, because set_deal does not use the forward-only _advance_deal. For example, if the AI suggests 'Prospect' or 'Contacted' for a deal already at Term sheet, one click moves it back. Hide the button or skip the move when the suggested stage is not later than the current one."},
+      {"endpoint": "POST /api/crm/ai/draft", "issue": "The draft is signed 'ALEX MERCER\\nWALL STREET TERMINAL' even though it goes out as the company's own outreach. The system prompt casts the model as Alex Mercer and does not say to sign off as the company or founder (or to use a {{sender_name}} placeholder)."},
+      {"endpoint": "business_guide._clean_guide", "issue": "Detail fields are cut at 600 characters in the middle of a word, so guide items end abruptly ('...I di', '...confirm them with th'). Raise the limit, or ask the model for shorter text and cut on a sentence boundary."},
+      {"endpoint": "vault.run_schedules", "issue": "Monthly schedules run only when the cron fires on day 1 (UTC). If that day's run is missed or fails 3 times, the whole month is skipped. Weekday/day are also checked in UTC while the UI says 6:00am New York (fine at 11:00 UTC, but worth noting)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "GlobalOutlook / GuideBody", "issue": "Raw <cite index=...> markup is visible throughout the Global outlook card (root cause is in the backend, above)", "selector": "[data-testid='gm-global']", "priority": "HIGH"},
+      {"component": "DealInbox Summary move button", "issue": "After the move, the deal amount is cleared (backend PUT without amount_usd), the button stays visible, and the pipeline is not refreshed", "selector": "[data-testid^='inbox-move-stage-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Free user on a country page", "issue": "Free users still see 'Research with AI'. Clicking it only shows a 403 toast ('Country business guides are for WST Insider...'). Show an upgrade CTA or a disabled state for non-members instead.", "affected_selectors": ["gm-guide-generate", "gm-global-generate"]},
+      {"flow": "Refresh research button", "issue": "For a ready guide younger than 30 days the button says 'Refresh research', but the backend just returns the cached doc, so the click gives no feedback. Hide the button until the guide expires, or say when it will refresh.", "affected_selectors": ["gm-guide-generate"]}
+    ],
+    "design_issues": [
+      {"screen": "Country guide", "issues": ["Some guide text contains raw inline URLs, e.g. '(https://www.kra.go.ke/...)' in the ke guide; these should be source links instead"]},
+      {"screen": "Vault schedules form", "issues": ["The Frequency select has an empty 'Frequency' placeholder option. Choosing it sends '' and gets a 422 error toast. Remove the placeholder option."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_business_reminders_schedules.py", "/app/backend/tests/ui_seed_it18.py", "/app/backend/tests/test_deal_room_crm.py", "/app/test_reports/pytest/it18.xml", "/app/test_reports/pytest/it18_dealroom.xml"],
+  "action_items": [
+    "Strip <cite ...> / </cite> tags in business_guide._clean_guide (all text fields), then regenerate or clean the existing 'global' business_guides doc",
+    "Stop stage-only PUT /api/crm/pipeline/{pid} from wiping amount_usd (use model_fields_set), and make the Inbox move button forward-only and refresh the pipeline",
+    "AI draft (/api/crm/ai/draft): sign off as the company/founder, not as ALEX MERCER / WALL STREET TERMINAL",
+    "Show free users an upgrade CTA instead of an active 'Research with AI' button that returns 403",
+    "Avoid cutting guide items mid-word at 600 characters"
+  ],
+  "critical_code_review_comments": [
+    "business_guide: POST country_guide lets any member start up to about 250 country generations (10 web searches each); a per-user or daily cap would control AI cost",
+    "crm.run_reminders aggregates and sorts the whole crm_messages collection by 'at' on every run with no profile filter. That is fine now; as data grows, add a $match on at <= cutoff with an index",
+    "crm.log_reply uses a bare asyncio.create_task(_summarize_reply) with no reference kept (it can be garbage-collected); use the _spawn pattern from business_guide",
+    "BusinessSection: if GET /gm/countries/{slug}/business fails, the error is swallowed and the section spins forever"
+  ],
+  "updated_files": ["/app/backend/tests/test_business_reminders_schedules.py (new)", "/app/backend/tests/ui_seed_it18.py (new)", "/app/backend/tests/test_deal_room_crm.py (meeting test now expects forward-only 'Funded'; teardown also deletes crm_messages/crm_reminders)", "/app/backend/tests/ui_seed_crm.py (clean also deletes crm_messages/crm_reminders)"],
+  "success_rate": {"backend": "100% of tests passed (33/33); 1 HIGH data-quality bug (cite tags) plus minor issues", "frontend": "about 85%: all flows work; cite tags shown in the Global outlook and amount wiped on Inbox move"},
+  "seed_data_creation": "Temporary TEST_it18 company/user/session/fake seeker sub, 6 cp_TEST_it18_* providers, intros, backdated crm_messages, deals, enrollment, crm_reminders: all deleted (counts checked as 0). Also deleted 5 orphaned crm_messages from earlier test_deal_room_crm runs (TEST_prof_crm_co_* only). Test vault_schedules (3 from the API, 2 from the UI) were deleted by id. automation_runs keys crm-reminders:2026-12-14 and vault-schedules:2026-12-14 (created by my test cron calls) were deleted so the real cron can still run today. Kept on purpose: business_guides country:au and global (generated once each, as requested) and vault_jobs vj_55cd231ddc (scheduled Fintech/Europe research, count 3, finished; it added 1 pending_review provider). Reminder emails went only to delivered@resend.dev.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_business_reminders_schedules.py -p no:xdist -v. It seeds and cleans its own data. The reminder and vault-schedule cron tests need today's automation_runs keys (crm-reminders:<date>, vault-schedules:<date>) to not exist, and the vault test triggers 1 real research (count 3). Delete those keys afterwards. UI: python tests/ui_seed_it18.py seed -> cookie session_token=TEST_it18_token -> /match -> match-tab-dealroom -> deal-tab-pipeline / deal-tab-inbox; then run 'clean'. Warning: the backend uvicorn reload also watches backend/tests, so editing test files restarts the backend and kills in-flight AI background tasks (guides, research). Don't edit files while a generation is running.",
+  "rca of the issue": "Cite tags: _run_llm returns Claude's web-search answer text, which contains <cite index> citation markup inside JSON string values. _clean_guide only checks types and lengths, never strips markup, and GuideBody renders the strings as text. Amount wipe: DealInbox.move sends {stage} only; DealReq.amount_usd defaults to None and set_deal sets amount_usd unconditionally."
+}
