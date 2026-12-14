@@ -55,3 +55,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/country-alerts"
     method: POST
     enabled: true
+  - name: crm-outreach
+    description: "Sends due investor outreach sequence emails (only to approved introductions)"
+    cron: "15 * * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/crm-outreach"
+    method: POST
+    enabled: true

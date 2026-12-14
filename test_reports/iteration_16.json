@@ -1,0 +1,38 @@
+{
+  "summary": "Investor Vault (backend/vault.py + Vault.jsx/VaultAdmin.jsx) tested end-to-end. Backend: 20/20 pytest pass. They cover 403 for non-admins on all 7 /vault/admin/* endpoints, 401 when unauthenticated, 422 validation, the provider list with counts and jobs, the status/category/industry/continent/country/city/q filters, approve, matches ranked by score with NO contact data before approval, 403 for investor, customer, a company without a seeker plan and a free user, no industry overlap -> nothing shown and 404 on intro, intro -> 409 on duplicate -> admin approve -> contact unlocked (email info@norrsken22.com), and deciding again -> 404. Ran exactly 1 real AI research job from the UI (VC / Energy / Europe / $3M / 3): it finished 'done' in about 30s with 3 real providers added as pending_review (Transition Ventures, Extantia Capital, World Fund), with real check ranges, verified emails/phones and no duplicate domains. Industry matching checked: temporarily approving Extantia (Energy) showed it to the Energy company (score 72, 'Deal size fits their range') but not to the Fintech company; it was then set back to pending_review. UI: Admin tab vault-admin shows counts, research form, jobs list, filters, rows with contact values, source links and 'verified on source page' labels; the approve button works. Company: match-tab-vault lists approved providers ranked 74/69/69 with reasons; Request introduction -> 'Awaiting approval' with no contact; admin vault-admin-intros -> Approve & share contact -> company sees vault-contact with email, phone, contact page and LinkedIn. A company without a plan sees the seeker gate and no vault tab; the investor sees no vault tab; the Energy company sees vault-empty. No bugs block the core flows.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "seeker.activate_seeker -> vault.research_for_company", "issue": "Each Capital Seeker activation automatically queues up to 2 paid AI jobs, and the category is always 'Venture Capital'. Nothing stops it from running again when the same user re-subscribes, so AI costs can pile up. asyncio.create_task results are not kept, so the tasks could be garbage-collected."},
+      {"endpoint": "/api/vault/providers/{id}/intro", "issue": "The unique (profile_id, provider_id) index means a declined intro can never be requested again, and the company gets a misleading 409 'already requested'. No email or notification is sent to the company when the admin approves or declines."},
+      {"endpoint": "/api/vault/matches", "issue": "A provider with an empty contact (e.g. Partech Africa: contact {}) can be approved and introduced. The company then gets an empty vault-contact block. Consider blocking approval, or showing 'no published contact', when contact is empty."},
+      {"endpoint": "vault_score", "issue": "The 'International' region (and providers with no continents) adds +7 but no reason text, so the shown reasons don't explain the full score. The AI left check_min/max null for Partech even though its description says 'USD 1m to 15m'."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin > Investor Vault", "issues": ["The status filter shows the raw value 'pending_review' (with underscore). Use labels.", "The country/city/name filter inputs fire 3 API calls on every keystroke (no debounce).", "Providers with no check size show '— – —'."]},
+      {"screen": "Company > Road Show (previous feature)", "issues": ["Uses the browser's native date input (mm/dd/yyyy) instead of the shadcn calendar."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_vault_investors.py", "/app/backend/tests/vault_seed.py", "/app/test_reports/pytest/vault_results.xml"],
+  "action_items": [
+    "Optional: let a declined intro be requested again, or return a clearer message; notify the company when an intro is approved",
+    "Optional: guard approval or intro for providers with an empty contact",
+    "Optional: limit or deduplicate the automatic research_for_company jobs, and keep task references",
+    "Optional: status filter labels, debounce for the text filters"
+  ],
+  "critical_code_review_comments": [
+    "vault.py: create_task(run_research) without a stored reference (GC risk). _job_lock runs jobs one at a time, so the jobs list should show 'queued' — it does.",
+    "_verify fetches URLs the AI provides from the server. This is low SSRF risk (admin-only trigger) but consider blocking private IPs.",
+    "Contact gating is correct: _public() whitelist plus contact only when intro.status == 'approved'."
+  ],
+  "updated_files": ["/app/backend/tests/test_vault_investors.py", "/app/backend/tests/vault_seed.py"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Temporary TEST_ users test-vault-co1/co2 (companies with fake seeker_1 subs), test-vault-inv, test-vault-cust, created via vault_seed.py and fully removed (users, sessions, profiles, subs, 2 intros). Data changes kept: Norrsken22, TLcom and Partech Africa are now 'approved' (allowed by the brief); Janngo is still pending_review. 1 AI job vj_a806d56fee added 3 real providers (Transition Ventures, Extantia Capital, World Fund), all pending_review. Extantia was approved briefly and set back to pending_review (its reviewed_by/updated_at fields changed).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: python /app/backend/tests/vault_seed.py seed; REACT_APP_BACKEND_URL=... pytest tests/test_vault_investors.py; python vault_seed.py clean. The tests expect Norrsken22 (cp_f410f15e8746) and TLCOM (cp_50b8fab06d94) to exist, and approve them. Fake seeker subs work because a StripeError keeps the stored status."
+}

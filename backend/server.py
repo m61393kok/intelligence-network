@@ -2118,6 +2118,7 @@ import global_markets  # noqa: E402,F401
 import settlement  # noqa: E402,F401
 import seeker  # noqa: E402,F401
 import vault  # noqa: E402,F401
+import crm  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

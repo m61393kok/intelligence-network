@@ -12,6 +12,7 @@ import { SpotlightRevenue } from '../components/match/SpotlightRevenue';
 import { SeekerPlans, SeekerBar, useCheckoutReturn } from '../components/match/Seeker';
 import { RoadShow, RoadShowAdmin } from '../components/match/RoadShow';
 import { VaultMatches } from '../components/match/Vault';
+import { DealRoom } from '../components/match/DealRoom';
 import { VaultAdmin } from '../components/match/VaultAdmin';
 
 const Locked = ({ onCompany }) => (
@@ -73,7 +74,7 @@ export default function Matchmaking() {
     return () => clearInterval(t);
   }, [me?.has_access, me?.profile, loadMatches]);
   const tabs = [['discover', 'Discover'], ['matches', `Matches${matches.length ? ` (${matches.length})` : ''}${unread ? ` · ${unread} new` : ''}`], ['profile', 'My profile']];
-  if (me?.profile?.role === 'company') tabs.splice(1, 0, ['vault', 'Investor Vault']);
+  if (me?.profile?.role === 'company') tabs.splice(1, 0, ['vault', 'Investor Vault'], ['dealroom', 'Deal Room']);
   if (me?.is_admin) tabs.push(['admin', 'Admin']);
 
   return (
@@ -102,6 +103,7 @@ export default function Matchmaking() {
             {tab === 'discover' && me.profile && <Discover onMatched={loadMatches} />}
             {tab === 'matches' && <Matches matches={matches} slots={slots} reload={loadMatches} />}
             {tab === 'vault' && <VaultMatches />}
+            {tab === 'dealroom' && <DealRoom />}
             {tab === 'admin' && <><VaultAdmin /><RoadShowAdmin /><SpotlightRevenue /><AdminFeatures /></>}
             {me.profile?.role === 'company' && tab !== 'admin' && <RoadShow />}
           </>

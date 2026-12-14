@@ -31,7 +31,7 @@ const Card = ({ m, onIntro }) => (
       {m.website && <a href={m.website} target="_blank" rel="noreferrer" className="text-xs underline flex items-center gap-1"><Globe size={12} />Website</a>}
       {!m.intro_status && <button type="button" onClick={() => onIntro(m)} data-testid={`vault-intro-${m.provider_id}`} className="ml-auto bg-white text-black px-4 h-9 text-[11px] uppercase tracking-[0.2em] font-semibold hover:bg-zinc-200">Request introduction</button>}
       {m.intro_status === 'requested' && <span className="ml-auto text-xs text-zinc-400 flex items-center gap-1" data-testid={`vault-intro-pending-${m.provider_id}`}><Lock size={12} />Awaiting approval</span>}
-      {m.intro_status === 'declined' && <span className="ml-auto text-xs text-zinc-500">Introduction not approved</span>}
+      {m.intro_status === 'declined' && <button type="button" onClick={() => onIntro(m)} data-testid={`vault-intro-retry-${m.provider_id}`} className="ml-auto text-xs underline text-zinc-400 hover:text-white">Not approved · request again</button>}
     </div>
     {m.contact && <Contact c={m.contact} checks={m.contact_checks} />}
   </div>

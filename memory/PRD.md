@@ -311,3 +311,16 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - SITE_URL now https://wallstreetterminal.tv (email links)
 - Strip: spark = 30-day USD cross from ECB history (recharts, reversed axis so up = local stronger)
 - Morning briefing prompt includes global_markets.starred_movers() (top 12 most-starred countries, |move| >= 0.75%, max 3, aggregate only, no member names)
+
+## 2026-12-14 Pricing, Capital Seeker, Road Show, Investor Vault
+- PLANS: Insider $50/mo $500/yr, Inner Circle $120/mo $1,200/yr; server.ensure_stripe_price() at startup creates new prices (transfer_lookup_key) and migrates subs (proration none) - user chose move everyone
+- backend/seeker.py: Capital Seeker plans seeker_1 ($1M-$5M: 2500/mo, 25000/yr), seeker_2 ($5,000,001-$50M: 4500/mo, 45000/yr); companies need plan matching profile project_tier; Road Show one-time checkout, admin-set price (app_settings key roadshow), bookings admin statuses
+- backend/vault.py: Investor Vault. Admin AI research (Claude sonnet-5-5 + web_search/web_fetch) -> capital_providers pending_review; server re-fetches source pages to verify email/phone/person; dedupe by domain; admin approves; vault_score mutual fit (industry, check size, stage, continent); company sees matches (no contact) -> request intro -> admin approves -> contact shown. Auto research queued when a seeker subscribes
+- Frontend: Matchmaking tabs Investor Vault (VaultMatches) + Admin (VaultAdmin, RoadShowAdmin); components/match/Seeker.jsx, RoadShow.jsx
+- emergentintegrations upgraded to 0.2.2
+
+## 2026-12-14 Deal Room (Apollo-style)
+- backend/crm.py: /crm/search (filters category/industry/continent/country/city/amount/stage, fit score), saved searches, lists + notes, pipeline (7 stages), email sequences (enroll only after approved intro; hourly cron crm-outreach; reply-to company email; HMAC unsubscribe -> crm_suppressions), meetings (emails both sides, cancel)
+- mailer.send_email reply_to param
+- Frontend Matchmaking tab Deal Room (components/match/DealRoom.jsx, DealSearch, DealLists, DealOutreach)
+- Vault fixes: auto research once per 30 days per company; approval blocked when no contact; declined intro can be re-requested

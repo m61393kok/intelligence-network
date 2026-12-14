@@ -95,13 +95,13 @@ TAGLINE_HTML = ('<table role="presentation" width="100%" style="background:#000"
                 'font-family:Arial,sans-serif;font-size:12px;letter-spacing:2px;color:#fff">WHERE HIGH TECH MEETS HIGH TOUCH.</td></tr></table>')
 
 
-async def send_email(*, to: str, subject: str, html: str) -> str:
+async def send_email(*, to: str, subject: str, html: str, reply_to: str = None) -> str:
     """Internal only: recipient and html always come from server-side records/templates."""
     _assert_safe_email(subject, html)
     html += TAGLINE_HTML
     payload = {"to": [to], "subject": subject, "html": html, "from_name": os.environ["EMAIL_FROM_NAME"]}
-    if os.environ.get("EMAIL_REPLY_TO"):
-        payload["contact_email"] = os.environ["EMAIL_REPLY_TO"]
+    if reply_to or os.environ.get("EMAIL_REPLY_TO"):
+        payload["contact_email"] = reply_to or os.environ["EMAIL_REPLY_TO"]
     try:
         async with httpx.AsyncClient(timeout=30) as client:
             resp = await client.post(f"{EMAIL_BASE_URL}/api/v1/email/send",

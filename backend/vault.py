@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import List, Literal, Optional
 from urllib.parse import urlparse
 
@@ -12,7 +12,7 @@ import httpx
 from fastapi import BackgroundTasks, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from server import api_router, db, User, require_auth, require_admin, _parse_llm_json
+from server import api_router, db, User, require_admin, _parse_llm_json
 from matchmaking import SECTORS, STAGES, _member, _my_profile
 
 logger = logging.getLogger(__name__)
@@ -24,6 +24,7 @@ REGION_TO_CONTINENT = {"Northeast": "North America", "Southeast": "North America
                        "Southwest": "North America", "West": "North America"}
 CONTACT_FIELDS = ("email", "phone", "contact_page", "person_name", "person_title", "linkedin")
 _job_lock = asyncio.Lock()
+_tasks: set = set()
 
 
 def _now() -> str:
@@ -187,7 +188,9 @@ async def queue_research(req: ResearchRequest, by: str, background_tasks: Option
     if background_tasks:
         background_tasks.add_task(run_research, job_id)
     else:
-        asyncio.create_task(run_research(job_id))
+        t = asyncio.create_task(run_research(job_id))
+        _tasks.add(t)
+        t.add_done_callback(_tasks.discard)
     return job_id
 
 
@@ -195,6 +198,9 @@ async def research_for_company(user_id: str):
     """When a Capital Seeker subscribes, queue AI research aimed at their industries and raise."""
     p = await db.match_profiles.find_one({"user_id": user_id, "role": "company"}, {"_id": 0})
     if not p:
+        return
+    recent = (datetime.now(timezone.utc) - timedelta(days=30)).isoformat()
+    if await db.vault_jobs.find_one({"requested_by": f"auto:{user_id}", "created_at": {"$gte": recent}}):
         return
     continent = REGION_TO_CONTINENT.get(p.get("region"))
     for sector in (p.get("sectors") or [])[:2]:
@@ -282,6 +288,11 @@ async def request_intro(provider_id: str, req: IntroRequest, user: User = Depend
     cp = await db.capital_providers.find_one({"provider_id": provider_id, "status": "approved"}, {"_id": 0})
     if not cp or vault_score(me, cp)[0] < 40:
         raise HTTPException(404, "Provider not found in your matches")
+    prev = await db.vault_intros.find_one({"profile_id": me["profile_id"], "provider_id": provider_id}, {"_id": 0, "status": 1})
+    if prev and prev["status"] == "declined":
+        await db.vault_intros.update_one({"profile_id": me["profile_id"], "provider_id": provider_id},
+                                         {"$set": {"status": "requested", "note": req.note, "created_at": _now()}})
+        return {"ok": True}
     try:
         await db.vault_intros.insert_one({"intro_id": f"vi_{uuid.uuid4().hex[:10]}", "profile_id": me["profile_id"], "user_id": user.user_id,
                                           "company": me["name"], "provider_id": provider_id, "provider": cp["name"], "note": req.note,
@@ -337,6 +348,10 @@ class ProviderEdit(BaseModel):
 @api_router.patch("/vault/admin/providers/{provider_id}")
 async def admin_edit_provider(provider_id: str, req: ProviderEdit, user: User = Depends(require_admin)):
     upd = {k: v for k, v in req.model_dump().items() if v is not None}
+    if req.status == "approved":
+        cp = await db.capital_providers.find_one({"provider_id": provider_id}, {"_id": 0, "contact": 1})
+        if cp is not None and not any(k in (cp.get("contact") or {}) for k in ("email", "phone", "contact_page")):
+            raise HTTPException(400, "This provider has no published email, phone or contact page — re-check sources before approving")
     upd.update(updated_at=_now(), reviewed_by=user.email)
     r = await db.capital_providers.update_one({"provider_id": provider_id}, {"$set": upd})
     if not r.matched_count:
