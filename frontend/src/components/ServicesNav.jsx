@@ -3,9 +3,11 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown, Menu, X, Radio, ListMusic, Crown, Send, Store, LineChart, Globe2, MapPin, ArrowLeftRight,
-  Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock,
+  Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search,
 } from 'lucide-react';
 import { useAuth } from '../App';
+import { MenuSearch } from './nav/MenuSearch';
+import { FeaturedEpisode } from './nav/FeaturedEpisode';
 
 export const SERVICE_GROUPS = [
   { id: 'podcast', label: 'Podcast', items: [
@@ -72,6 +74,8 @@ export const ServicesNav = () => {
   const ref = useRef(null);
   const close = () => { setOpen(null); setMobile(false); };
   const go = useGo(close);
+  const navigate = useNavigate();
+  const openPath = (path) => { close(); navigate(path); };
   const groups = SERVICE_GROUPS.filter((g) => !g.admin || user?.is_admin);
 
   useEffect(() => {
@@ -97,15 +101,32 @@ export const ServicesNav = () => {
             <AnimatePresence>
               {open === g.id && (
                 <motion.div role="menu" initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}
-                  className="absolute left-0 top-full pt-2 w-72 z-[60]" data-testid={`services-panel-${g.id}`}>
-                  <div className="bg-black/95 backdrop-blur-xl border border-white/15 py-2 shadow-2xl">
-                    {g.items.map((it) => <Item key={it.path} item={it} onGo={go} active={location.pathname === it.path} locked={it.member && !user} />)}
+                  className={`absolute left-0 top-full pt-2 z-[60] ${g.id === 'podcast' ? 'w-[34rem]' : 'w-72'}`} data-testid={`services-panel-${g.id}`}>
+                  <div className={`bg-black/95 backdrop-blur-xl border border-white/15 shadow-2xl ${g.id === 'podcast' ? 'grid grid-cols-[1fr_14rem]' : ''}`}>
+                    <div className="py-2">
+                      {g.items.map((it) => <Item key={it.path} item={it} onGo={go} active={location.pathname === it.path} locked={it.member && !user} />)}
+                    </div>
+                    {g.id === 'podcast' && <FeaturedEpisode onOpen={openPath} />}
                   </div>
                 </motion.div>
               )}
             </AnimatePresence>
           </div>
         ))}
+        <div className="relative">
+          <button type="button" aria-label="Search services and countries" onClick={() => setOpen(open === 'search' ? null : 'search')}
+            className={`p-2 transition-colors ${open === 'search' ? 'text-white' : 'text-zinc-300 hover:text-white'}`} data-testid="services-search-toggle">
+            <Search size={15} />
+          </button>
+          <AnimatePresence>
+            {open === 'search' && (
+              <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.15 }}
+                className="absolute right-0 top-full pt-2 w-80 z-[60]" data-testid="services-panel-search">
+                <div className="bg-black border border-white/15 p-3 shadow-2xl"><MenuSearch groups={groups} onGo={go} autoFocus /></div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
 
       <button type="button" onClick={() => setMobile(!mobile)} className="lg:hidden p-2 border border-white/15 text-white" aria-label="Open services menu" data-testid="services-mobile-toggle">
@@ -115,10 +136,12 @@ export const ServicesNav = () => {
         {mobile && (
           <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.18 }}
             className="lg:hidden fixed left-0 right-0 top-16 bottom-0 overflow-y-auto bg-black border-t border-white/10 z-[60] px-4 py-4" data-testid="services-mobile-panel">
+            <div className="mb-5"><MenuSearch groups={groups} onGo={go} /></div>
             {groups.map((g) => (
               <div key={g.id} className="mb-4">
                 <p className="flex items-center gap-2 px-3 mb-1 font-mono text-[10px] uppercase tracking-[0.3em] text-zinc-500"><Radio size={10} />{g.label}</p>
                 {g.items.map((it) => <Item key={it.path} item={it} onGo={go} active={location.pathname === it.path} locked={it.member && !user} />)}
+                {g.id === 'podcast' && <div className="border border-white/10 mt-2"><FeaturedEpisode onOpen={openPath} /></div>}
               </div>
             ))}
           </motion.div>

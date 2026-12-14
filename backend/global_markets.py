@@ -118,6 +118,13 @@ async def list_countries(q: str = "", region: str = "", user: User = Depends(req
     return {"countries": docs, "organizations": orgs, "roster": {"source": ROSTER["source"], "retrieved_at": ROSTER["retrieved_at"]}}
 
 
+@api_router.get("/gm/search-index")
+async def search_index():
+    docs = await db.gm_countries.find({}, {"_id": 0, "name": 1, "slug": 1, "region": 1, "iso2": 1, "iso3": 1, "currencies": 1}).sort("name", 1).to_list(400)
+    orgs = await db.gm_org_profiles.find({}, {"_id": 0, "app_id": 1, "name": 1, "region": 1, "label": 1}).to_list(20)
+    return {"countries": docs, "organizations": orgs}
+
+
 @api_router.get("/gm/resolve/{key}")
 async def resolve(key: str, user: User = Depends(require_auth)):
     k = key.lower()

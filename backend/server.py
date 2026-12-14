@@ -800,6 +800,19 @@ async def create_checkout(req: CheckoutRequest, user: User = Depends(require_aut
         raise HTTPException(400, "Unknown plan")
     if (await get_membership(user))["active"]:
         raise HTTPException(409, "You already have an active membership — use Manage Plan to change it")
+    stale = await db.payment_transactions.find(
+        {"user_id": user.user_id, "payment_status": "pending", "status": "initiated"}, {"_id": 0, "session_id": 1}).to_list(20)
+    for t in stale:
+        try:
+            s = await asyncio.to_thread(stripe.checkout.Session.retrieve, t["session_id"])
+            if s.status == "open":
+                await asyncio.to_thread(stripe.checkout.Session.expire, t["session_id"])
+            elif s.status == "complete":
+                raise HTTPException(409, "A membership checkout already completed — refresh to see your plan")
+        except stripe.error.StripeError:
+            pass
+        await db.payment_transactions.update_one({"session_id": t["session_id"], "payment_status": "pending"},
+                                                 {"$set": {"status": "expired", "payment_status": "expired"}})
     had_subscription = await db.payment_transactions.find_one(
         {"user_id": user.user_id, "stripe_subscription_id": {"$ne": None}})
     prices = stripe.Price.list(lookup_keys=[req.lookup_key], active=True, limit=1).data
@@ -844,7 +857,7 @@ async def payment_status(session_id: str):
     if record.get("payment_status") != "paid":
         try:
             s = stripe.checkout.Session.retrieve(session_id)
-            if s.payment_status == "paid" or s.status == "complete":
+            if s.status == "complete" and s.payment_status in ("paid", "no_payment_required"):
                 await db.payment_transactions.update_one(
                     {"session_id": session_id, "payment_status": {"$ne": "paid"}},
                     {"$set": _mark_paid(s)})
@@ -891,12 +904,14 @@ async def stripe_webhook(request: Request):
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and (obj.get("metadata") or {}).get("kind") == "spotlight":
         await matchmaking.activate_spotlight(obj["id"], public_base(request))
         return {"status": "ok"}
+    if t == "refund.updated" and obj.get("status") == "succeeded" and (obj.get("metadata") or {}).get("kind") == "spotlight":
+        await matchmaking.mark_spotlight_refunded(session_id=obj["metadata"].get("session_id"), base_url=public_base(request))
+        return {"status": "ok"}
     if t == "charge.refunded" and obj.get("refunded") and obj.get("payment_intent"):
         await matchmaking.mark_spotlight_refunded(payment_intent=obj["payment_intent"], base_url=public_base(request))
-    if t == "checkout.session.completed":
+    if t == "checkout.session.completed" and obj.get("payment_status") in ("paid", "no_payment_required"):
         await db.payment_transactions.update_one(
-            {"session_id": obj["id"], "payment_status": {"$ne": "paid"}},
-            {"$set": {**_mark_paid(obj), "payment_status": obj.get("payment_status", "paid")}})
+            {"session_id": obj["id"], "payment_status": {"$ne": "paid"}}, {"$set": _mark_paid(obj)})
     elif t == "checkout.session.async_payment_succeeded":
         await db.payment_transactions.update_one({"session_id": obj["id"]},
             {"$set": {"payment_status": "paid", "updated_at": now}})
@@ -1690,7 +1705,10 @@ async def share_episode(episode_id: str, request: Request):
 
 @api_router.get("/media/clips/{episode_id}.mp4")
 async def download_clip(episode_id: str, user: User = Depends(require_auth)):
-    ep = await db.episodes.find_one({"episode_id": episode_id, "clip_status": "ready"}, {"_id": 0, "clip_path": 1, "briefing_date": 1})
+    query = {"episode_id": episode_id, "clip_status": "ready"}
+    if not is_admin(user):
+        query.update(kind={"$in": PUBLIC_KINDS}, in_feed=True)
+    ep = await db.episodes.find_one(query, {"_id": 0, "clip_path": 1, "briefing_date": 1})
     if not ep:
         raise HTTPException(404, "Clip not found")
     data, _ = await asyncio.to_thread(media.get_object, ep["clip_path"])

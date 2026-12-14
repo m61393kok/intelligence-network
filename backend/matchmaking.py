@@ -541,17 +541,24 @@ async def activate_spotlight(session_id: str, base_url: str = "") -> dict:
         status = "expired" if s.status == "expired" else "pending"
         await db.spotlight_payments.update_one({"session_id": session_id}, {"$set": {"payment_status": status}})
         return {**rec, "payment_status": status}
-    claimed = await db.spotlight_payments.find_one_and_update({"session_id": session_id, "activated": False},
-                                                              {"$set": {"activated": True, "payment_status": "paid", "paid_at": _now(),
-                                                                        "payment_intent": s.payment_intent}})
-    if claimed:
-        prof = await db.match_profiles.find_one({"profile_id": rec["profile_id"]}, {"_id": 0, "spotlight_until": 1})
-        base = max(datetime.now(timezone.utc), datetime.fromisoformat(prof["spotlight_until"])) if prof and prof.get("spotlight_until") else datetime.now(timezone.utc)
-        until = (base + timedelta(days=SPOTLIGHT_PLANS[rec["plan"]]["days"])).isoformat()
-        await db.match_profiles.update_one({"profile_id": rec["profile_id"]}, {"$set": {"spotlight_until": until}})
-        await db.spotlight_payments.update_one({"session_id": session_id}, {"$set": {"spotlight_until": until}})
-        if base_url:
-            asyncio.create_task(_receipt_email(rec, until, base_url))
+    days = SPOTLIGHT_PLANS[rec["plan"]]["days"]
+    now = datetime.now(timezone.utc)
+    current = {"$ifNull": [{"$dateFromString": {"dateString": "$spotlight_until", "onError": now}}, now]}
+    # Atomic, idempotent extension: concurrent or retried activations each add their days exactly once
+    await db.match_profiles.update_one(
+        {"profile_id": rec["profile_id"], "spotlight_sessions": {"$ne": session_id}},
+        [{"$set": {"spotlight_until": {"$dateToString": {"format": "%Y-%m-%dT%H:%M:%S.%L+00:00", "date": {
+            "$dateAdd": {"startDate": {"$max": [now, current]}, "unit": "day", "amount": days}}}},
+            "spotlight_sessions": {"$concatArrays": [{"$ifNull": ["$spotlight_sessions", []]}, [session_id]]}}}])
+    prof = await db.match_profiles.find_one({"profile_id": rec["profile_id"]}, {"_id": 0, "spotlight_until": 1})
+    until = (prof or {}).get("spotlight_until") or (now + timedelta(days=days)).isoformat()
+    start = (datetime.fromisoformat(until) - timedelta(days=days)).isoformat()
+    claimed = await db.spotlight_payments.find_one_and_update(
+        {"session_id": session_id, "activated": False},
+        {"$set": {"activated": True, "payment_status": "paid", "paid_at": _now(), "payment_intent": s.payment_intent,
+                  "spotlight_from": start, "spotlight_until": until}})
+    if claimed and base_url:
+        asyncio.create_task(_receipt_email(rec, until, base_url))
     return await db.spotlight_payments.find_one({"session_id": session_id}, {"_id": 0})
 
 
@@ -622,20 +629,32 @@ async def spotlight_summary(user: User = Depends(require_admin)):
 
 async def mark_spotlight_refunded(session_id: Optional[str] = None, payment_intent: Optional[str] = None, base_url: str = "") -> Optional[dict]:
     query = {"session_id": session_id} if session_id else {"payment_intent": payment_intent}
-    rec = await db.spotlight_payments.find_one_and_update({**query, "payment_status": "paid"},
-                                                          {"$set": {"payment_status": "refunded", "refunded_at": _now()}})
+    rec = await db.spotlight_payments.find_one({**query, "payment_status": {"$in": ["paid", "refund_pending"]}}, {"_id": 0})
     if not rec:
         return None
+    sid = rec["session_id"]
+    now = datetime.now(timezone.utc)
+    days = SPOTLIGHT_PLANS[rec["plan"]]["days"]
+    end = datetime.fromisoformat(rec["spotlight_until"]) if rec.get("spotlight_until") else now
+    start = datetime.fromisoformat(rec["spotlight_from"]) if rec.get("spotlight_from") else end - timedelta(days=days)
+    unused_ms = max(0, int((end - max(now, start)).total_seconds() * 1000))
+    # Remove only the unused part of this purchase, once (idempotent across retries and restarts)
+    await db.match_profiles.update_one(
+        {"profile_id": rec["profile_id"], "spotlight_refunds": {"$ne": sid}, "spotlight_until": {"$exists": True}},
+        [{"$set": {"spotlight_until": {"$dateToString": {"format": "%Y-%m-%dT%H:%M:%S.%L+00:00", "date": {"$dateSubtract": {
+            "startDate": {"$dateFromString": {"dateString": "$spotlight_until"}}, "unit": "millisecond", "amount": unused_ms}}}},
+            "spotlight_refunds": {"$concatArrays": [{"$ifNull": ["$spotlight_refunds", []]}, [sid]]}}}])
     prof = await db.match_profiles.find_one({"profile_id": rec["profile_id"]}, {"_id": 0, "spotlight_until": 1, "name": 1, "user_id": 1})
     new_end = None
     if prof and prof.get("spotlight_until"):
-        until = datetime.fromisoformat(prof["spotlight_until"]) - timedelta(days=SPOTLIGHT_PLANS[rec["plan"]]["days"])
-        if until <= datetime.now(timezone.utc):
+        until = datetime.fromisoformat(prof["spotlight_until"])
+        if until <= now:
             await db.match_profiles.update_one({"profile_id": rec["profile_id"]}, {"$unset": {"spotlight_until": ""}})
         else:
             new_end = until
-            await db.match_profiles.update_one({"profile_id": rec["profile_id"]}, {"$set": {"spotlight_until": until.isoformat()}})
-    if prof and base_url:
+    done = await db.spotlight_payments.find_one_and_update({"session_id": sid, "payment_status": {"$in": ["paid", "refund_pending"]}},
+                                                           {"$set": {"payment_status": "refunded", "refunded_at": _now()}})
+    if done and prof and base_url:
         asyncio.create_task(_refund_email(rec, prof, new_end, base_url))
     return rec
 
@@ -681,14 +700,22 @@ async def _refund_email(rec: dict, prof: dict, new_end: Optional[datetime], base
 
 @api_router.post("/spotlight/admin/refund/{session_id}")
 async def refund_spotlight(session_id: str, request: Request, user: User = Depends(require_admin)):
-    rec = await db.spotlight_payments.find_one({"session_id": session_id, "payment_status": "paid"}, {"_id": 0})
+    rec = await db.spotlight_payments.find_one({"session_id": session_id, "payment_status": {"$in": ["paid", "refund_pending"]}}, {"_id": 0})
     if not rec:
         raise HTTPException(404, "No paid Spotlight with that payment")
     pi = rec.get("payment_intent") or (await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id)).payment_intent
+    status = "succeeded"
     try:
-        await asyncio.to_thread(lambda: stripe.Refund.create(payment_intent=pi, metadata={"kind": "spotlight", "session_id": session_id}))
+        refund = await asyncio.to_thread(lambda: stripe.Refund.create(
+            payment_intent=pi, metadata={"kind": "spotlight", "session_id": session_id}, idempotency_key=f"spotlight-refund-{session_id}"))
+        status = refund.status
     except stripe.error.InvalidRequestError as e:
         if "already been refunded" not in str(e).lower():
             raise HTTPException(400, e.user_message or "Stripe could not refund this payment")
+    if status in ("failed", "canceled"):
+        raise HTTPException(400, f"Stripe refund {status} — nothing was changed")
+    if status != "succeeded":
+        await db.spotlight_payments.update_one({"session_id": session_id, "payment_status": "paid"}, {"$set": {"payment_status": "refund_pending"}})
+        return {"ok": True, "status": "pending", "message": "Refund is processing at Stripe — the Spotlight updates once it completes"}
     await mark_spotlight_refunded(session_id=session_id, base_url=public_base(request))
-    return {"ok": True}
+    return {"ok": True, "status": "refunded"}

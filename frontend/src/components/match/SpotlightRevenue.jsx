@@ -21,7 +21,7 @@ export const SpotlightRevenue = () => {
   const refund = async (r) => {
     if (!window.confirm(`Refund ${usd(r.amount)} to ${r.company}? Their Spotlight time will be removed.`)) return;
     setBusy(r.session_id);
-    try { await call(`/spotlight/admin/refund/${r.session_id}`, 'POST'); toast.success('Refunded — revenue and pinning updated'); load(); } catch (e) { toast.error(e.message); } finally { setBusy(''); }
+    try { const d = await call(`/spotlight/admin/refund/${r.session_id}`, 'POST'); toast.success(d?.status === 'pending' ? d.message : 'Refunded — revenue and pinning updated'); load(); } catch (e) { toast.error(e.message); } finally { setBusy(''); }
   };
   if (d === null) return <Loader2 className="w-5 h-5 animate-spin mb-8" />;
   if (!d) return null;

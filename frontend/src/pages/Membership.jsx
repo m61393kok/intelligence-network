@@ -23,7 +23,7 @@ const TIERS = [
   },
 ];
 
-const PlanCard = ({ plan, price, interval, active, busy, onSelect, index, founding, hasPlan }) => (
+const PlanCard = ({ locked, plan, price, interval, active, busy, onSelect, index, founding, hasPlan }) => (
   <motion.div
     initial={{ opacity: 0, y: 24 }}
     animate={{ opacity: 1, y: 0 }}
@@ -48,7 +48,7 @@ const PlanCard = ({ plan, price, interval, active, busy, onSelect, index, foundi
     </ul>
     <Button
       data-testid={`subscribe-btn-${plan.tier}`}
-      disabled={busy || active || hasPlan}
+      disabled={busy || locked || active || hasPlan}
       onClick={onSelect}
       className={`rounded-none h-12 uppercase tracking-[0.2em] text-xs transition-colors ${plan.tier === 'inner_circle' ? 'bg-black text-white hover:bg-zinc-800' : 'bg-white text-black hover:bg-zinc-200'}`}
     >
@@ -150,7 +150,7 @@ export default function Membership() {
             return (
               <PlanCard key={plan.tier} plan={plan} index={idx} price={p.amount} interval={interval}
                 active={membership?.active && membership.tier === plan.tier}
-                busy={busy === plan.tier} onSelect={() => subscribe(p.lookup_key, plan.tier)}
+                busy={busy === plan.tier} locked={!!busy} onSelect={() => subscribe(p.lookup_key, plan.tier)}
                 founding={!!founding && !membership?.active} hasPlan={membership?.active && membership.tier !== plan.tier} />
             );
           })}

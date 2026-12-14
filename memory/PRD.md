@@ -287,3 +287,10 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 
 ## 2026-12-14 Services navigation
 - components/ServicesNav.jsx: dropdown menus (Podcast, Markets, Network, Studio[admin], Membership) on Landing, Showcase, Episodes, Episode page; mobile full menu; locked items sign in then return to the chosen page
+
+## 2026-12-14 Review fixes + menu search/featured
+- Spotlight: atomic idempotent activation (spotlight_sessions) and refund (spotlight_refunds, removes only unused part of that purchase); Stripe refund status respected (refund_pending, refund.updated webhook)
+- Clip download /api/media/clips: non-admins only for published feed episodes
+- Membership: open checkout sessions expired before new one; paid only when complete + paid/no_payment_required; plan buttons all disabled while one loads
+- Menu: search (services + 190 countries + Kush via public /api/gm/search-index), latest-episode card with play in Podcast dropdown
+- frontend/.env preview URL finding = false positive (deploy injects production URL)
