@@ -1,0 +1,50 @@
+{
+  "summary": "Deal Room CRM (backend/crm.py + DealRoom/DealSearch/DealLists/DealOutreach.jsx) tested end-to-end with TEST_ users and TEST_ providers whose contact email is delivered@resend.dev, so no real investor got an email. Backend: 18 of 20 pytest tests pass. Passing: 403 for a free user, a company without a plan and an investor member on every /crm route, and 401 when not logged in. Search filters for category, industry, continent, country/city (case-insensitive), amount (range check, and providers with no published range are included), stage and q all work. Results include only approved providers, carry a score and intro_status, and contain no contact data. Invalid category -> 422. Saved searches can be created, listed and deleted, scoped to the company. Lists: add, remove and delete work, a pending provider -> 404, another company -> 404 and cannot change them, and notes persist. Pipeline: setting a stage and an amount works, an invalid stage -> 422. Sequences: steps are sorted, validation works, enrolling without an intro -> 403, another company's sequence -> 404, the day-0 email was sent by send_due (sent[0].step=0, step=1, next_at in the future), a duplicate -> 409, and stop works. Marking a deal Funded stops active enrollments. Unsubscribe: a bad token -> 404, a valid HMAC token -> suppression added, enrollment stopped, and re-enrolling -> 400. Cron needs the Bearer secret. Meetings: no intro -> 403, a past time -> 400, scheduling sets the deal to Meeting, cancel works and a second cancel -> 404 (also 404 for another company). UI: the Deal Room tab and 4 sub tabs work. Search, the country filter, save (prompt), reset and re-running a saved search work. Create list -> add from search -> list item -> note save -> Add to pipeline -> Prospect -> move to Due diligence works. Building a sequence, enrolling, the enrollment row, stop, scheduling a meeting (it lands in the Meeting column) and cancel all work. Found 2 backend bugs, 1 race, 1 UI state bug and an email rate-limit problem.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/crm/sequences/{id}/enroll/{pid}", "issue": "The deal stage never moves to 'Contacted' if a deal already exists. crm_deals.update_one uses $setOnInsert for the stage, so a deal added with 'Add to pipeline' (Prospect) or one in Due diligence stays where it is. The normal flow (list -> pipeline -> enroll) therefore never shows Contacted. Fix: $set stage 'Contacted' when the current stage is Prospect (or missing).", "priority": "HIGH"},
+      {"endpoint": "DELETE /api/crm/sequences/{sequence_id}", "issue": "Cross-tenant write. delete_one is scoped by profile_id, but update_many({sequence_id, status:'active'}) is not. Company B can call DELETE on company A's sequence_id and stop all of A's active enrollments (confirmed by test). Fix: add profile_id to the update_many filter, or run it only when deleted_count == 1.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/crm/sequences/{id}/enroll/{pid}", "issue": "Race in the duplicate check. It only looks for status 'active', but send_due (started with create_task right after enroll) briefly sets status to 'sending'. A second enroll in that window returns 200 and creates a duplicate enrollment, which means duplicate emails. Seen in 1 of 2 runs (about 50%) when the call came right after enroll. Fix: check status in ['active','sending'], or add a partial unique index on (profile_id, provider_id) where status is active or sending."},
+      {"endpoint": "_notify_meeting / send_due (email provider)", "issue": "The email API returned 'rate_limited' many times. _notify_meeting sends 2 emails back-to-back with no delay or retry, so the second side often never gets the invite or cancellation (4 of 5 meeting emails failed in the UI run). The UI toast still says 'both sides were emailed'. Outreach also failed once with rate_limited: it retries in 1h, but last_error is never shown in the UI. Add a short delay or retry for meeting emails, store the delivery status on the meeting, and show the failure."},
+      {"endpoint": "POST /api/crm/meetings/{pid}", "issue": "Forces the deal stage to 'Meeting' even when the deal is already at Due diligence, Term sheet or Funded, so the pipeline goes backwards (seen in the UI: Due diligence -> Meeting). Only move the deal forward."},
+      {"endpoint": "PUT /api/crm/notes/{pid}", "issue": "Does not check that the provider exists or is approved, so notes can be stored for any id. It is low risk because notes are scoped by profile."},
+      {"endpoint": "GET /api/crm/unsubscribe", "issue": "A GET request unsubscribes immediately. Link scanners or prefetchers (Outlook/Gmail safe-links) can unsubscribe investors by accident. Consider a confirm button that POSTs, and a List-Unsubscribe header. update_many on 'to' is case-sensitive while the suppression is stored lowercase."},
+      {"endpoint": "send_due", "issue": "If the step body contains a phrase on mailer's _CRED_ASK list (e.g. 'password'), _assert_safe_email raises every time. The enrollment then retries every hour forever. Validate this when the sequence is created."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "DealLists Note", "issue": "After a note is saved and the user switches tabs and comes back, the textarea is empty. The note IS saved in the database and appears after a full page reload. Cause: the lists state in DealRoom is not reloaded after save, so Note remounts with the stale p.note. Fix: call reload() after a successful save, or update the lists state.", "selector": "[data-testid='deal-note-<pid>']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Meeting schedule", "issue": "The toast 'both sides were emailed' shows even when the emails failed (rate_limited). The form is not reset after it is submitted.", "affected_selectors": ["meeting-submit", "meeting-provider"]},
+      {"flow": "Enroll", "issue": "The toast always says 'first email goes out shortly', even when step 1 is scheduled for day N > 0. The enrollment row never shows last_error.", "affected_selectors": ["seq-enroll-<sid>", "enrollment-<eid>"]}
+    ],
+    "design_issues": [
+      {"screen": "Deal Room", "issues": ["The meeting time uses the browser's native datetime-local input instead of the shadcn calendar/time picker.", "The 7-column pipeline overflows horizontally at 1920px: the Funded and Passed columns are hidden until you scroll and nothing shows that more columns exist.", "The sequence builder has no way to remove a step.", "Missing data-testid on: the saved-search delete button, the list item 'Remove' button and the sequence delete button.", "Save search uses window.prompt and list delete uses window.confirm (native dialogs); a shadcn Dialog would fit the design better.", "The Road Show and Spotlight blocks appear on every Deal Room sub tab, which pushes content down."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_deal_room_crm.py", "/app/backend/tests/ui_seed_crm.py", "/app/test_reports/pytest/crm_results.xml"],
+  "action_items": [
+    "crm.py enroll: set the deal stage to 'Contacted' when the existing deal is in Prospect (not only on insert)",
+    "crm.py delete_sequence: add profile_id to the enrollments update_many filter (cross-tenant bug)",
+    "crm.py enroll: treat a 'sending' status as active in the duplicate check, or use a partial unique index",
+    "crm.py meetings: only move the deal stage forward; add a delay or retry between the two meeting emails and store/show delivery failures",
+    "DealLists Note: reload lists after a note is saved",
+    "Optional: add the missing data-testids, a meeting picker in the shadcn style, a pipeline overflow hint, a confirm step for unsubscribe"
+  ],
+  "critical_code_review_comments": [
+    "Contact gating is correct: search, lists and pipeline use the _public() whitelist, and email or meeting needs vault_intros.status == 'approved'.",
+    "asyncio.create_task(send_due()) and create_task(_notify_meeting) do not keep references (GC risk) and run alongside cron. The atomic claim stops double sends, but enroll calls while sending is in progress are not blocked (see the race).",
+    "A crash between the claim and the update leaves status 'sending' until the next restart (the startup hook resets it). Consider a sending_at timeout.",
+    "_company returns 403 for an admin without a company profile, which is fine. _member already enforces the seeker plan."
+  ],
+  "updated_files": ["/app/backend/tests/test_deal_room_crm.py", "/app/backend/tests/ui_seed_crm.py"],
+  "success_rate": {"backend": "90% (18/20; 2 failures = real bugs)", "frontend": "~93% (all flows work; note state goes stale after a tab switch)"},
+  "seed_data_creation": "All temporary: TEST_crm_* users, sessions, profiles, fake seeker subs and a payment txn; TEST_ capital providers cp_TEST_* (email delivered@resend.dev), approved vault_intros, and the crm lists, notes, deals, sequences, enrollments, meetings and suppressions. All were removed (counts checked as 0). Real providers (Norrsken22 etc.) were not changed. Outreach and meeting emails went only to delivered@resend.dev.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run: cd /app/backend && python -m pytest tests/test_deal_room_crm.py -p no:xdist -v (the file seeds and cleans its own data; class state is shared, so do not run it in parallel). UI: python tests/ui_seed_crm.py seed -> cookie session_token=TEST_crm_ui_token -> /match -> match-tab-dealroom; afterwards run python tests/ui_seed_crm.py clean. The email provider rate-limits quick bursts, so expect 'rate_limited' warnings in backend.err.log."
+}

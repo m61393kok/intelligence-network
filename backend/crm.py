@@ -12,6 +12,7 @@ from typing import List, Literal, Optional
 from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
+from pymongo.errors import DuplicateKeyError
 
 import mailer
 from server import api_router, db, User, email_site, _check_cron, _claim_run, _finish_run
@@ -250,8 +251,10 @@ async def create_sequence(req: SequenceReq, user: User = Depends(_member)):
 @api_router.delete("/crm/sequences/{sequence_id}")
 async def delete_sequence(sequence_id: str, user: User = Depends(_member)):
     me = await _company(user)
-    await db.crm_sequences.delete_one({"sequence_id": sequence_id, "profile_id": me["profile_id"]})
-    await db.crm_enrollments.update_many({"sequence_id": sequence_id, "status": "active"}, {"$set": {"status": "stopped", "stop_reason": "Sequence deleted"}})
+    r = await db.crm_sequences.delete_one({"sequence_id": sequence_id, "profile_id": me["profile_id"]})
+    if r.deleted_count:
+        await db.crm_enrollments.update_many({"sequence_id": sequence_id, "profile_id": me["profile_id"], "status": {"$in": ["active", "sending"]}},
+                                             {"$set": {"status": "stopped", "stop_reason": "Sequence deleted"}})
     return {"ok": True}
 
 
@@ -271,18 +274,21 @@ async def enroll(sequence_id: str, provider_id: str, user: User = Depends(_membe
         raise HTTPException(400, "This provider has no published email address")
     if await db.crm_suppressions.find_one({"email": email.lower()}):
         raise HTTPException(400, "This investor has unsubscribed from outreach emails")
-    if await db.crm_enrollments.find_one({"profile_id": me["profile_id"], "provider_id": provider_id, "status": "active"}):
-        raise HTTPException(409, "This investor is already in an active sequence")
     eid = f"en_{uuid.uuid4().hex[:12]}"
     now = _now()
-    await db.crm_enrollments.insert_one({"enrollment_id": eid, "profile_id": me["profile_id"], "user_id": user.user_id, "reply_to": user.email,
+    try:
+        await db.crm_enrollments.insert_one({"enrollment_id": eid, "profile_id": me["profile_id"], "user_id": user.user_id, "reply_to": user.email,
                                          "company": me["name"], "sequence_id": sequence_id, "sequence": seq["name"], "provider_id": provider_id,
                                          "provider": cp["name"], "to": email, "step": 0, "status": "active",
                                          "next_at": (now + timedelta(days=seq["steps"][0]["day_offset"])).isoformat(),
                                          "sent": [], "created_at": now.isoformat()})
+    except DuplicateKeyError:
+        raise HTTPException(409, "This investor is already in an active sequence")
     await db.crm_deals.update_one({"profile_id": me["profile_id"], "provider_id": provider_id},
-                                  {"$setOnInsert": {"stage": "Contacted", "provider": cp["name"], "category": cp["category"], "created_at": now.isoformat()},
+                                  {"$setOnInsert": {"provider": cp["name"], "category": cp["category"], "created_at": now.isoformat()},
                                    "$set": {"updated_at": now.isoformat()}}, upsert=True)
+    await db.crm_deals.update_one({"profile_id": me["profile_id"], "provider_id": provider_id, "stage": {"$in": [None, "Prospect"]}},
+                                  {"$set": {"stage": "Contacted"}})
     asyncio.create_task(send_due())
     return {"enrollment_id": eid}
 
@@ -436,4 +442,6 @@ async def crm_indexes():
     await db.crm_deals.create_index([("profile_id", 1), ("provider_id", 1)], unique=True)
     await db.crm_notes.create_index([("profile_id", 1), ("provider_id", 1)], unique=True)
     await db.crm_enrollments.create_index([("status", 1), ("next_at", 1)])
+    await db.crm_enrollments.create_index([("profile_id", 1), ("provider_id", 1)], unique=True, name="one_live_enrollment",
+                                          partialFilterExpression={"status": {"$in": ["active", "sending"]}})
     await db.crm_enrollments.update_many({"status": "sending"}, {"$set": {"status": "active"}})
