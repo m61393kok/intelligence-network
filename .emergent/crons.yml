@@ -87,3 +87,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/crypto-briefing"
     method: POST
     enabled: true
+  - name: crypto-alerts
+    description: "Emails members when a watched coin moves past their threshold in 24h (once per coin per day)"
+    cron: "5 * * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/crypto-alerts"
+    method: POST
+    enabled: true

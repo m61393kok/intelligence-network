@@ -23,6 +23,15 @@ export const SERVICE_GROUPS = [
     { path: '/crypto', label: 'Crypto Markets', desc: 'Live prices, practice trading, KushKanda', icon: Bitcoin, member: true },
     { path: '/trade-settlement', label: 'Trade Settlement', desc: 'FX and supplier payments (sandbox)', icon: ArrowLeftRight, member: true },
   ] },
+  { id: 'crypto', label: 'Crypto Market', items: [
+    { path: '/crypto#market', label: 'Live Crypto Market', desc: 'Top 30 coins, live prices, Buy / Sell on Coinbase', icon: Bitcoin, member: true },
+    { path: '/crypto#practice', label: 'Practice Trading', desc: 'Trade with pretend money', icon: LineChart, member: true },
+    { path: '/crypto#leaderboard', label: 'Leaderboard', desc: 'This week\'s best practice returns', icon: BarChart3, member: true },
+    { path: '/crypto#alerts', label: 'Price Alerts', desc: 'Email me on big moves', icon: Lock, member: true },
+    { path: '/crypto#kushkanda', label: 'KushKanda', desc: 'Coming soon · join the waitlist', icon: Crown, member: true },
+    { path: '/crypto#promote', label: 'Promote a Project', desc: 'Sponsored listings', icon: Send, member: true },
+    { path: '/crypto#press', label: 'Press Releases', desc: 'AI-written, editor approved', icon: FileText, member: true },
+  ] },
   { id: 'network', label: 'Network', items: [
     { path: '/showcase', label: 'Showcase', desc: 'Companies featured on air', icon: Store },
     { path: '/match', label: 'Matchmaking', desc: 'Meet investors and customers', icon: Handshake, member: true },

@@ -12,13 +12,15 @@ export const KushKanda = () => {
   const join = () => call('/crypto/kushkanda/waitlist', 'POST').then((r) => { setD({ ...d, waitlist: r.waitlist, joined: true }); toast.success("You're on the KushKanda waitlist"); }).catch((e) => toast.error(e.message));
   return (
     <section className="border border-white p-6" data-testid="kushkanda-card">
-      <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500">Coming soon</p>
+      <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500">{d?.status === 'launched' ? 'Live' : 'Coming soon'}</p>
       <h2 className="text-3xl font-bold mt-2">KushKanda</h2>
-      <p className="text-sm text-zinc-400 mt-2 max-w-xl">KushKanda buying and selling will open here at launch. It is not live yet — there is no price, sale or trading today.</p>
+      <p className="text-sm text-zinc-400 mt-2 max-w-xl">{d?.status === 'launched' ? 'KushKanda is live. Buy and sell through the official link.' : 'KushKanda buying and selling will open here at launch. It is not live yet — there is no price, sale or trading today.'}</p>
       <div className="mt-4 flex items-center gap-4">
         <button type="button" disabled={d?.joined} onClick={join} className="bg-white text-black px-5 h-10 text-[11px] uppercase tracking-[0.2em] font-semibold disabled:opacity-40" data-testid="kushkanda-join">{d?.joined ? 'On the waitlist' : 'Join the waitlist'}</button>
         <span className="font-mono text-xs text-zinc-500" data-testid="kushkanda-count">{d ? `${d.waitlist} waiting` : ''}</span>
-        <button type="button" disabled className="border border-white/20 px-4 h-10 text-[11px] uppercase tracking-[0.2em] text-zinc-600" data-testid="kushkanda-buy-disabled">Buy · Sell (at launch)</button>
+        {d?.status === 'launched'
+          ? <a href={d.buy_url} target="_blank" rel="noopener noreferrer" className="border border-white px-4 h-10 inline-flex items-center text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black" data-testid="kushkanda-buy">Buy · Sell KushKanda</a>
+          : <button type="button" disabled className="border border-white/20 px-4 h-10 text-[11px] uppercase tracking-[0.2em] text-zinc-600" data-testid="kushkanda-buy-disabled">Buy · Sell (at launch)</button>}
       </div>
     </section>
   );
@@ -131,6 +133,19 @@ export const PressRoom = ({ isAdmin }) => {
         ))}
         {!pub.length && <p className="text-sm text-zinc-500">No releases published yet.</p>}
       </section>
+    </div>
+  );
+};
+
+export const KushKandaAdmin = () => {
+  const [url, setUrl] = useState('');
+  const launch = () => window.confirm('Launch KushKanda and email everyone on the waitlist now?') && call('/crypto/kushkanda/admin/launch', 'POST', { buy_url: url })
+    .then((d) => toast.success(`Launched — emailing ${d.waitlist} people`)).catch((e) => toast.error(e.message));
+  return (
+    <div className="border border-white/20 p-4 mt-4 flex flex-wrap gap-2 items-center text-xs" data-testid="kushkanda-admin">
+      <span className="text-zinc-400">Admin · launch</span>
+      <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Official buy link (https://)" className={`${inp} flex-1 min-w-[16rem]`} data-testid="kushkanda-admin-url" />
+      <button type="button" disabled={!url.startsWith('https://')} onClick={launch} className="bg-white text-black px-4 h-10 uppercase tracking-[0.2em] font-semibold disabled:opacity-30" data-testid="kushkanda-admin-launch">Launch & email waitlist</button>
     </div>
   );
 };

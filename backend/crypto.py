@@ -116,7 +116,8 @@ async def practice_order(req: OrderReq, user: User = Depends(require_auth)):
 
 @api_router.post("/crypto/practice/reset")
 async def practice_reset(user: User = Depends(require_auth)):
-    await db.crypto_wallets.update_one({"user_id": user.user_id}, {"$set": {"cash": START_CASH, "holdings": {}, "reset_at": _now().isoformat()}}, upsert=True)
+    await db.crypto_wallets.update_one({"user_id": user.user_id}, {"$set": {"cash": START_CASH, "holdings": {}, "reset_at": _now().isoformat(),
+                                                                            "week_key": _week_key(), "week_start_value": START_CASH}}, upsert=True)
     return {"ok": True}
 
 
@@ -126,6 +127,10 @@ async def kushkanda(request: Request):
     count = await db.kushkanda_waitlist.count_documents({})
     viewer = await get_current_user(request)
     joined = bool(viewer and await db.kushkanda_waitlist.find_one({"user_id": viewer.user_id}))
+    cfg = await db.app_settings.find_one({"key": "kushkanda"}, {"_id": 0}) or {}
+    if cfg.get("status") == "launched":
+        return {"status": "launched", "waitlist": count, "joined": joined, "buy_url": cfg["buy_url"], "launched_at": cfg["launched_at"],
+                "note": "Buying and selling happen on the official KushKanda link below."}
     return {"status": "coming_soon", "waitlist": count, "joined": joined, "note": "KushKanda is not live. No price, sale or trading exists yet."}
 
 
@@ -305,3 +310,133 @@ async def list_briefings(user: User = Depends(_member)):
     return {"episodes": await db.episodes.find({"kind": "crypto_briefing", "status": "published"},
                                                {"_id": 0, "episode_id": 1, "title": 1, "summary": 1, "digest_date": 1, "audio_status": 1, "full_script": 1})
             .sort("created_at", -1).to_list(14)}
+
+
+# ---------------- Weekly practice leaderboard ----------------
+def _week_key() -> str:
+    y, w, _ = _now().isocalendar()
+    return f"{y}-W{w:02d}"
+
+
+async def _wallet_value(w: dict, prices: dict) -> float:
+    return w["cash"] + sum(q * prices.get(c, 0) for c, q in (w.get("holdings") or {}).items())
+
+
+@api_router.get("/crypto/leaderboard")
+async def leaderboard(user: User = Depends(require_auth)):
+    prices = {c["id"]: c["price"] or 0 for c in await coin_markets()}
+    wk = _week_key()
+    rows = []
+    async for w in db.crypto_wallets.find({}, {"_id": 0}):
+        value = await _wallet_value(w, prices)
+        if w.get("week_key") != wk:
+            await db.crypto_wallets.update_one({"user_id": w["user_id"]}, {"$set": {"week_key": wk, "week_start_value": value}})
+            w["week_start_value"] = value
+        start = w.get("week_start_value") or START_CASH
+        rows.append({"user_id": w["user_id"], "value": value, "return_pct": (value / start - 1) * 100 if start else 0})
+    rows.sort(key=lambda r: -r["return_pct"])
+    names = {u["user_id"]: u.get("name") or "Member" async for u in db.users.find({"user_id": {"$in": [r["user_id"] for r in rows[:50]]}}, {"_id": 0, "user_id": 1, "name": 1})}
+    out = []
+    for i, r in enumerate(rows[:50]):
+        parts = names.get(r["user_id"], "Member").split()
+        out.append({"rank": i + 1, "name": parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else ""), "return_pct": round(r["return_pct"], 2),
+                    "value": round(r["value"], 2), "me": r["user_id"] == user.user_id})
+    mine = next((dict(rank=i + 1, return_pct=round(r["return_pct"], 2)) for i, r in enumerate(rows) if r["user_id"] == user.user_id), None)
+    return {"week": wk, "leaders": out, "me": mine, "note": "Practice money only. Returns since Monday 00:00 UTC (or since you joined this week)."}
+
+
+# ---------------- KushKanda launch ----------------
+class LaunchReq(BaseModel):
+    buy_url: HttpUrl
+
+
+async def _notify_waitlist():
+    from server import _email_shell
+    import mailer
+    sent = 0
+    async for w in db.kushkanda_waitlist.find({"notified_at": None}, {"_id": 0}):
+        claimed = await db.kushkanda_waitlist.find_one_and_update({"user_id": w["user_id"], "notified_at": None}, {"$set": {"notified_at": _now().isoformat()}})
+        if not claimed:
+            continue
+        inner = '<p style="color:#ccc">KushKanda is live. You joined the waitlist — buying and selling is now open on Wall Street Terminal.</p>'
+        try:
+            await mailer.send_email(to=w["email"], subject="KushKanda is live — buying is open",
+                                    html=_email_shell("KUSHKANDA", "KushKanda has launched", inner, "", "Buy KushKanda", "joined the KushKanda waitlist", path="/crypto#kushkanda"))
+            sent += 1
+        except Exception as e:
+            logger.warning(f"KushKanda launch email to {w['user_id']} failed: {e}")
+            await db.kushkanda_waitlist.update_one({"user_id": w["user_id"]}, {"$set": {"notified_at": None}})
+        await asyncio.sleep(0.6)
+    logger.info(f"KushKanda launch emails sent: {sent}")
+
+
+@api_router.post("/crypto/kushkanda/admin/launch")
+async def launch_kushkanda(req: LaunchReq, background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+    await db.app_settings.update_one({"key": "kushkanda"}, {"$set": {"key": "kushkanda", "status": "launched", "buy_url": str(req.buy_url),
+                                                                       "launched_at": _now().isoformat(), "launched_by": user.email}}, upsert=True)
+    await db.kushkanda_waitlist.update_many({"notified_at": {"$exists": False}}, {"$set": {"notified_at": None}})
+    background_tasks.add_task(_notify_waitlist)
+    return {"ok": True, "waitlist": await db.kushkanda_waitlist.count_documents({})}
+
+
+# ---------------- Crypto price alerts ----------------
+class AlertReq(BaseModel):
+    coin_ids: list[str] = Field(default_factory=list, max_length=20)
+    threshold_pct: float = Field(5.0, ge=1, le=50)
+    enabled: bool = True
+
+
+@api_router.get("/crypto/alerts")
+async def get_alerts(user: User = Depends(require_auth)):
+    return await db.crypto_alerts.find_one({"user_id": user.user_id}, {"_id": 0, "user_id": 0}) or {"coin_ids": [], "threshold_pct": 5.0, "enabled": False}
+
+
+@api_router.put("/crypto/alerts")
+async def set_alerts(req: AlertReq, user: User = Depends(_member)):
+    valid = {c["id"] for c in await coin_markets()}
+    ids = [c for c in dict.fromkeys(req.coin_ids) if c in valid]
+    await db.crypto_alerts.update_one({"user_id": user.user_id}, {"$set": {"coin_ids": ids, "threshold_pct": req.threshold_pct, "enabled": req.enabled,
+                                                                             "user_id": user.user_id}}, upsert=True)
+    return {"coin_ids": ids, "threshold_pct": req.threshold_pct, "enabled": req.enabled}
+
+
+async def run_price_alerts(run_key: str):
+    from server import _email_shell
+    import mailer
+    sent = 0
+    try:
+        coins = {c["id"]: c for c in await coin_markets()}
+        day = _now().date().isoformat()
+        async for a in db.crypto_alerts.find({"enabled": True, "coin_ids.0": {"$exists": True}}, {"_id": 0}):
+            u = await db.users.find_one({"user_id": a["user_id"]}, {"_id": 0})
+            if not u or not (await get_access(User(**u)))["has_vault_access"]:
+                continue
+            moves = [coins[c] for c in a["coin_ids"] if c in coins and coins[c]["change_24h"] is not None and abs(coins[c]["change_24h"]) >= a["threshold_pct"]]
+            fresh = [m for m in moves if not await db.alert_log.find_one({"user_id": a["user_id"], "kind": "crypto", "coin": m["id"], "date": day})]
+            if not fresh:
+                continue
+            rows = "".join(f'<li style="color:#ddd">{m["name"]} ({m["symbol"]}) ${m["price"]:,} · {m["change_24h"]:+.2f}% in 24h</li>' for m in fresh)
+            inner = f'<p style="color:#ccc">Coins you watch moved more than {a["threshold_pct"]:g}% in the last 24 hours:</p><ul>{rows}</ul><p style="color:#888;font-size:12px">Prices from CoinGecko. Not investment advice.</p>'
+            try:
+                await mailer.send_email(to=u["email"], subject=f"Crypto alert: {', '.join(m['symbol'] for m in fresh[:4])} moved sharply",
+                                        html=_email_shell("CRYPTO ALERT", "Big moves in coins you watch", inner, "", "Open Crypto Market", "turned on crypto price alerts", path="/crypto"))
+                for m in fresh:
+                    await db.alert_log.insert_one({"user_id": a["user_id"], "kind": "crypto", "coin": m["id"], "date": day, "sent_at": _now().isoformat()})
+                sent += 1
+            except Exception as e:
+                logger.warning(f"Crypto alert {a['user_id']} failed: {e}")
+            await asyncio.sleep(0.6)
+        await _finish_run(run_key, "done", sent=sent)
+    except Exception as e:
+        await _finish_run(run_key, "failed", error=str(e)[:300])
+
+
+@api_router.post("/cron/crypto-alerts")
+async def cron_crypto_alerts(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    run_key = f"crypto-alerts:{_now():%Y-%m-%dT%H}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(run_price_alerts, run_key)
+    return {"accepted": True}

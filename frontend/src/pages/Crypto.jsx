@@ -4,9 +4,11 @@ import DashboardLayout from '../components/layout/DashboardLayout';
 import { useAuth } from '../App';
 import { call, API } from '../components/gm/common';
 import { CryptoMarket, Practice } from '../components/crypto/Market';
-import { KushKanda, Promote, PressRoom } from '../components/crypto/Services';
+import { KushKanda, KushKandaAdmin, Promote, PressRoom } from '../components/crypto/Services';
+import { Leaderboard, PriceAlerts } from '../components/crypto/Extras';
+import { useLocation } from 'react-router-dom';
 
-const TABS = [['market', 'Live market'], ['practice', 'Practice trading'], ['kushkanda', 'KushKanda'], ['promote', 'Promote'], ['press', 'Press releases'], ['briefing', 'Daily briefing']];
+const TABS = [['market', 'Live market'], ['practice', 'Practice trading'], ['leaderboard', 'Leaderboard'], ['alerts', 'Price alerts'], ['kushkanda', 'KushKanda'], ['promote', 'Promote'], ['press', 'Press releases'], ['briefing', 'Daily briefing']];
 
 const Briefings = () => {
   const [d, setD] = useState(null);
@@ -39,6 +41,8 @@ export default function Crypto() {
   const { user } = useAuth();
   const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('promo_session') ? 'promote' : (window.location.hash.slice(1) || 'market')));
   const [coin, setCoin] = useState(null);
+  const loc = useLocation();
+  useEffect(() => { const h = loc.hash.slice(1); if (h && TABS.some(([k]) => k === h)) setTab(h); }, [loc.hash]);
   return (
     <DashboardLayout>
       <div className="p-6 sm:p-10 max-w-6xl" data-testid="crypto-page">
@@ -49,7 +53,9 @@ export default function Crypto() {
         </div>
         {tab === 'market' && <CryptoMarket onPractice={(c) => { setCoin(c); setTab('practice'); }} />}
         {tab === 'practice' && <Practice coin={coin} />}
-        {tab === 'kushkanda' && <KushKanda />}
+        {tab === 'kushkanda' && <><KushKanda />{user?.is_admin && <KushKandaAdmin />}</>}
+        {tab === 'leaderboard' && <Leaderboard />}
+        {tab === 'alerts' && <PriceAlerts />}
         {tab === 'promote' && <Promote />}
         {tab === 'press' && <PressRoom isAdmin={!!user?.is_admin} />}
         {tab === 'briefing' && <Briefings />}

@@ -340,3 +340,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 ## 2026-12-14 Crypto
 - backend/crypto.py: /api/crypto/markets (CoinGecko top 30, 60s cache, sparkline), /crypto/news, practice trading (pretend $100k wallet, atomic buy/sell, reset, history), KushKanda coming-soon + waitlist, paid promotion ($499.99/7d, $999.99/30d Stripe checkout kind crypto_promo, featured list labelled Sponsored), AI press releases (members, admin approve/publish), daily Crypto on Wall Street briefing (cron crypto-briefing 7:45 NY, kind crypto_briefing, members-only audio)
 - Frontend /crypto page (pages/Crypto.jsx, components/crypto/Market.jsx, Services.jsx); nav entries
+
+## 2026-12-14 Crypto v2
+- Leaderboard GET /api/crypto/leaderboard (weekly ISO week, lazy week_start_value snapshot, first name + initial)
+- KushKanda admin launch POST /api/crypto/kushkanda/admin/launch {buy_url}: app_settings kushkanda launched, emails waitlist once (notified_at claim); page shows Buy link after launch
+- Crypto price alerts GET/PUT /api/crypto/alerts (members), hourly cron crypto-alerts (24h change >= threshold, once per coin per day via alert_log kind crypto)
+- Top nav: Crypto Market dropdown (hash tabs on /crypto)
