@@ -1,0 +1,44 @@
+{
+  "summary": "I tested the Crypto module end to end, backend and UI. 16 of 16 backend pytest tests passed (/app/backend/tests/test_crypto.py). Every requested UI flow also works. Live market: 30 CoinGecko rows with price, 24h, 7d, market cap and sparkline; Coinbase links open coinbase.com/price/<id> in a new tab; 10 headlines show. Practice trading: the PRACTICE MODE banner shows; clicking 'Practice trade' on a row preselects that coin; a $1,000 buy lowers cash and adds a holding; selling more than held and buying more than the cash balance both return 400 with a toast; reset returns cash to $100,000; order history shows. KushKanda: the waitlist join is idempotent and the Buy/Sell button is disabled. Promote: Stripe TEST checkout charges $499.99 for week and $999.99 for month. I paid a full checkout with card 4242. It returned to /crypto?promo_session=..., opened the Promote tab, showed the 'Your project is now featured' toast, and the project appeared under the 'Sponsored' header. An invalid website returns 422. Press releases: a paying member got an AI draft in about 10-20s, shown as 'pending review'; a free user gets 403 and a non-admin gets 403 on the queue. The admin Publish button in the UI works and the release appears publicly without contact_email or user_id. Reject works through the API, and deciding the same release twice returns 404. Daily briefing: I ran the admin briefing exactly once. It finished in about 36s with audio_status ready. Members can play it in the UI. /api/media/episodes/{id}.mp3 returns 206 audio/mpeg for the member and admin, and 404 for the free user and anonymous visitors. A free user sees the locked message on the Briefing tab. Cron: no token or a wrong token returns 401. I did not call it with a valid token, to avoid making a second episode. Nav: the 'Crypto Markets' item in the top-nav Markets dropdown goes to /crypto, and the dashboard sidebar has a Crypto entry. No critical bugs found; only minor UX and code-quality items.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/crypto/kushkanda", "issue": "Does not return a per-user 'joined' flag. After a reload, a user already on the waitlist sees 'Join the waitlist' again instead of 'On the waitlist'. A repeat click is harmless (idempotent) but misleading."},
+      {"endpoint": "POST /api/crypto/practice/reset", "issue": "Resets cash and holdings but leaves the crypto_orders history in place, so old orders still show under the fresh $100,000 balance. It also does not record a reset marker in the order list."},
+      {"endpoint": "POST /api/crypto/promote/checkout", "issue": "origin_url is not validated, so success_url and cancel_url can point to any domain. Also, every abandoned checkout leaves a 'pending_payment' record; there is no expiry or cleanup (checkout.session.expired is not handled for kind=crypto_promo)."},
+      {"endpoint": "POST /api/crypto/briefings/run", "issue": "There is no guard against concurrent manual runs. Each click claims a new uuid key, so an admin who double-clicks generates two episodes and two lots of TTS cost."},
+      {"endpoint": "POST /api/crypto/practice/order (sell)", "issue": "Selling in USD leaves dust quantities (qty*0.999999 tolerance), and zero or dust holdings are never removed from the holdings map."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "KushKanda", "issue": "The join button state is lost on reload; it should read a 'joined' flag from GET.", "selector": "[data-testid='kushkanda-join']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Promote tab", "issues": ["Featured cards have no 'Sponsored' badge of their own; the label is only in the small section header. Add a badge on each card for ad-disclosure clarity.", "Raw pydantic error text 'Input should be a valid URL, relative URL without a base' is shown in the toast. Show a friendly message instead."]},
+      {"screen": "Press releases tab (free user)", "issues": ["A free user sees the full submit form and only learns after submitting that it is members-only (403 toast). Show a member lock or upsell up front, as the Briefing tab does."]},
+      {"screen": "Live market", "issues": ["Coin icons use grayscale, which fits the monochrome theme. The 24h and 7d % values have no colour or arrow cue; consider adding one for scanability."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_crypto.py", "/app/test_reports/pytest/pytest_crypto.xml"],
+  "action_items": [
+    "Optional: return 'joined' for the current user from GET /api/crypto/kushkanda (optional auth) and use it in the UI",
+    "Optional: show a per-card 'Sponsored' badge on featured projects",
+    "Optional: show a member lock or upsell on the Press releases form for free users",
+    "Optional: validate origin_url against an allowed host, and handle checkout.session.expired for crypto_promo",
+    "Optional: stop concurrent manual crypto briefing runs (for example one per day, or a 'running' check)",
+    "Optional: clear or mark order history on practice reset"
+  ],
+  "critical_code_review_comments": [
+    "crypto.py is 303 lines with sensible structure: practice orders update atomically with a guarded $inc (no race on overspend), the prompts treat project text as untrusted, and webhook plus polling activation is idempotent (find_one_and_update on activated:false).",
+    "list_briefings sends full_script to the client, but the UI never uses it. Drop it from the projection to cut payload size.",
+    "decide_press sets published_at even on reject. Rename it to decided_at, or set published_at only when the release is published."
+  ],
+  "updated_files": ["/app/backend/tests/test_crypto.py"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Everything test-created was deleted by id: 2 pytest promos and 2 pytest press releases (teardown), plus 6 UI promos (1 paid TEST_UICoin), UI press release pr_ef149b0421, and the test-free-user waitlist entry, wallet and orders. I kept on purpose the one crypto briefing episode 85ddda95-836c-4b7e-9f23-81e14feac1d7 and automation_runs key manual-crypto-briefing:02cc539b. The test-pay-user wallet (cash 99000, existed before I started) was not touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_crypto.py -v. It cleans up its promos and press releases in teardown_module, and makes 2 real LLM press drafts. It uses test_free_token for practice trading and the waitlist; afterwards delete the test-free-user rows in kushkanda_waitlist, crypto_wallets and crypto_orders. Stripe hosted checkout in Playwright at 1920x1080: page.mouse.click(1062,318) selects the Card radio; fill by placeholder across page.frames ('Card number', 'MM / YY', 'Security code', 'First and last name'); uncheck 'Save my information' with mouse.click(1063,640); fill 'ZIP code'; then mouse.click(1229,937) on Pay. Do not call cron/crypto-briefing with a valid secret unless intended, because it claims today's run key."
+}

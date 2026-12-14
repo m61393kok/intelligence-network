@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field, HttpUrl
 
 import markets
 from server import (api_router, db, User, Episode, require_auth, require_admin, get_access, generate_with_llm,
-                    _parse_llm_json, _produce_audio, _claim_run, _finish_run, _check_cron, NY)
+                    _parse_llm_json, _produce_audio, _claim_run, _finish_run, _check_cron, NY, get_current_user)
 from global_markets import news_section
 
 logger = logging.getLogger(__name__)
@@ -124,7 +124,9 @@ async def practice_reset(user: User = Depends(require_auth)):
 @api_router.get("/crypto/kushkanda")
 async def kushkanda(request: Request):
     count = await db.kushkanda_waitlist.count_documents({})
-    return {"status": "coming_soon", "waitlist": count, "note": "KushKanda is not live. No price, sale or trading exists yet."}
+    viewer = await get_current_user(request)
+    joined = bool(viewer and await db.kushkanda_waitlist.find_one({"user_id": viewer.user_id}))
+    return {"status": "coming_soon", "waitlist": count, "joined": joined, "note": "KushKanda is not live. No price, sale or trading exists yet."}
 
 
 @api_router.post("/crypto/kushkanda/waitlist")
@@ -290,6 +292,8 @@ async def cron_crypto_briefing(request: Request, background_tasks: BackgroundTas
 
 @api_router.post("/crypto/briefings/run")
 async def run_briefing_now(background_tasks: BackgroundTasks, user: User = Depends(require_admin)):
+    if await db.automation_runs.find_one({"key": {"$regex": "crypto-briefing"}, "status": "running"}):
+        raise HTTPException(409, "A crypto briefing is already being recorded")
     run_key = f"manual-crypto-briefing:{uuid.uuid4().hex[:8]}"
     await _claim_run(run_key)
     background_tasks.add_task(run_crypto_briefing, run_key)

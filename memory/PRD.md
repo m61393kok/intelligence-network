@@ -336,3 +336,7 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - CRM: AI reply summary (summary, sentiment, next step, suggested stage) on logged replies + resummarize; daily cron crm-reminders 9:00 NY (7+ days no reply, once per deal per 7 days); pipeline amount per deal + stage totals + open total
 - Vault: admin research schedules (weekly weekday / monthly 1st), cron vault-schedules 6:00 NY
 - Frontend: components/gm/Business.jsx (BusinessSection on country page, GlobalOutlook on Global Markets), DealInbox summaries, DealPipeline totals, VaultAdmin Schedules
+
+## 2026-12-14 Crypto
+- backend/crypto.py: /api/crypto/markets (CoinGecko top 30, 60s cache, sparkline), /crypto/news, practice trading (pretend $100k wallet, atomic buy/sell, reset, history), KushKanda coming-soon + waitlist, paid promotion ($499.99/7d, $999.99/30d Stripe checkout kind crypto_promo, featured list labelled Sponsored), AI press releases (members, admin approve/publish), daily Crypto on Wall Street briefing (cron crypto-briefing 7:45 NY, kind crypto_briefing, members-only audio)
+- Frontend /crypto page (pages/Crypto.jsx, components/crypto/Market.jsx, Services.jsx); nav entries

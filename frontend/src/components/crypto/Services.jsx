@@ -54,6 +54,7 @@ export const Promote = () => {
         <div className="grid md:grid-cols-3 gap-3">
           {(feat?.items || []).map((p) => (
             <a key={p.promo_id} href={p.website} target="_blank" rel="noopener noreferrer sponsored" className="border border-white/15 p-4 hover:border-white" data-testid={`crypto-featured-${p.promo_id}`}>
+              <span className="inline-block text-[9px] uppercase tracking-[0.3em] border border-white/40 px-1.5 py-0.5 mb-2" data-testid={`crypto-sponsored-${p.promo_id}`}>Sponsored</span>
               <p className="font-semibold">{p.name} {p.ticker && <span className="font-mono text-xs text-zinc-500">{p.ticker}</span>}</p>
               <p className="text-xs text-zinc-400 mt-1">{p.pitch}</p>
             </a>
