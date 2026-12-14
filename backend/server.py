@@ -905,6 +905,9 @@ async def stripe_webhook(request: Request):
     if t == "checkout.session.completed" and kind == "seeker":
         await seeker.activate_seeker(obj["id"])
         return {"status": "ok"}
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "crypto_promo":
+        await crypto.activate_promo(obj["id"])
+        return {"status": "ok"}
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "roadshow":
         await seeker.confirm_roadshow(obj["id"])
         return {"status": "ok"}
@@ -997,7 +1000,7 @@ async def stream_episode_audio(episode_id: str, request: Request):
         raise HTTPException(404, "Audio not found")
     if not episode.get("in_feed"):
         viewer = await get_current_user(request)
-        member_digest = viewer and episode.get("kind") == "ai_digest" and (await get_access(viewer))["has_vault_access"]
+        member_digest = viewer and episode.get("kind") in ("ai_digest", "crypto_briefing") and (await get_access(viewer))["has_vault_access"]
         if not viewer or not (is_admin(viewer) or member_digest):
             raise HTTPException(404, "Audio not found")
     data, _ = await asyncio.to_thread(media.get_object, episode["audio_path"])
@@ -2120,6 +2123,7 @@ import seeker  # noqa: E402,F401
 import vault  # noqa: E402,F401
 import crm  # noqa: E402,F401
 import business_guide  # noqa: E402,F401
+import crypto  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

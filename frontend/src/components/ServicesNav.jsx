@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown, Menu, X, Radio, ListMusic, Crown, Send, Store, LineChart, Globe2, MapPin, ArrowLeftRight,
-  Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search,
+  Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search, Bitcoin,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import { MenuSearch } from './nav/MenuSearch';
@@ -20,6 +20,7 @@ export const SERVICE_GROUPS = [
     { path: '/markets', label: 'Markets & News', desc: 'Live quotes, outlets and AI digest', icon: LineChart, member: true },
     { path: '/global-markets', label: 'Global Markets', desc: 'Africa, Asia, Europe and Oceania', icon: Globe2, member: true },
     { path: '/global-markets/au', label: 'Australia', desc: 'Australia market profile', icon: MapPin, member: true },
+    { path: '/crypto', label: 'Crypto Markets', desc: 'Live prices, practice trading, KushKanda', icon: Bitcoin, member: true },
     { path: '/trade-settlement', label: 'Trade Settlement', desc: 'FX and supplier payments (sandbox)', icon: ArrowLeftRight, member: true },
   ] },
   { id: 'network', label: 'Network', items: [

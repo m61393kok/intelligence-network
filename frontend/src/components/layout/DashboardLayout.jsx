@@ -19,7 +19,7 @@ import {
   Globe2,
   MapPin,
   ArrowLeftRight
-} from 'lucide-react';
+, Bitcoin } from 'lucide-react';
 import { Button } from '../ui/button';
 
 const navItems = [
@@ -34,6 +34,7 @@ const navItems = [
   { path: '/markets', label: 'Markets & News', icon: LineChart },
   { path: '/global-markets', label: 'Global Markets', icon: Globe2 },
   { path: '/global-markets/au', label: 'Australia', icon: MapPin },
+  { path: '/crypto', label: 'Crypto', icon: Bitcoin },
   { path: '/trade-settlement', label: 'Trade Settlement', icon: ArrowLeftRight },
   { path: '/match', label: 'Matchmaking', icon: Handshake },
   { path: '/membership', label: 'Membership', icon: CreditCard },

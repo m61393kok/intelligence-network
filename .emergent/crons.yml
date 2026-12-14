@@ -79,3 +79,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/vault-schedules"
     method: POST
     enabled: true
+  - name: crypto-briefing
+    description: "Records the members-only daily Crypto on Wall Street briefing"
+    cron: "45 7 * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/crypto-briefing"
+    method: POST
+    enabled: true
