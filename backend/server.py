@@ -715,10 +715,10 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 TAX_MODE = "full"
 
 PLANS = {
-    "insider_monthly": {"tier": "insider", "name": "WST Insider", "interval": "month", "amount": 19.0},
-    "insider_yearly": {"tier": "insider", "name": "WST Insider", "interval": "year", "amount": 190.0},
-    "inner_circle_monthly": {"tier": "inner_circle", "name": "WST Inner Circle", "interval": "month", "amount": 49.0},
-    "inner_circle_yearly": {"tier": "inner_circle", "name": "WST Inner Circle", "interval": "year", "amount": 490.0},
+    "insider_monthly": {"tier": "insider", "name": "WST Insider", "interval": "month", "amount": 50.0},
+    "insider_yearly": {"tier": "insider", "name": "WST Insider", "interval": "year", "amount": 500.0},
+    "inner_circle_monthly": {"tier": "inner_circle", "name": "WST Inner Circle", "interval": "month", "amount": 120.0},
+    "inner_circle_yearly": {"tier": "inner_circle", "name": "WST Inner Circle", "interval": "year", "amount": 1200.0},
 }
 
 class CheckoutRequest(BaseModel):
@@ -900,6 +900,16 @@ async def stripe_webhook(request: Request):
     now = datetime.now(timezone.utc).isoformat()
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and (obj.get("metadata") or {}).get("kind") == "ts_card_funding":
         await settlement.apply_card_session(obj["id"])
+        return {"status": "ok"}
+    kind = (obj.get("metadata") or {}).get("kind")
+    if t == "checkout.session.completed" and kind == "seeker":
+        await seeker.activate_seeker(obj["id"])
+        return {"status": "ok"}
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "roadshow":
+        await seeker.confirm_roadshow(obj["id"])
+        return {"status": "ok"}
+    if t in ("customer.subscription.updated", "customer.subscription.deleted") and kind == "seeker":
+        await seeker.sync_seeker_subscription({**obj, "status": "canceled" if t.endswith("deleted") else obj["status"]})
         return {"status": "ok"}
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and (obj.get("metadata") or {}).get("kind") == "spotlight":
         await matchmaking.activate_spotlight(obj["id"], public_base(request))
@@ -2106,6 +2116,7 @@ import matchmaking  # noqa: E402,F401
 import intel  # noqa: E402,F401
 import global_markets  # noqa: E402,F401
 import settlement  # noqa: E402,F401
+import seeker  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 
@@ -2128,12 +2139,38 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+def ensure_stripe_price(key: str, name: str, amount: float, interval: Optional[str]) -> None:
+    """Idempotently make the active price for `key` match `amount`; moves live subscriptions on the old price at next renewal."""
+    cents = int(round(amount * 100))
+    found = stripe.Price.list(lookup_keys=[key], active=True, limit=1, expand=["data.product"]).data
+    old = found[0] if found else None
+    if old and old.unit_amount == cents and (old.recurring or {}).get("interval") == interval:
+        if old.product.name != name:
+            stripe.Product.modify(old.product.id, name=name)
+        return
+    product = old.product.id if old else stripe.Product.create(name=name).id
+    if old and old.product.name != name:
+        stripe.Product.modify(product, name=name)
+    kwargs = {"recurring": {"interval": interval}} if interval else {}
+    new = stripe.Price.create(product=product, unit_amount=cents, currency="usd", lookup_key=key, transfer_lookup_key=True,
+                              idempotency_key=f"price-{key}-{cents}-{interval}", **kwargs)
+    logger.info(f"Stripe price for {key} set to ${amount:,.2f} ({new.id})")
+    if not old:
+        return
+    if interval:
+        for status in ("active", "trialing", "past_due"):
+            for sub in stripe.Subscription.list(price=old.id, status=status, limit=100).auto_paging_iter():
+                item = next(i for i in sub["items"]["data"] if i["price"]["id"] == old.id)
+                stripe.Subscription.modify(sub.id, items=[{"id": item.id, "price": new.id}], proration_behavior="none",
+                                           idempotency_key=f"migrate-{sub.id}-{new.id}")
+                logger.info(f"Moved subscription {sub.id} to {key} ${amount:,.2f} from next renewal")
+    stripe.Price.modify(old.id, active=False)
+
+
 def _sync_plan_names():
-    for key, plan in PLANS.items():
-        for price in stripe.Price.list(lookup_keys=[key], active=True, limit=1, expand=["data.product"]).data:
-            if price.product.name != plan["name"]:
-                stripe.Product.modify(price.product.id, name=plan["name"])
-                logger.info(f"Renamed Stripe product {price.product.id} to {plan['name']}")
+    import seeker
+    for key, plan in {**PLANS, **seeker.SEEKER_PLANS}.items():
+        ensure_stripe_price(key, plan["name"], plan["amount"], plan["interval"])
 
 @app.on_event("startup")
 async def sync_stripe_plan_names():

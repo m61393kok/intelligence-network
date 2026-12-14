@@ -25,7 +25,7 @@ STAGES = ["Pre-revenue", "Early revenue", "Growth", "Established"]
 REGIONS = ["Northeast", "Southeast", "Midwest", "Southwest", "West", "International"]
 PAIRS = {"company": ["investor", "customer"], "investor": ["company"], "customer": ["company"]}
 PUBLIC_FIELDS = {"_id": 0, "profile_id": 1, "role": 1, "name": 1, "headline": 1, "about": 1, "sectors": 1, "stage": 1,
-                 "stages": 1, "amount_min": 1, "amount_max": 1, "region": 1, "website": 1, "seeking": 1}
+                 "stages": 1, "amount_min": 1, "amount_max": 1, "region": 1, "website": 1, "seeking": 1, "project_tier": 1}
 
 
 class ProfileRequest(BaseModel):
@@ -41,6 +41,7 @@ class ProfileRequest(BaseModel):
     region: Literal[tuple(REGIONS)]
     website: Optional[HttpUrl] = None
     seeking: List[Literal["investors", "customers", "listeners"]] = Field(default_factory=list, max_length=3)
+    project_tier: Optional[Literal["seeker_1", "seeker_2"]] = None
 
 
 class DecideRequest(BaseModel):
@@ -62,9 +63,18 @@ def _now() -> str:
 
 
 async def _member(user: User = Depends(require_auth)) -> User:
-    if not (await get_access(user))["has_vault_access"]:
-        raise HTTPException(403, "Matchmaking is for Insider and Inner Circle members")
+    import seeker
+    profile = await db.match_profiles.find_one({"user_id": user.user_id}, {"_id": 0, "role": 1, "project_tier": 1})
+    acc = await seeker.company_access(user, profile)
+    if not acc["ok"]:
+        raise HTTPException(403, {"membership": "Matchmaking is for WST Insider and WST Inner Circle members",
+                                  "seeker_required": "Companies need a Capital Seeker subscription to use Matchmaking",
+                                  "seeker_upgrade": "Your project range needs a different Capital Seeker plan"}[acc["reason"]])
     return user
+
+
+async def _active_seeker_ids() -> set:
+    return {s["user_id"] async for s in db.seeker_subscriptions.find({"status": {"$in": ["active", "trialing"]}}, {"_id": 0, "user_id": 1})}
 
 
 async def _my_profile(user: User) -> dict:
@@ -167,16 +177,22 @@ async def match_options():
 
 @api_router.get("/match/me")
 async def match_me(user: User = Depends(require_auth)):
+    import seeker
     access = await get_access(user)
     p = await db.match_profiles.find_one({"user_id": user.user_id}, {"_id": 0, "user_id": 0})
     interest = 0
     if p:
         interest = await db.showcase_interest.count_documents({"profile_id": p["profile_id"]})
-    return {"profile": p, "has_access": access["has_vault_access"], "is_admin": access["is_admin"], "listener_interest": interest}
+    acc = await seeker.company_access(user, p)
+    return {"profile": p, "has_access": acc["ok"], "access_reason": acc["reason"], "has_membership": access["has_vault_access"],
+            "is_admin": access["is_admin"], "listener_interest": interest}
 
 
 @api_router.put("/match/profile")
-async def save_profile(req: ProfileRequest, user: User = Depends(_member)):
+async def save_profile(req: ProfileRequest, user: User = Depends(require_auth)):
+    import seeker
+    if req.role != "company" and not (await get_access(user))["has_vault_access"]:
+        raise HTTPException(403, "Investor and customer profiles are for WST Insider and WST Inner Circle members")
     data = req.model_dump()
     data["website"] = str(req.website) if req.website else None
     data["name"] = " ".join(data["name"].split())
@@ -186,9 +202,15 @@ async def save_profile(req: ProfileRequest, user: User = Depends(_member)):
         data["stages"] = []
         if not req.stage:
             raise HTTPException(400, "Pick your company stage")
+        if not req.project_tier:
+            raise HTTPException(400, "Pick your project range")
+        t = seeker.PROJECT_TIERS[req.project_tier]
+        if not t["min"] <= data["amount_max"] <= t["max"]:
+            raise HTTPException(400, f"Your raise amount must fall within {t['label']}")
     else:
         data["stage"] = None
         data["seeking"] = []
+        data["project_tier"] = None
     data["updated_at"] = _now()
     existing = await db.match_profiles.find_one({"user_id": user.user_id}, {"_id": 0, "profile_id": 1})
     if existing:
@@ -205,7 +227,8 @@ async def suggestions(user: User = Depends(_member)):
     decided = {d["to_profile"] async for d in db.match_likes.find({"from_profile": me["profile_id"]}, {"_id": 0, "to_profile": 1})}
     roles = [r for r in PAIRS[me["role"]] if _wants(me, r)]
     pool = await db.match_profiles.find({"role": {"$in": roles}, "user_id": {"$ne": user.user_id}}, {"_id": 0}).to_list(500)
-    pool = [c for c in pool if c["profile_id"] not in decided and _wants(c, me["role"])]
+    paid = await _active_seeker_ids()
+    pool = [c for c in pool if c["profile_id"] not in decided and _wants(c, me["role"]) and (c["role"] != "company" or c["user_id"] in paid)]
     for c in pool:
         c["_rule"] = rule_score(me, c)
     top = sorted(pool, key=lambda c: c["_rule"], reverse=True)[:10]
