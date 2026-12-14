@@ -1,3 +1,4 @@
+import { ServicesNav } from '../components/ServicesNav';
 import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -36,8 +37,9 @@ export default function EpisodesArchive() {
 
   return (
     <div className="min-h-screen bg-black text-white" data-testid="episodes-archive">
-      <header className="max-w-6xl mx-auto px-6 py-6 flex items-center justify-between">
+      <header className="relative z-20 max-w-6xl mx-auto px-6 py-6 flex gap-4 items-center justify-between">
         <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="archive-home-link">Wall Street Terminal</Link>
+        <ServicesNav />
         <Link to="/" className="text-[11px] uppercase tracking-[0.25em] bg-white text-black px-4 py-2 hover:bg-zinc-200 transition-colors">Get full access</Link>
       </header>
       <main className="max-w-6xl mx-auto px-6 pt-12 pb-24">

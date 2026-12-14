@@ -1,3 +1,4 @@
+import { ServicesNav } from '../components/ServicesNav';
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../App';
@@ -92,7 +93,7 @@ const Landing = () => {
             <span className="font-display text-lg text-white tracking-wide">WST</span>
           </div>
           <div className="flex items-center gap-5">
-          <a href="/showcase" className="text-[11px] uppercase tracking-[0.25em] text-zinc-300 hover:text-white transition-colors" data-testid="nav-showcase-link">Showcase</a>
+          <ServicesNav />
           {user ? (
             <Button 
               onClick={() => window.location.href = '/dashboard'}

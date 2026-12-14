@@ -284,3 +284,6 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Activation doc: memory/TRADE_SETTLEMENT_ACTIVATION.md
 - KYB approval now requires explicit sanctions/PEP clear + jurisdiction + provider entity checks
 - Open review findings (iteration_1 run-report, 52 app-wide): spotlight refund/activation races, clip route auth, membership checkout guards, forwarded-host email links, settlement indexes, zero-decimal display in history, card session overwrite
+
+## 2026-12-14 Services navigation
+- components/ServicesNav.jsx: dropdown menus (Podcast, Markets, Network, Studio[admin], Membership) on Landing, Showcase, Episodes, Episode page; mobile full menu; locked items sign in then return to the chosen page

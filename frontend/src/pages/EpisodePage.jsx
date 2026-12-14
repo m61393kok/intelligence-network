@@ -1,3 +1,4 @@
+import { ServicesNav } from '../components/ServicesNav';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
@@ -62,8 +63,9 @@ export default function EpisodePage() {
     <div className="min-h-screen bg-black text-white relative overflow-hidden" data-testid="episode-page">
       <div className="absolute inset-x-0 top-0 h-[520px] opacity-30" style={{ backgroundImage: `url(${FACADE})`, backgroundSize: 'cover', backgroundPosition: 'center 35%', filter: 'grayscale(100%)' }} />
       <div className="absolute inset-x-0 top-0 h-[520px] bg-gradient-to-b from-black/40 via-black/80 to-black" />
-      <header className="relative z-10 max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
+      <header className="relative z-20 max-w-5xl mx-auto px-6 py-6 flex items-center justify-between">
         <Link to="/" className="font-mono text-[11px] uppercase tracking-[0.35em]" data-testid="episode-home-link">Wall Street Terminal</Link>
+        <ServicesNav />
         <Link to="/" className="text-[11px] uppercase tracking-[0.25em] bg-white text-black px-4 py-2 hover:bg-zinc-200 transition-colors" data-testid="episode-cta-top">Get full access</Link>
       </header>
       <main className="relative z-10 max-w-5xl mx-auto px-6 pt-16 pb-24">
