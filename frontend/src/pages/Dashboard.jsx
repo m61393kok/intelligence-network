@@ -15,6 +15,7 @@ import {
   Zap
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { WatchlistStrip } from '../components/gm/WatchlistStrip';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 
@@ -108,6 +109,7 @@ const Dashboard = () => {
 
       {/* Main Content */}
       <div className="p-6 lg:p-8 space-y-8">
+        <WatchlistStrip />
         {/* Stats Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {statCards.map((stat, idx) => (

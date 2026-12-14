@@ -1,3 +1,5 @@
+import { Star } from 'lucide-react';
+import { useFavorites } from '../components/nav/favorites';
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
@@ -105,7 +107,7 @@ export default function CountryProfile() {
           <>
             <div>
               <p className="text-[10px] uppercase tracking-[0.4em] text-zinc-500">{d.country.region} · {d.country.subregion}</p>
-              <h1 className="text-4xl sm:text-5xl font-bold mt-2" data-testid="gm-country-name">{d.country.name}</h1>
+              <div className="flex items-center gap-3 mt-2"><h1 className="text-4xl sm:text-5xl font-bold" data-testid="gm-country-name">{d.country.name}</h1><StarCountry slug={d.country.slug} name={d.country.name} /></div>
               <p className="font-mono text-xs text-zinc-500 mt-2">M49 {d.country.m49} · ISO {d.country.iso2}/{d.country.iso3} · {(d.country.currencies || []).join(', ')} · Roster retrieved {d.country.roster_retrieved_at}</p>
               <div className="flex flex-wrap gap-2 mt-4" data-testid="gm-coverage">{Object.entries(d.coverage).map(([k, s]) => <span key={k} className="flex items-center gap-1 text-[10px] font-mono uppercase text-zinc-500">{k.replace('_', ' ')}<Status s={s} /></span>)}</div>
               <p className="text-xs text-zinc-500 mt-3">{d.payment_note}</p>
@@ -122,3 +124,14 @@ export default function CountryProfile() {
     </DashboardLayout>
   );
 }
+
+const StarCountry = ({ slug, name }) => {
+  const { favorites, toggle } = useFavorites(true);
+  const on = favorites.includes(slug);
+  return (
+    <button type="button" onClick={() => toggle(slug)} aria-label={on ? `Unstar ${name}` : `Star ${name}`} title={on ? 'Starred — pinned in menu search' : 'Star to pin in menu search'}
+      className={`p-2 border transition-colors ${on ? 'border-white text-white' : 'border-white/20 text-zinc-400 hover:text-white'}`} data-testid="gm-star-country">
+      <Star size={18} className={on ? 'fill-white' : ''} />
+    </button>
+  );
+};

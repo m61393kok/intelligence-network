@@ -47,3 +47,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/ai-digest"
     method: POST
     enabled: true
+  - name: country-alerts
+    description: "Emails members when a starred country's currency moved sharply on the latest ECB reference day"
+    cron: "30 11 * * 1-5"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/country-alerts"
+    method: POST
+    enabled: true

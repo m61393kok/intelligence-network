@@ -1322,11 +1322,20 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
         priced = sorted([q for q in universe if q.get("pct") is not None], key=lambda q: q["pct"], reverse=True)
         today_earn = [e for e in earnings if e.get("date") == ny_now.date().isoformat() and e["symbol"] in markets.UNIVERSE]
         fmt = lambda q: f"{q['symbol']} ({q['name']}) {q['price']} ({q['pct']:+.2f}%)" if q.get("pct") is not None else q["symbol"]
+        try:
+            import global_markets
+            starred = await global_markets.starred_movers()
+        except Exception as e:
+            logger.warning(f"Starred-country movers unavailable: {e}")
+            starred = []
+        starred_line = "; ".join(f"{m['name']} {m['currency']} {m['change_pct']:+.2f}% vs USD (ECB reference {m['as_of']}, "
+                                 f"{'strengthened' if m['change_pct'] > 0 else 'weakened'})" for m in starred)
         context = (f"Date: {ny_now:%A, %B %d, %Y}, {ny_now:%I:%M %p} New York time.\n"
                    f"Index ETFs at last close: {'; '.join(fmt(q) for q in idx)}\n"
                    f"Biggest movers last session: {'; '.join(fmt(q) for q in priced[:4])} | laggards: {'; '.join(fmt(q) for q in priced[-3:])}\n"
                    f"Earnings today: {', '.join(e['symbol'] + ' (' + (e.get('hour') or 'tbd') + ')' for e in today_earn) or 'none among tracked names'}\n"
                    f"Overnight earnings results: {'; '.join(r['symbol'] + ' ' + r['verdict'] + ': ' + r['headline'] for r in recaps) or 'none among tracked names'}\n"
+                   f"Sharp currency moves in the countries our members star most on Global Markets: {starred_line or 'none'}\n"
                    "Headlines:\n" + "\n".join(f"- [{h['source']}] {h['headline']}" for h in heads))
         system = ("You write tight, authoritative pre-market briefings for WALL STREET TERMINAL podcast, hosted by "
                   "ALEX MERCER (calm strategic analyst) and SOPHIE KADE (sharp, provocative analyst). Use only facts in the provided "
@@ -1334,6 +1343,10 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
         user_msg = (f"Write the {title_prefix} for this morning, about {words} words of spoken dialogue.\n{context}\n\n"
                     "Every spoken line must start with 'ALEX MERCER:' or 'SOPHIE KADE:' on its own line. Open with the show name, "
                     "cover what moved, the 3 stories that matter before the 9:30 bell, and what to watch today. "
+                    + ("Include a short 'Global Markets watch' exchange where Alex and Sophie call out the sharp currency moves in the "
+                       "countries members star most (say 'countries our members are watching'; never name members; ECB rates are reference, not live). "
+                       if starred else "")
+                    + 
                     'Return ONLY JSON: {"title": "punchy headline about the top story, max 10 words, no show name or date", '
                     '"summary": "one-sentence summary", "script": "..."}')
         data = _parse_llm_json(await generate_with_llm(system, user_msg))
@@ -1429,6 +1442,7 @@ async def put_alert_settings(req: AlertSettings, user: User = Depends(require_au
     return await get_alert_settings(user)
 
 def _alert_email(name: str, movers: list, base_url: str, preview: bool) -> tuple:
+    base_url = email_site()
     rows = "".join(
         f'<tr><td style="padding:10px 8px;border-bottom:1px solid #222;font-weight:bold">{html_escape(q["symbol"])}</td>'
         f'<td style="padding:10px 8px;border-bottom:1px solid #222;color:#aaa">{html_escape(str(q.get("name") or ""))}</td>'
@@ -1579,7 +1593,11 @@ async def _member_recipients(setting_field: str):
         if (await get_access(user))["has_vault_access"]:
             yield user
 
+def email_site() -> str:
+    return os.environ["SITE_URL"].rstrip("/")
+
 def _email_shell(kicker: str, title: str, inner: str, base_url: str, cta: str, why: str, path: str = "/markets") -> str:
+    base_url = email_site()
     return (f'<table role="presentation" width="100%" style="background:#000"><tr><td style="padding:32px;font-family:Arial,sans-serif;color:#fff">'
             f'<p style="font-size:11px;letter-spacing:3px;color:#888;margin:0 0 8px">WALL STREET TERMINAL · {html_escape(kicker)}</p>'
             f'<h1 style="font-size:22px;margin:0 0 16px;line-height:1.3">{html_escape(title)}</h1>{inner}'

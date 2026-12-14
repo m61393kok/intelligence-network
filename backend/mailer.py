@@ -78,10 +78,14 @@ def _assert_safe_email(subject: str, html: str) -> None:
         host = urlparse(low).hostname or ""
         if not _host_ok(host) or urlparse(low).username is not None:
             raise ValueError(f"Shortened, numeric-host or credential-bearing URL: {url!r} (G3)")
+    site = urlparse(os.environ["SITE_URL"]).hostname
     for href, text in scan.anchors:
-        real = urlparse(href.strip().lower()).hostname or ""
-        if not real:
+        low = href.strip().lower()
+        if low.startswith(("mailto:", "tel:", "#")):
             continue
+        real = urlparse(low).hostname or ""
+        if real != site:
+            raise ValueError(f"Member email links must point to {site}: {href!r} (G3)")
         for m in _HOSTISH.finditer(text):
             if not _same_site(m.group(1).lower(), real):
                 raise ValueError(f"Anchor text {m.group(1)!r} != real link host {real!r} (G3)")

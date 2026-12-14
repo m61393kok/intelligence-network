@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
 import { toast } from 'sonner';
+import { GlobalSearch } from './components/nav/GlobalSearch';
 
 // API Configuration
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -237,6 +238,7 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <AppRouter />
+        <GlobalSearch />
         <Toaster 
           position="top-right"
           toastOptions={{

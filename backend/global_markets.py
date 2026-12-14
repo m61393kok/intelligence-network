@@ -125,6 +125,28 @@ async def search_index():
     return {"countries": docs, "organizations": orgs}
 
 
+@api_router.get("/gm/favorites")
+async def get_favorites(user: User = Depends(require_auth)):
+    doc = await db.gm_favorites.find_one({"user_id": user.user_id}, {"_id": 0, "slugs": 1})
+    return {"slugs": (doc or {}).get("slugs", [])}
+
+
+@api_router.post("/gm/favorites/{slug}")
+async def add_favorite(slug: str, user: User = Depends(require_auth)):
+    if not await db.gm_countries.find_one({"slug": slug.lower()}, {"_id": 1}):
+        raise HTTPException(404, "Country not found")
+    if await db.gm_favorites.count_documents({"user_id": user.user_id, "slugs.49": {"$exists": True}}):
+        raise HTTPException(400, "You can star up to 50 countries")
+    await db.gm_favorites.update_one({"user_id": user.user_id}, {"$addToSet": {"slugs": slug.lower()}}, upsert=True)
+    return await get_favorites(user)
+
+
+@api_router.delete("/gm/favorites/{slug}")
+async def remove_favorite(slug: str, user: User = Depends(require_auth)):
+    await db.gm_favorites.update_one({"user_id": user.user_id}, {"$pull": {"slugs": slug.lower()}})
+    return await get_favorites(user)
+
+
 @api_router.get("/gm/resolve/{key}")
 async def resolve(key: str, user: User = Depends(require_auth)):
     k = key.lower()
@@ -332,3 +354,180 @@ async def admin_roster_check(user: User = Depends(require_admin)):
     kush_in_countries = await db.gm_countries.count_documents({"name": {"$regex": "kush", "$options": "i"}})
     return {**roster_check(docs), "australia_canonical_records": au, "kush_in_country_table": kush_in_countries,
             "kush_profile": await db.gm_org_profiles.count_documents({"app_id": KUSH_ID})}
+
+
+# ---- Watchlist strip & country currency alerts ----
+from fastapi import BackgroundTasks, Request  # noqa: E402
+from pydantic import BaseModel, Field  # noqa: E402
+import mailer  # noqa: E402
+from html import escape as html_escape  # noqa: E402
+
+
+def _usd_cross(rates: dict, ccy: str) -> Optional[float]:
+    usd = rates.get("USD")
+    if not usd:
+        return None
+    if ccy == "USD":
+        return 1.0
+    per_eur = 1.0 if ccy == "EUR" else rates.get(ccy)
+    return per_eur / usd if per_eur else None
+
+
+async def currency_move(ccy: Optional[str]) -> dict:
+    ecb = await ecb_rates()
+    hist = ecb["history"]
+    if not ccy or ccy == "USD" or len(hist) < 2:
+        return {"currency": ccy, "pair": None, "status": "Unavailable",
+                "note": "US dollar is the base currency" if ccy == "USD" else "No ECB reference rate"}
+    (d0, r0), (d1, r1) = hist[-2], hist[-1]
+    a, b = _usd_cross(r0, ccy), _usd_cross(r1, ccy)
+    if not a or not b:
+        return {"currency": ccy, "pair": f"USD/{ccy}", "status": "Unavailable", "note": f"{ccy} is not in the ECB reference set"}
+    # Positive = local currency strengthened vs USD (fewer units per dollar)
+    return {"currency": ccy, "pair": f"USD/{ccy}", "rate": round(b, 6), "prev_rate": round(a, 6), "as_of": d1, "prev_date": d0,
+            "change_pct": round((a / b - 1) * 100, 3), "status": _ecb_status(d1),
+            "source": "Derived from European Central Bank euro reference rates (indicative)"}
+
+
+async def currency_spark(ccy: Optional[str], days: int = 30) -> list:
+    if not ccy or ccy == "USD":
+        return []
+    ecb = await ecb_rates()
+    cutoff = (_now().date().toordinal() - days)
+    return [{"date": d, "rate": round(v, 6)} for d, r in ecb["history"]
+            if datetime.fromisoformat(d).date().toordinal() >= cutoff and (v := _usd_cross(r, ccy))]
+
+
+async def starred_movers(top: int = 12, threshold: float = 0.75, limit: int = 3) -> list:
+    """Most-starred countries (aggregate counts only) whose currency moved sharply on the latest ECB day."""
+    counts = await db.gm_favorites.aggregate([{"$unwind": "$slugs"}, {"$group": {"_id": "$slugs", "n": {"$sum": 1}}},
+                                              {"$sort": {"n": -1}}, {"$limit": top}]).to_list(top)
+    out = []
+    for row in counts:
+        c = await db.gm_countries.find_one({"slug": row["_id"]}, {"_id": 0, "name": 1, "currencies": 1})
+        if not c:
+            continue
+        m = await currency_move((c.get("currencies") or [None])[0])
+        if m.get("change_pct") is not None and abs(m["change_pct"]) >= threshold:
+            out.append({"name": c["name"], "stars": row["n"], **m})
+    return sorted(out, key=lambda m: -abs(m["change_pct"]))[:limit]
+
+
+@api_router.get("/gm/favorites/strip")
+async def favorites_strip(user: User = Depends(require_auth)):
+    doc = await db.gm_favorites.find_one({"user_id": user.user_id}, {"_id": 0, "slugs": 1})
+    slugs = (doc or {}).get("slugs", [])
+    countries = await db.gm_countries.find({"slug": {"$in": slugs}}, {"_id": 0, "name": 1, "slug": 1, "iso2": 1, "currencies": 1}).to_list(60)
+    countries.sort(key=lambda c: slugs.index(c["slug"]))
+
+    async def row(c):
+        ccy = (c.get("currencies") or [None])[0]
+        fx, eq = await asyncio.gather(currency_move(ccy), equities_section(c["iso2"]))
+        inst = (eq.get("instruments") or [None])[0]
+        market = {"ticker": inst["ticker"], "change_pct": inst.get("change_pct"), "status": inst.get("status"),
+                  "label": "US-listed ETF proxy"} if inst and inst.get("change_pct") is not None else None
+        return {"slug": c["slug"], "name": c["name"], "fx": fx, "market": market, "spark": await currency_spark(ccy)}
+    return {"items": await asyncio.gather(*[row(c) for c in countries])}
+
+
+class CountryAlertSettings(BaseModel):
+    enabled: bool
+    threshold_pct: float = Field(1.0, ge=0.25, le=10)
+
+
+@api_router.get("/gm/alerts/settings")
+async def get_country_alerts(user: User = Depends(require_auth)):
+    doc = await db.gm_alert_settings.find_one({"user_id": user.user_id}, {"_id": 0, "enabled": 1, "threshold_pct": 1})
+    return doc or {"enabled": False, "threshold_pct": 1.0}
+
+
+@api_router.put("/gm/alerts/settings")
+async def set_country_alerts(req: CountryAlertSettings, user: User = Depends(require_auth)):
+    from server import get_access
+    if req.enabled and not (await get_access(user))["has_vault_access"]:
+        raise HTTPException(403, "Country alerts are for paying members")
+    await db.gm_alert_settings.update_one({"user_id": user.user_id}, {"$set": {**req.model_dump(), "user_id": user.user_id}}, upsert=True)
+    return req.model_dump()
+
+
+def _country_alert_html(name: str, moves: list) -> str:
+    from server import _email_shell
+    rows = "".join(f'<tr><td style="padding:6px 16px 6px 0;color:#fff;font-size:13px">{html_escape(m["name"])}</td>'
+                   f'<td style="padding:6px 16px 6px 0;color:#888;font-size:13px">{html_escape(m["pair"])} {m["rate"]:,.4f}</td>'
+                   f'<td style="padding:6px 0;color:#fff;font-size:13px">{html_escape(m["currency"])} {"+" if m["change_pct"] > 0 else ""}{m["change_pct"]:.2f}% vs USD</td></tr>'
+                   for m in moves)
+    inner = (f'<p style="color:#ccc">Hi {html_escape((name or "there").split()[0])}, these starred countries\' currencies moved sharply '
+             f'on the latest European Central Bank reference day ({html_escape(moves[0]["as_of"])}):</p>'
+             f'<table role="presentation" style="border-top:1px solid #333;margin-top:12px">{rows}</table>'
+             f'<p style="color:#888;font-size:12px">Rates are indicative cross rates derived from ECB reference data, not executable quotes.</p>')
+    return _email_shell("COUNTRY ALERT", "Sharp currency moves in your starred countries", inner, "", "Open Global Markets",
+                        "turned on country currency alerts", path="/global-markets")
+
+
+async def run_country_alerts(run_key: str):
+    from server import get_access, _finish_run
+    sent = 0
+    try:
+        async for s in db.gm_alert_settings.find({"enabled": True}, {"_id": 0}):
+            user_doc = await db.users.find_one({"user_id": s["user_id"]}, {"_id": 0})
+            fav = await db.gm_favorites.find_one({"user_id": s["user_id"]}, {"_id": 0, "slugs": 1})
+            if not user_doc or not (fav or {}).get("slugs"):
+                continue
+            user = User(**user_doc)
+            if not (await get_access(user))["has_vault_access"]:
+                continue
+            moves = []
+            async for c in db.gm_countries.find({"slug": {"$in": fav["slugs"]}}, {"_id": 0, "name": 1, "currencies": 1}):
+                m = await currency_move((c.get("currencies") or [None])[0])
+                if m.get("change_pct") is not None and abs(m["change_pct"]) >= s.get("threshold_pct", 1.0):
+                    moves.append({**m, "name": c["name"]})
+            if not moves:
+                continue
+            key = {"user_id": user.user_id, "kind": "country-fx", "date": moves[0]["as_of"]}
+            if await db.alert_log.find_one(key):
+                continue
+            try:
+                await mailer.send_email(to=user.email, subject=f"Currency alert: {', '.join(m['name'] for m in moves[:3])}"[:150],
+                                        html=_country_alert_html(user.name, moves))
+                await db.alert_log.insert_one({**key, "countries": [m["name"] for m in moves], "sent_at": _now().isoformat()})
+                sent += 1
+            except mailer.EmailUnavailable as e:
+                logger.warning(f"Country alert not sent to {user.user_id}: {e}")
+            await asyncio.sleep(1)
+        await _finish_run(run_key, "done", sent=sent)
+    except Exception as e:
+        logger.error(f"Country alerts failed: {e}")
+        await _finish_run(run_key, "failed", error=str(e)[:300], sent=sent)
+
+
+@api_router.post("/cron/country-alerts")
+async def cron_country_alerts(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    from server import _check_cron, _claim_run
+    _check_cron(request)
+    try:
+        await request.json()
+    except Exception:
+        raise HTTPException(400, "Invalid body")
+    run_key = f"country-alerts:{_now().date().isoformat()}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(run_country_alerts, run_key)
+    return {"accepted": True}
+
+
+@api_router.post("/gm/alerts/preview")
+async def preview_country_alert(user: User = Depends(require_auth)):
+    fav = await db.gm_favorites.find_one({"user_id": user.user_id}, {"_id": 0, "slugs": 1})
+    moves = []
+    async for c in db.gm_countries.find({"slug": {"$in": (fav or {}).get("slugs", [])}}, {"_id": 0, "name": 1, "currencies": 1}):
+        m = await currency_move((c.get("currencies") or [None])[0])
+        if m.get("change_pct") is not None:
+            moves.append({**m, "name": c["name"]})
+    if not moves:
+        raise HTTPException(400, "Star at least one country with an ECB reference currency first")
+    try:
+        await mailer.send_email(to=user.email, subject="Preview: your country currency alert", html=_country_alert_html(user.name, moves[:5]))
+    except mailer.EmailUnavailable as e:
+        raise HTTPException(503, f"Email is unavailable right now ({e})")
+    return {"sent": True, "to": user.email}

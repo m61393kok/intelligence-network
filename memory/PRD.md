@@ -294,3 +294,20 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Membership: open checkout sessions expired before new one; paid only when complete + paid/no_payment_required; plan buttons all disabled while one loads
 - Menu: search (services + 190 countries + Kush via public /api/gm/search-index), latest-episode card with play in Podcast dropdown
 - frontend/.env preview URL finding = false positive (deploy injects production URL)
+
+## 2026-12-14 Email safety, / search, watchlist
+- SITE_URL env (https://wallstreetterminal.net): _email_shell/_alert_email always use it; mailer rejects any <a href> not on SITE_URL host
+- EMAIL_FROM_NAME renamed to WALL STREET TERMINAL
+- GlobalSearch dialog (components/nav/GlobalSearch.jsx) opens on "/" anywhere (not while typing); event wst:open-search
+- Country watchlist: /api/gm/favorites GET, POST/DELETE /{slug} (max 50, db.gm_favorites); star on country page + menu search results; starred pinned at top
+- YouTube: YOUTUBE_CLIENT_ID/SECRET exist (saved 2026-12-01) but earlier gave invalid_client; re-requested via secure card
+- Note: deploy notification shows production at wallstreetterminal.tv
+
+## 2026-12-14 Watchlist strip + country alerts
+- GET /api/gm/favorites/strip (USD cross day-over-day from ECB + ETF proxy move); dashboard WatchlistStrip (components/gm/WatchlistStrip.jsx)
+- Country alerts: GET/PUT /api/gm/alerts/settings (members only to enable, threshold 0.25-10%), POST /api/gm/alerts/preview, cron country-alerts 11:30 NY weekdays -> /api/cron/country-alerts, dedupe alert_log kind country-fx per ECB date
+
+## 2026-12-14 Sparkline, briefing mention, .tv
+- SITE_URL now https://wallstreetterminal.tv (email links)
+- Strip: spark = 30-day USD cross from ECB history (recharts, reversed axis so up = local stronger)
+- Morning briefing prompt includes global_markets.starred_movers() (top 12 most-starred countries, |move| >= 0.75%, max 3, aggregate only, no member names)
