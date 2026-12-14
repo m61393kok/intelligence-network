@@ -885,6 +885,9 @@ async def stripe_webhook(request: Request):
         raise HTTPException(400, "Invalid signature")
     obj, t = event["data"]["object"], event["type"]
     now = datetime.now(timezone.utc).isoformat()
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and (obj.get("metadata") or {}).get("kind") == "ts_card_funding":
+        await settlement.apply_card_session(obj["id"])
+        return {"status": "ok"}
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and (obj.get("metadata") or {}).get("kind") == "spotlight":
         await matchmaking.activate_spotlight(obj["id"], public_base(request))
         return {"status": "ok"}
@@ -2065,6 +2068,8 @@ async def dismiss_question(question_id: str, user: User = Depends(require_admin)
 
 import matchmaking  # noqa: E402,F401
 import intel  # noqa: E402,F401
+import global_markets  # noqa: E402,F401
+import settlement  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

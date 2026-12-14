@@ -1,0 +1,3022 @@
+{
+"source": "United Nations Statistics Division, Standard country or area codes for statistical use (M49), https://unstats.un.org/unsd/methodology/m49/overview/",
+"retrieved_at": "2026-12-14",
+"regions": [
+"002",
+"142",
+"150",
+"009"
+],
+"entries": [
+{
+"m49": "012",
+"name": "Algeria",
+"iso2": "DZ",
+"iso3": "DZA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"DZD"
+]
+},
+{
+"m49": "818",
+"name": "Egypt",
+"iso2": "EG",
+"iso3": "EGY",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EGP"
+]
+},
+{
+"m49": "434",
+"name": "Libya",
+"iso2": "LY",
+"iso3": "LBY",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"LYD"
+]
+},
+{
+"m49": "504",
+"name": "Morocco",
+"iso2": "MA",
+"iso3": "MAR",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MAD"
+]
+},
+{
+"m49": "729",
+"name": "Sudan",
+"iso2": "SD",
+"iso3": "SDN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"SDG"
+]
+},
+{
+"m49": "788",
+"name": "Tunisia",
+"iso2": "TN",
+"iso3": "TUN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"TND"
+]
+},
+{
+"m49": "732",
+"name": "Western Sahara",
+"iso2": "EH",
+"iso3": "ESH",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "015",
+"subregion": "Northern Africa",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MAD"
+]
+},
+{
+"m49": "086",
+"name": "British Indian Ocean Territory",
+"iso2": "IO",
+"iso3": "IOT",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "108",
+"name": "Burundi",
+"iso2": "BI",
+"iso3": "BDI",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"BIF"
+]
+},
+{
+"m49": "174",
+"name": "Comoros",
+"iso2": "KM",
+"iso3": "COM",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"KMF"
+]
+},
+{
+"m49": "262",
+"name": "Djibouti",
+"iso2": "DJ",
+"iso3": "DJI",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"DJF"
+]
+},
+{
+"m49": "232",
+"name": "Eritrea",
+"iso2": "ER",
+"iso3": "ERI",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"ERN"
+]
+},
+{
+"m49": "231",
+"name": "Ethiopia",
+"iso2": "ET",
+"iso3": "ETH",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"ETB"
+]
+},
+{
+"m49": "260",
+"name": "French Southern Territories",
+"iso2": "TF",
+"iso3": "ATF",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "404",
+"name": "Kenya",
+"iso2": "KE",
+"iso3": "KEN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"KES"
+]
+},
+{
+"m49": "450",
+"name": "Madagascar",
+"iso2": "MG",
+"iso3": "MDG",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"MGA"
+]
+},
+{
+"m49": "454",
+"name": "Malawi",
+"iso2": "MW",
+"iso3": "MWI",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"MWK"
+]
+},
+{
+"m49": "480",
+"name": "Mauritius",
+"iso2": "MU",
+"iso3": "MUS",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"MUR"
+]
+},
+{
+"m49": "175",
+"name": "Mayotte",
+"iso2": "YT",
+"iso3": "MYT",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "508",
+"name": "Mozambique",
+"iso2": "MZ",
+"iso3": "MOZ",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"MZN"
+]
+},
+{
+"m49": "638",
+"name": "Réunion",
+"iso2": "RE",
+"iso3": "REU",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "646",
+"name": "Rwanda",
+"iso2": "RW",
+"iso3": "RWA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"RWF"
+]
+},
+{
+"m49": "690",
+"name": "Seychelles",
+"iso2": "SC",
+"iso3": "SYC",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"SCR"
+]
+},
+{
+"m49": "706",
+"name": "Somalia",
+"iso2": "SO",
+"iso3": "SOM",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"SOS"
+]
+},
+{
+"m49": "728",
+"name": "South Sudan",
+"iso2": "SS",
+"iso3": "SSD",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"SSP"
+]
+},
+{
+"m49": "800",
+"name": "Uganda",
+"iso2": "UG",
+"iso3": "UGA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"UGX"
+]
+},
+{
+"m49": "834",
+"name": "United Republic of Tanzania",
+"iso2": "TZ",
+"iso3": "TZA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"TZS"
+]
+},
+{
+"m49": "894",
+"name": "Zambia",
+"iso2": "ZM",
+"iso3": "ZMB",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"ZMW"
+]
+},
+{
+"m49": "716",
+"name": "Zimbabwe",
+"iso2": "ZW",
+"iso3": "ZWE",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "014",
+"intermediate": "Eastern Africa",
+"currencies": [
+"ZWG"
+]
+},
+{
+"m49": "024",
+"name": "Angola",
+"iso2": "AO",
+"iso3": "AGO",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"AOA"
+]
+},
+{
+"m49": "120",
+"name": "Cameroon",
+"iso2": "CM",
+"iso3": "CMR",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"XAF"
+]
+},
+{
+"m49": "140",
+"name": "Central African Republic",
+"iso2": "CF",
+"iso3": "CAF",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"XAF"
+]
+},
+{
+"m49": "148",
+"name": "Chad",
+"iso2": "TD",
+"iso3": "TCD",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"XAF"
+]
+},
+{
+"m49": "178",
+"name": "Congo",
+"iso2": "CG",
+"iso3": "COG",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"XAF"
+]
+},
+{
+"m49": "180",
+"name": "Democratic Republic of the Congo",
+"iso2": "CD",
+"iso3": "COD",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"CDF"
+]
+},
+{
+"m49": "226",
+"name": "Equatorial Guinea",
+"iso2": "GQ",
+"iso3": "GNQ",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"XAF"
+]
+},
+{
+"m49": "266",
+"name": "Gabon",
+"iso2": "GA",
+"iso3": "GAB",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"XAF"
+]
+},
+{
+"m49": "678",
+"name": "Sao Tome and Principe",
+"iso2": "ST",
+"iso3": "STP",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "017",
+"intermediate": "Middle Africa",
+"currencies": [
+"STN"
+]
+},
+{
+"m49": "072",
+"name": "Botswana",
+"iso2": "BW",
+"iso3": "BWA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "018",
+"intermediate": "Southern Africa",
+"currencies": [
+"BWP"
+]
+},
+{
+"m49": "748",
+"name": "Eswatini",
+"iso2": "SZ",
+"iso3": "SWZ",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "018",
+"intermediate": "Southern Africa",
+"currencies": [
+"SZL"
+]
+},
+{
+"m49": "426",
+"name": "Lesotho",
+"iso2": "LS",
+"iso3": "LSO",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "018",
+"intermediate": "Southern Africa",
+"currencies": [
+"LSL",
+"ZAR"
+]
+},
+{
+"m49": "516",
+"name": "Namibia",
+"iso2": "NA",
+"iso3": "NAM",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "018",
+"intermediate": "Southern Africa",
+"currencies": [
+"NAD",
+"ZAR"
+]
+},
+{
+"m49": "710",
+"name": "South Africa",
+"iso2": "ZA",
+"iso3": "ZAF",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "018",
+"intermediate": "Southern Africa",
+"currencies": [
+"ZAR"
+]
+},
+{
+"m49": "204",
+"name": "Benin",
+"iso2": "BJ",
+"iso3": "BEN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "854",
+"name": "Burkina Faso",
+"iso2": "BF",
+"iso3": "BFA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "132",
+"name": "Cabo Verde",
+"iso2": "CV",
+"iso3": "CPV",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"CVE"
+]
+},
+{
+"m49": "384",
+"name": "Côte d’Ivoire",
+"iso2": "CI",
+"iso3": "CIV",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "270",
+"name": "Gambia",
+"iso2": "GM",
+"iso3": "GMB",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"GMD"
+]
+},
+{
+"m49": "288",
+"name": "Ghana",
+"iso2": "GH",
+"iso3": "GHA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"GHS"
+]
+},
+{
+"m49": "324",
+"name": "Guinea",
+"iso2": "GN",
+"iso3": "GIN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"GNF"
+]
+},
+{
+"m49": "624",
+"name": "Guinea-Bissau",
+"iso2": "GW",
+"iso3": "GNB",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "430",
+"name": "Liberia",
+"iso2": "LR",
+"iso3": "LBR",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"LRD"
+]
+},
+{
+"m49": "466",
+"name": "Mali",
+"iso2": "ML",
+"iso3": "MLI",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "478",
+"name": "Mauritania",
+"iso2": "MR",
+"iso3": "MRT",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"MRU"
+]
+},
+{
+"m49": "562",
+"name": "Niger",
+"iso2": "NE",
+"iso3": "NER",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "566",
+"name": "Nigeria",
+"iso2": "NG",
+"iso3": "NGA",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"NGN"
+]
+},
+{
+"m49": "654",
+"name": "Saint Helena",
+"iso2": "SH",
+"iso3": "SHN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"SHP"
+]
+},
+{
+"m49": "686",
+"name": "Senegal",
+"iso2": "SN",
+"iso3": "SEN",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "694",
+"name": "Sierra Leone",
+"iso2": "SL",
+"iso3": "SLE",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"SLE"
+]
+},
+{
+"m49": "768",
+"name": "Togo",
+"iso2": "TG",
+"iso3": "TGO",
+"region_code": "002",
+"region": "Africa",
+"subregion_code": "202",
+"subregion": "Sub-Saharan Africa",
+"intermediate_code": "011",
+"intermediate": "Western Africa",
+"currencies": [
+"XOF"
+]
+},
+{
+"m49": "398",
+"name": "Kazakhstan",
+"iso2": "KZ",
+"iso3": "KAZ",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "143",
+"subregion": "Central Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"KZT"
+]
+},
+{
+"m49": "417",
+"name": "Kyrgyzstan",
+"iso2": "KG",
+"iso3": "KGZ",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "143",
+"subregion": "Central Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"KGS"
+]
+},
+{
+"m49": "762",
+"name": "Tajikistan",
+"iso2": "TJ",
+"iso3": "TJK",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "143",
+"subregion": "Central Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"TJS"
+]
+},
+{
+"m49": "795",
+"name": "Turkmenistan",
+"iso2": "TM",
+"iso3": "TKM",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "143",
+"subregion": "Central Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"TMT"
+]
+},
+{
+"m49": "860",
+"name": "Uzbekistan",
+"iso2": "UZ",
+"iso3": "UZB",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "143",
+"subregion": "Central Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"UZS"
+]
+},
+{
+"m49": "156",
+"name": "China",
+"iso2": "CN",
+"iso3": "CHN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"CNY"
+]
+},
+{
+"m49": "344",
+"name": "China, Hong Kong Special Administrative Region",
+"iso2": "HK",
+"iso3": "HKG",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"CNY"
+]
+},
+{
+"m49": "446",
+"name": "China, Macao Special Administrative Region",
+"iso2": "MO",
+"iso3": "MAC",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"CNY"
+]
+},
+{
+"m49": "408",
+"name": "Democratic People's Republic of Korea",
+"iso2": "KP",
+"iso3": "PRK",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"KPW"
+]
+},
+{
+"m49": "392",
+"name": "Japan",
+"iso2": "JP",
+"iso3": "JPN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"JPY"
+]
+},
+{
+"m49": "496",
+"name": "Mongolia",
+"iso2": "MN",
+"iso3": "MNG",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MNT"
+]
+},
+{
+"m49": "410",
+"name": "Republic of Korea",
+"iso2": "KR",
+"iso3": "KOR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "030",
+"subregion": "Eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"KRW"
+]
+},
+{
+"m49": "096",
+"name": "Brunei Darussalam",
+"iso2": "BN",
+"iso3": "BRN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"BND"
+]
+},
+{
+"m49": "116",
+"name": "Cambodia",
+"iso2": "KH",
+"iso3": "KHM",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"KHR"
+]
+},
+{
+"m49": "360",
+"name": "Indonesia",
+"iso2": "ID",
+"iso3": "IDN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"IDR"
+]
+},
+{
+"m49": "418",
+"name": "Lao People's Democratic Republic",
+"iso2": "LA",
+"iso3": "LAO",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"LAK"
+]
+},
+{
+"m49": "458",
+"name": "Malaysia",
+"iso2": "MY",
+"iso3": "MYS",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MYR"
+]
+},
+{
+"m49": "104",
+"name": "Myanmar",
+"iso2": "MM",
+"iso3": "MMR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MMK"
+]
+},
+{
+"m49": "608",
+"name": "Philippines",
+"iso2": "PH",
+"iso3": "PHL",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"PHP"
+]
+},
+{
+"m49": "702",
+"name": "Singapore",
+"iso2": "SG",
+"iso3": "SGP",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"SGD"
+]
+},
+{
+"m49": "764",
+"name": "Thailand",
+"iso2": "TH",
+"iso3": "THA",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"THB"
+]
+},
+{
+"m49": "626",
+"name": "Timor-Leste",
+"iso2": "TL",
+"iso3": "TLS",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "704",
+"name": "Viet Nam",
+"iso2": "VN",
+"iso3": "VNM",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "035",
+"subregion": "South-eastern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"VND"
+]
+},
+{
+"m49": "004",
+"name": "Afghanistan",
+"iso2": "AF",
+"iso3": "AFG",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AFN"
+]
+},
+{
+"m49": "050",
+"name": "Bangladesh",
+"iso2": "BD",
+"iso3": "BGD",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"BDT"
+]
+},
+{
+"m49": "064",
+"name": "Bhutan",
+"iso2": "BT",
+"iso3": "BTN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"BTN",
+"INR"
+]
+},
+{
+"m49": "356",
+"name": "India",
+"iso2": "IN",
+"iso3": "IND",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"INR"
+]
+},
+{
+"m49": "364",
+"name": "Iran (Islamic Republic of)",
+"iso2": "IR",
+"iso3": "IRN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"IRR"
+]
+},
+{
+"m49": "462",
+"name": "Maldives",
+"iso2": "MV",
+"iso3": "MDV",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MVR"
+]
+},
+{
+"m49": "524",
+"name": "Nepal",
+"iso2": "NP",
+"iso3": "NPL",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NPR"
+]
+},
+{
+"m49": "586",
+"name": "Pakistan",
+"iso2": "PK",
+"iso3": "PAK",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"PKR"
+]
+},
+{
+"m49": "144",
+"name": "Sri Lanka",
+"iso2": "LK",
+"iso3": "LKA",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "034",
+"subregion": "Southern Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"LKR"
+]
+},
+{
+"m49": "051",
+"name": "Armenia",
+"iso2": "AM",
+"iso3": "ARM",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AMD"
+]
+},
+{
+"m49": "031",
+"name": "Azerbaijan",
+"iso2": "AZ",
+"iso3": "AZE",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AZN"
+]
+},
+{
+"m49": "048",
+"name": "Bahrain",
+"iso2": "BH",
+"iso3": "BHR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"BHD"
+]
+},
+{
+"m49": "196",
+"name": "Cyprus",
+"iso2": "CY",
+"iso3": "CYP",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "268",
+"name": "Georgia",
+"iso2": "GE",
+"iso3": "GEO",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"GEL"
+]
+},
+{
+"m49": "368",
+"name": "Iraq",
+"iso2": "IQ",
+"iso3": "IRQ",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"IQD"
+]
+},
+{
+"m49": "376",
+"name": "Israel",
+"iso2": "IL",
+"iso3": "ISR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"ILS"
+]
+},
+{
+"m49": "400",
+"name": "Jordan",
+"iso2": "JO",
+"iso3": "JOR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"JOD"
+]
+},
+{
+"m49": "414",
+"name": "Kuwait",
+"iso2": "KW",
+"iso3": "KWT",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"KWD"
+]
+},
+{
+"m49": "422",
+"name": "Lebanon",
+"iso2": "LB",
+"iso3": "LBN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"LBP"
+]
+},
+{
+"m49": "512",
+"name": "Oman",
+"iso2": "OM",
+"iso3": "OMN",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"OMR"
+]
+},
+{
+"m49": "634",
+"name": "Qatar",
+"iso2": "QA",
+"iso3": "QAT",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"QAR"
+]
+},
+{
+"m49": "682",
+"name": "Saudi Arabia",
+"iso2": "SA",
+"iso3": "SAU",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"SAR"
+]
+},
+{
+"m49": "275",
+"name": "State of Palestine",
+"iso2": "PS",
+"iso3": "PSE",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": []
+},
+{
+"m49": "760",
+"name": "Syrian Arab Republic",
+"iso2": "SY",
+"iso3": "SYR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"SYP"
+]
+},
+{
+"m49": "792",
+"name": "Türkiye",
+"iso2": "TR",
+"iso3": "TUR",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"TRY"
+]
+},
+{
+"m49": "784",
+"name": "United Arab Emirates",
+"iso2": "AE",
+"iso3": "ARE",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AED"
+]
+},
+{
+"m49": "887",
+"name": "Yemen",
+"iso2": "YE",
+"iso3": "YEM",
+"region_code": "142",
+"region": "Asia",
+"subregion_code": "145",
+"subregion": "Western Asia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"YER"
+]
+},
+{
+"m49": "112",
+"name": "Belarus",
+"iso2": "BY",
+"iso3": "BLR",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"BYN"
+]
+},
+{
+"m49": "100",
+"name": "Bulgaria",
+"iso2": "BG",
+"iso3": "BGR",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "203",
+"name": "Czechia",
+"iso2": "CZ",
+"iso3": "CZE",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"CZK"
+]
+},
+{
+"m49": "348",
+"name": "Hungary",
+"iso2": "HU",
+"iso3": "HUN",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"HUF"
+]
+},
+{
+"m49": "616",
+"name": "Poland",
+"iso2": "PL",
+"iso3": "POL",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"PLN"
+]
+},
+{
+"m49": "498",
+"name": "Republic of Moldova",
+"iso2": "MD",
+"iso3": "MDA",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MDL"
+]
+},
+{
+"m49": "642",
+"name": "Romania",
+"iso2": "RO",
+"iso3": "ROU",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"RON"
+]
+},
+{
+"m49": "643",
+"name": "Russian Federation",
+"iso2": "RU",
+"iso3": "RUS",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"RUB"
+]
+},
+{
+"m49": "703",
+"name": "Slovakia",
+"iso2": "SK",
+"iso3": "SVK",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "804",
+"name": "Ukraine",
+"iso2": "UA",
+"iso3": "UKR",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "151",
+"subregion": "Eastern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"UAH"
+]
+},
+{
+"m49": "248",
+"name": "Åland Islands",
+"iso2": "AX",
+"iso3": "ALA",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "208",
+"name": "Denmark",
+"iso2": "DK",
+"iso3": "DNK",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"DKK"
+]
+},
+{
+"m49": "233",
+"name": "Estonia",
+"iso2": "EE",
+"iso3": "EST",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "234",
+"name": "Faroe Islands",
+"iso2": "FO",
+"iso3": "FRO",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"DKK"
+]
+},
+{
+"m49": "246",
+"name": "Finland",
+"iso2": "FI",
+"iso3": "FIN",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "831",
+"name": "Guernsey",
+"iso2": "GG",
+"iso3": "GGY",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"GBP"
+]
+},
+{
+"m49": "352",
+"name": "Iceland",
+"iso2": "IS",
+"iso3": "ISL",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"ISK"
+]
+},
+{
+"m49": "372",
+"name": "Ireland",
+"iso2": "IE",
+"iso3": "IRL",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "833",
+"name": "Isle of Man",
+"iso2": "IM",
+"iso3": "IMN",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"GBP"
+]
+},
+{
+"m49": "832",
+"name": "Jersey",
+"iso2": "JE",
+"iso3": "JEY",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"GBP"
+]
+},
+{
+"m49": "428",
+"name": "Latvia",
+"iso2": "LV",
+"iso3": "LVA",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "440",
+"name": "Lithuania",
+"iso2": "LT",
+"iso3": "LTU",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "578",
+"name": "Norway",
+"iso2": "NO",
+"iso3": "NOR",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NOK"
+]
+},
+{
+"m49": "744",
+"name": "Svalbard and Jan Mayen Islands",
+"iso2": "SJ",
+"iso3": "SJM",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NOK"
+]
+},
+{
+"m49": "752",
+"name": "Sweden",
+"iso2": "SE",
+"iso3": "SWE",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"SEK"
+]
+},
+{
+"m49": "826",
+"name": "United Kingdom of Great Britain and Northern Ireland",
+"iso2": "GB",
+"iso3": "GBR",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "154",
+"subregion": "Northern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"GBP"
+]
+},
+{
+"m49": "008",
+"name": "Albania",
+"iso2": "AL",
+"iso3": "ALB",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"ALL"
+]
+},
+{
+"m49": "020",
+"name": "Andorra",
+"iso2": "AD",
+"iso3": "AND",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "070",
+"name": "Bosnia and Herzegovina",
+"iso2": "BA",
+"iso3": "BIH",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"BAM"
+]
+},
+{
+"m49": "191",
+"name": "Croatia",
+"iso2": "HR",
+"iso3": "HRV",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "292",
+"name": "Gibraltar",
+"iso2": "GI",
+"iso3": "GIB",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"GIP"
+]
+},
+{
+"m49": "300",
+"name": "Greece",
+"iso2": "GR",
+"iso3": "GRC",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "336",
+"name": "Holy See",
+"iso2": "VA",
+"iso3": "VAT",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "380",
+"name": "Italy",
+"iso2": "IT",
+"iso3": "ITA",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "470",
+"name": "Malta",
+"iso2": "MT",
+"iso3": "MLT",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "499",
+"name": "Montenegro",
+"iso2": "ME",
+"iso3": "MNE",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "807",
+"name": "North Macedonia",
+"iso2": "MK",
+"iso3": "MKD",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"MKD"
+]
+},
+{
+"m49": "620",
+"name": "Portugal",
+"iso2": "PT",
+"iso3": "PRT",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "674",
+"name": "San Marino",
+"iso2": "SM",
+"iso3": "SMR",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "688",
+"name": "Serbia",
+"iso2": "RS",
+"iso3": "SRB",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"RSD"
+]
+},
+{
+"m49": "705",
+"name": "Slovenia",
+"iso2": "SI",
+"iso3": "SVN",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "724",
+"name": "Spain",
+"iso2": "ES",
+"iso3": "ESP",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "039",
+"subregion": "Southern Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "040",
+"name": "Austria",
+"iso2": "AT",
+"iso3": "AUT",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "056",
+"name": "Belgium",
+"iso2": "BE",
+"iso3": "BEL",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "250",
+"name": "France",
+"iso2": "FR",
+"iso3": "FRA",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "276",
+"name": "Germany",
+"iso2": "DE",
+"iso3": "DEU",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "438",
+"name": "Liechtenstein",
+"iso2": "LI",
+"iso3": "LIE",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"CHF"
+]
+},
+{
+"m49": "442",
+"name": "Luxembourg",
+"iso2": "LU",
+"iso3": "LUX",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "492",
+"name": "Monaco",
+"iso2": "MC",
+"iso3": "MCO",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "528",
+"name": "Netherlands (Kingdom of the)",
+"iso2": "NL",
+"iso3": "NLD",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"EUR"
+]
+},
+{
+"m49": "756",
+"name": "Switzerland",
+"iso2": "CH",
+"iso3": "CHE",
+"region_code": "150",
+"region": "Europe",
+"subregion_code": "155",
+"subregion": "Western Europe",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"CHF"
+]
+},
+{
+"m49": "036",
+"name": "Australia",
+"iso2": "AU",
+"iso3": "AUS",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "053",
+"subregion": "Australia and New Zealand",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "162",
+"name": "Christmas Island",
+"iso2": "CX",
+"iso3": "CXR",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "053",
+"subregion": "Australia and New Zealand",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "166",
+"name": "Cocos (Keeling) Islands",
+"iso2": "CC",
+"iso3": "CCK",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "053",
+"subregion": "Australia and New Zealand",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "334",
+"name": "Heard Island and McDonald Islands",
+"iso2": "HM",
+"iso3": "HMD",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "053",
+"subregion": "Australia and New Zealand",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "554",
+"name": "New Zealand",
+"iso2": "NZ",
+"iso3": "NZL",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "053",
+"subregion": "Australia and New Zealand",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NZD"
+]
+},
+{
+"m49": "574",
+"name": "Norfolk Island",
+"iso2": "NF",
+"iso3": "NFK",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "053",
+"subregion": "Australia and New Zealand",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "242",
+"name": "Fiji",
+"iso2": "FJ",
+"iso3": "FJI",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "054",
+"subregion": "Melanesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"FJD"
+]
+},
+{
+"m49": "540",
+"name": "New Caledonia",
+"iso2": "NC",
+"iso3": "NCL",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "054",
+"subregion": "Melanesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"XPF"
+]
+},
+{
+"m49": "598",
+"name": "Papua New Guinea",
+"iso2": "PG",
+"iso3": "PNG",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "054",
+"subregion": "Melanesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"PGK"
+]
+},
+{
+"m49": "090",
+"name": "Solomon Islands",
+"iso2": "SB",
+"iso3": "SLB",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "054",
+"subregion": "Melanesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"SBD"
+]
+},
+{
+"m49": "548",
+"name": "Vanuatu",
+"iso2": "VU",
+"iso3": "VUT",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "054",
+"subregion": "Melanesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"VUV"
+]
+},
+{
+"m49": "316",
+"name": "Guam",
+"iso2": "GU",
+"iso3": "GUM",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "296",
+"name": "Kiribati",
+"iso2": "KI",
+"iso3": "KIR",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "584",
+"name": "Marshall Islands",
+"iso2": "MH",
+"iso3": "MHL",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "583",
+"name": "Micronesia (Federated States of)",
+"iso2": "FM",
+"iso3": "FSM",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "520",
+"name": "Naoero",
+"iso2": "NR",
+"iso3": "NRU",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "580",
+"name": "Northern Mariana Islands",
+"iso2": "MP",
+"iso3": "MNP",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "585",
+"name": "Palau",
+"iso2": "PW",
+"iso3": "PLW",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "581",
+"name": "United States Minor Outlying Islands",
+"iso2": "UM",
+"iso3": "UMI",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "057",
+"subregion": "Micronesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "016",
+"name": "American Samoa",
+"iso2": "AS",
+"iso3": "ASM",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"USD"
+]
+},
+{
+"m49": "184",
+"name": "Cook Islands",
+"iso2": "CK",
+"iso3": "COK",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NZD"
+]
+},
+{
+"m49": "258",
+"name": "French Polynesia",
+"iso2": "PF",
+"iso3": "PYF",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"XPF"
+]
+},
+{
+"m49": "570",
+"name": "Niue",
+"iso2": "NU",
+"iso3": "NIU",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NZD"
+]
+},
+{
+"m49": "612",
+"name": "Pitcairn",
+"iso2": "PN",
+"iso3": "PCN",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NZD"
+]
+},
+{
+"m49": "882",
+"name": "Samoa",
+"iso2": "WS",
+"iso3": "WSM",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"WST"
+]
+},
+{
+"m49": "772",
+"name": "Tokelau",
+"iso2": "TK",
+"iso3": "TKL",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"NZD"
+]
+},
+{
+"m49": "776",
+"name": "Tonga",
+"iso2": "TO",
+"iso3": "TON",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"TOP"
+]
+},
+{
+"m49": "798",
+"name": "Tuvalu",
+"iso2": "TV",
+"iso3": "TUV",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"AUD"
+]
+},
+{
+"m49": "876",
+"name": "Wallis and Futuna Islands",
+"iso2": "WF",
+"iso3": "WLF",
+"region_code": "009",
+"region": "Oceania",
+"subregion_code": "061",
+"subregion": "Polynesia",
+"intermediate_code": null,
+"intermediate": null,
+"currencies": [
+"XPF"
+]
+}
+],
+"currency_source": "ISO 4217 List One (SIX Financial Information, maintenance agency), published 2026-09-17",
+"minor_units": {
+"AFN": 2,
+"EUR": 2,
+"ALL": 2,
+"DZD": 2,
+"USD": 2,
+"AOA": 2,
+"XCD": 2,
+"XAD": 2,
+"ARS": 2,
+"AMD": 2,
+"AWG": 2,
+"AUD": 2,
+"AZN": 2,
+"BSD": 2,
+"BHD": 3,
+"BDT": 2,
+"BBD": 2,
+"BYN": 2,
+"BZD": 2,
+"XOF": 0,
+"BMD": 2,
+"INR": 2,
+"BTN": 2,
+"BOB": 2,
+"BAM": 2,
+"BWP": 2,
+"NOK": 2,
+"BRL": 2,
+"BND": 2,
+"BIF": 0,
+"CVE": 2,
+"KHR": 2,
+"XAF": 0,
+"CAD": 2,
+"KYD": 2,
+"CLP": 0,
+"CNY": 2,
+"COP": 2,
+"KMF": 0,
+"CDF": 2,
+"NZD": 2,
+"CRC": 2,
+"CUP": 2,
+"XCG": 2,
+"CZK": 2,
+"DKK": 2,
+"DJF": 0,
+"DOP": 2,
+"EGP": 2,
+"SVC": 2,
+"ERN": 2,
+"SZL": 2,
+"ETB": 2,
+"FKP": 2,
+"FJD": 2,
+"XPF": 0,
+"GMD": 2,
+"GEL": 2,
+"GHS": 2,
+"GIP": 2,
+"GTQ": 2,
+"GBP": 2,
+"GNF": 0,
+"GYD": 2,
+"HTG": 2,
+"HNL": 2,
+"HKD": 2,
+"HUF": 2,
+"ISK": 0,
+"IDR": 2,
+"IRR": 2,
+"IQD": 3,
+"ILS": 2,
+"JMD": 2,
+"JPY": 0,
+"JOD": 3,
+"KZT": 2,
+"KES": 2,
+"KPW": 2,
+"KRW": 0,
+"KWD": 3,
+"KGS": 2,
+"LAK": 2,
+"LBP": 2,
+"LSL": 2,
+"ZAR": 2,
+"LRD": 2,
+"LYD": 3,
+"CHF": 2,
+"MOP": 2,
+"MKD": 2,
+"MGA": 2,
+"MWK": 2,
+"MYR": 2,
+"MVR": 2,
+"MRU": 2,
+"MUR": 2,
+"MXN": 2,
+"MDL": 2,
+"MNT": 2,
+"MAD": 2,
+"MZN": 2,
+"MMK": 2,
+"NAD": 2,
+"NPR": 2,
+"NIO": 2,
+"NGN": 2,
+"OMR": 3,
+"PKR": 2,
+"PAB": 2,
+"PGK": 2,
+"PYG": 0,
+"PEN": 2,
+"PHP": 2,
+"PLN": 2,
+"QAR": 2,
+"RON": 2,
+"RUB": 2,
+"RWF": 0,
+"SHP": 2,
+"WST": 2,
+"STN": 2,
+"SAR": 2,
+"RSD": 2,
+"SCR": 2,
+"SLE": 2,
+"SGD": 2,
+"SBD": 2,
+"SOS": 2,
+"SSP": 2,
+"LKR": 2,
+"SDG": 2,
+"SRD": 2,
+"SEK": 2,
+"SYP": 2,
+"TWD": 2,
+"TJS": 2,
+"TZS": 2,
+"THB": 2,
+"TOP": 2,
+"TTD": 2,
+"TND": 3,
+"TRY": 2,
+"TMT": 2,
+"UGX": 0,
+"UAH": 2,
+"AED": 2,
+"UYU": 2,
+"UZS": 2,
+"VUV": 0,
+"VES": 2,
+"VED": 2,
+"VND": 0,
+"YER": 2,
+"ZMW": 2,
+"ZWG": 2
+}
+}

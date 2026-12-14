@@ -177,6 +177,9 @@ const EpisodesArchive = React.lazy(() => import('./pages/EpisodesArchive'));
 const Membership = React.lazy(() => import('./pages/Membership'));
 const Matchmaking = React.lazy(() => import('./pages/Matchmaking'));
 const Showcase = React.lazy(() => import('./pages/Showcase'));
+const GlobalMarkets = React.lazy(() => import('./pages/GlobalMarkets'));
+const CountryProfile = React.lazy(() => import('./pages/CountryProfile'));
+const TradeSettlement = React.lazy(() => import('./pages/TradeSettlement'));
 const PaymentSuccess = React.lazy(() => import('./pages/PaymentResult').then((m) => ({ default: m.PaymentSuccess })));
 const PaymentCancel = React.lazy(() => import('./pages/PaymentResult').then((m) => ({ default: m.PaymentCancel })));
 
@@ -219,6 +222,10 @@ const AppRouter = () => {
         <Route path="/episodes" element={<EpisodesArchive />} />
         <Route path="/match" element={<ProtectedRoute><Matchmaking /></ProtectedRoute>} />
         <Route path="/showcase" element={<Showcase />} />
+        <Route path="/global-markets" element={<ProtectedRoute><GlobalMarkets /></ProtectedRoute>} />
+        <Route path="/global-markets/org/:orgId" element={<ProtectedRoute><CountryProfile /></ProtectedRoute>} />
+        <Route path="/global-markets/:slug" element={<ProtectedRoute><CountryProfile /></ProtectedRoute>} />
+        <Route path="/trade-settlement" element={<ProtectedRoute><TradeSettlement /></ProtectedRoute>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </React.Suspense>

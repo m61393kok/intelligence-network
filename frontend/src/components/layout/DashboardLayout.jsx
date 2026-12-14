@@ -15,7 +15,10 @@ import {
   LogOut,
   Menu,
   X,
-  Handshake
+  Handshake,
+  Globe2,
+  MapPin,
+  ArrowLeftRight
 } from 'lucide-react';
 import { Button } from '../ui/button';
 
@@ -29,6 +32,9 @@ const navItems = [
   { path: '/premium', label: 'Premium Vault', icon: Crown },
   { path: '/analytics', label: 'Analytics', icon: BarChart3 },
   { path: '/markets', label: 'Markets & News', icon: LineChart },
+  { path: '/global-markets', label: 'Global Markets', icon: Globe2 },
+  { path: '/global-markets/au', label: 'Australia', icon: MapPin },
+  { path: '/trade-settlement', label: 'Trade Settlement', icon: ArrowLeftRight },
   { path: '/match', label: 'Matchmaking', icon: Handshake },
   { path: '/membership', label: 'Membership', icon: CreditCard },
 ];
