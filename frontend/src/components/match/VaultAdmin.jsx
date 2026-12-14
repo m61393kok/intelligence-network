@@ -34,6 +34,44 @@ const Research = ({ opts, onQueued }) => {
   );
 };
 
+const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const Schedules = ({ opts }) => {
+  const [list, setList] = useState([]);
+  const [f, setF] = useState({ category: 'Venture Capital', industry: opts.industries[0], continent: '', country: '', city: '', count: 5, frequency: 'weekly', weekday: 0 });
+  const load = useCallback(() => call('/vault/admin/schedules').then((d) => setList(d.schedules)).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
+  const add = async () => {
+    try { await call('/vault/admin/schedules', 'POST', { ...f, continent: f.continent || null, country: f.country || null, city: f.city || null, count: Number(f.count), weekday: Number(f.weekday) }); toast.success('Research scheduled'); load(); }
+    catch (e) { toast.error(e.message); }
+  };
+  return (
+    <div className="space-y-2" data-testid="vault-schedules">
+      <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">Scheduled AI research (runs 6:00am New York)</p>
+      <div className="flex flex-wrap gap-2 items-center">
+        <Sel value={f.category} onChange={(v) => setF({ ...f, category: v })} options={opts.categories} placeholder="Category" testid="vault-sched-category" />
+        <Sel value={f.industry} onChange={(v) => setF({ ...f, industry: v })} options={opts.industries} placeholder="Industry" testid="vault-sched-industry" />
+        <Sel value={f.continent} onChange={(v) => setF({ ...f, continent: v })} options={opts.continents} placeholder="Any continent" testid="vault-sched-continent" />
+        <input value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })} placeholder="Country" className="bg-black border border-white/20 h-9 px-2 text-xs w-28" data-testid="vault-sched-country" />
+        <Sel value={f.frequency} onChange={(v) => setF({ ...f, frequency: v })} options={['weekly', 'monthly']} placeholder="Frequency" testid="vault-sched-frequency" />
+        {f.frequency === 'weekly' && (
+          <select value={f.weekday} onChange={(e) => setF({ ...f, weekday: e.target.value })} className="bg-black border border-white/20 h-9 px-2 text-xs" data-testid="vault-sched-weekday">
+            {DAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select>
+        )}
+        <Sel value={String(f.count)} onChange={(v) => setF({ ...f, count: v })} options={['3', '5', '10']} placeholder="How many" testid="vault-sched-count" />
+        <button type="button" onClick={add} className="border border-white px-4 h-9 text-[11px] uppercase tracking-[0.2em]" data-testid="vault-sched-add">Schedule</button>
+      </div>
+      {list.map((s) => (
+        <div key={s.schedule_id} className="flex flex-wrap gap-3 text-xs text-zinc-400" data-testid={`vault-sched-${s.schedule_id}`}>
+          <span className="text-white">{s.category} · {s.industry}{s.continent ? ` · ${s.continent}` : ''}{s.country ? ` · ${s.country}` : ''}</span>
+          <span>{s.frequency === 'weekly' ? `every ${DAYS[s.weekday]}` : '1st of each month'} · {s.count} per run · last run {s.last_run_at ? new Date(s.last_run_at).toLocaleDateString() : 'never'}</span>
+          <button type="button" onClick={() => call(`/vault/admin/schedules/${s.schedule_id}`, 'DELETE').then(load)} className="underline" data-testid={`vault-sched-stop-${s.schedule_id}`}>Stop</button>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 const Row = ({ p, onSet, onReverify }) => (
   <div className="border border-white/10 p-4 text-xs" data-testid={`vault-admin-provider-${p.provider_id}`}>
     <div className="flex flex-wrap items-center gap-3">
@@ -85,6 +123,7 @@ export const VaultAdmin = () => {
         <span className="font-mono text-xs text-zinc-400" data-testid="vault-admin-counts">{c.approved || 0} approved · {c.pending_review || 0} to review · {c.rejected || 0} rejected</span>
       </div>
       <Research opts={opts} onQueued={load} />
+      <Schedules opts={opts} />
       {jobs.length > 0 && (
         <div className="text-[11px] text-zinc-500 space-y-1" data-testid="vault-admin-jobs">
           {jobs.slice(0, 4).map((j) => <p key={j.job_id}>{j.request.category} · {j.request.industry}{j.request.continent ? ` · ${j.request.continent}` : ''}{j.request.country ? ` · ${j.request.country}` : ''} — {j.status}{j.status === 'running' && <Loader2 className="inline w-3 h-3 ml-1 animate-spin" />}{j.added != null ? ` · ${j.added} added` : ''}{j.error ? ` · ${j.error}` : ''}</p>)}

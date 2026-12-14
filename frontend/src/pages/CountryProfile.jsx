@@ -5,6 +5,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
 import { LineChart, Line, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
 import DashboardLayout from '../components/layout/DashboardLayout';
+import { BusinessSection } from '../components/gm/Business';
 import { call, Status, Gap, Source, fmtNum } from '../components/gm/common';
 
 const Section = ({ title, id, children, gaps = [] }) => (
@@ -117,6 +118,7 @@ export default function CountryProfile() {
             <Section title="Government & corporate debt" id="debt" gaps={d.sections.debt.gaps} />
             <Fx s={d.sections.fx} />
             <Economics s={d.sections.economics} />
+            <BusinessSection slug={d.country.slug} />
             <News s={d.sections.news} />
           </>
         )}

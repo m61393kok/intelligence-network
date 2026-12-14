@@ -2119,6 +2119,7 @@ import settlement  # noqa: E402,F401
 import seeker  # noqa: E402,F401
 import vault  # noqa: E402,F401
 import crm  # noqa: E402,F401
+import business_guide  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

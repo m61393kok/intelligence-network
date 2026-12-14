@@ -214,21 +214,25 @@ async def fx_section(ccy: Optional[str]) -> dict:
                          "National central bank release feed or BIS policy-rate dataset")]}
 
 
-async def economics_section(iso3: str) -> dict:
+async def economics_section(iso3: str, indicators: dict = None, key: str = "wb") -> dict:
+    indicators = indicators or WB_INDICATORS
+
     async def load():
-        url = f"https://api.worldbank.org/v2/country/{iso3}/indicator/{';'.join(WB_INDICATORS)}"
-        async with httpx.AsyncClient(timeout=15) as c:
+        url = f"https://api.worldbank.org/v2/country/{iso3}/indicator/{';'.join(indicators)}"
+        async with httpx.AsyncClient(timeout=40) as c:
             r = await c.get(url, params={"format": "json", "source": 2, "mrv": 10, "per_page": 200})
             r.raise_for_status()
         body = r.json()
+        if isinstance(body, list) and body and isinstance(body[0], dict) and body[0].get("message"):
+            raise ValueError(f"World Bank rejected the request: {body[0]['message'][0].get('value')}")
         return body[1] if isinstance(body, list) and len(body) > 1 and body[1] else []
     try:
-        rows = await markets.cached(f"wb:{iso3}", 21600, load)
+        rows = await markets.cached(f"{key}:{iso3}", 21600, load)
     except Exception as e:
-        logger.warning(f"World Bank {iso3} failed: {e}")
+        logger.warning(f"World Bank {iso3} failed: {type(e).__name__} {e}")
         rows = None
     out, gaps = [], []
-    for code, (label, unit) in WB_INDICATORS.items():
+    for code, (label, unit) in indicators.items():
         series = sorted([{"period": x["date"], "value": x["value"]} for x in (rows or []) if x["indicator"]["id"] == code], key=lambda p: p["period"])
         latest = next((p for p in reversed(series) if p["value"] is not None), None)
         if not latest:
@@ -296,8 +300,8 @@ async def commodities_section(iso2: str) -> list:
     return out
 
 
-async def news_section(name: str) -> dict:
-    url = f"https://news.google.com/rss/search?q={quote_plus(name + ' economy OR markets OR stocks')}&hl=en-US&gl=US&ceid=US:en"
+async def news_section(name: str, topic: str = "economy OR markets OR stocks") -> dict:
+    url = f"https://news.google.com/rss/search?q={quote_plus(name + ' ' + topic)}&hl=en-US&gl=US&ceid=US:en"
 
     async def load():
         async with httpx.AsyncClient(timeout=10, follow_redirects=True) as c:
@@ -313,7 +317,7 @@ async def news_section(name: str) -> dict:
                           "published_at": datetime.fromtimestamp(ts, timezone.utc).isoformat() if ts else None})
         return items
     try:
-        items = await markets.cached(f"gmnews:{name}", 900, load)
+        items = await markets.cached(f"gmnews:{name}:{topic}", 900, load)
     except Exception as e:
         logger.warning(f"country news {name} failed: {e}")
         items = []

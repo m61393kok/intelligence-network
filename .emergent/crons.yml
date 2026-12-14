@@ -63,3 +63,19 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/crm-outreach"
     method: POST
     enabled: true
+  - name: crm-reminders
+    description: "Emails companies about investors with no reply for 7+ days"
+    cron: "0 9 * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/crm-reminders"
+    method: POST
+    enabled: true
+  - name: vault-schedules
+    description: "Runs the admin's scheduled Investor Vault AI research"
+    cron: "0 6 * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/vault-schedules"
+    method: POST
+    enabled: true

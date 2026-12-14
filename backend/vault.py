@@ -9,7 +9,7 @@ from typing import List, Literal, Optional
 from urllib.parse import urlparse
 
 import httpx
-from fastapi import BackgroundTasks, Depends, HTTPException
+from fastapi import BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from server import api_router, db, User, require_admin, _parse_llm_json
@@ -71,11 +71,11 @@ def _research_prompt(r: ResearchRequest, exclude: List[str]) -> str:
             "sources (list of URLs you used). Return ONLY the JSON array.")
 
 
-async def _run_llm(prompt: str) -> str:
+async def _run_llm(prompt: str, system: str = SYSTEM, searches: int = 8) -> str:
     from emergentintegrations.llm.chat import LlmChat, UserMessage, TextDelta, StreamDone
-    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=SYSTEM) \
+    chat = LlmChat(api_key=os.environ["EMERGENT_LLM_KEY"], session_id=str(uuid.uuid4()), system_message=system) \
         .with_model("anthropic", "claude-sonnet-5-5") \
-        .with_tools([{"type": "web_search_20250305", "name": "web_search", "max_uses": 8},
+        .with_tools([{"type": "web_search_20250305", "name": "web_search", "max_uses": searches},
                      {"type": "web_fetch_20250910", "name": "web_fetch", "max_uses": 10}])
     out = ""
     async for ev in chat.stream_message(UserMessage(text=prompt)):
@@ -206,6 +206,65 @@ async def research_for_company(user_id: str):
     for sector in (p.get("sectors") or [])[:2]:
         await queue_research(ResearchRequest(category="Venture Capital", industry=sector, continent=continent,
                                              amount_usd=p.get("amount_max") or None, count=5), by=f"auto:{user_id}")
+
+
+# ---------------- Scheduled research ----------------
+class ScheduleReq(ResearchRequest):
+    frequency: Literal["weekly", "monthly"] = "weekly"
+    weekday: int = Field(0, ge=0, le=6)
+
+
+@api_router.get("/vault/admin/schedules")
+async def list_schedules(user: User = Depends(require_admin)):
+    return {"schedules": await db.vault_schedules.find({"active": True}, {"_id": 0}).sort("created_at", -1).to_list(100)}
+
+
+@api_router.post("/vault/admin/schedules")
+async def create_schedule(req: ScheduleReq, user: User = Depends(require_admin)):
+    if await db.vault_schedules.count_documents({"active": True}) >= 30:
+        raise HTTPException(400, "Up to 30 active schedules")
+    doc = {"schedule_id": f"vs_{uuid.uuid4().hex[:10]}", **req.model_dump(), "active": True, "created_by": user.email,
+           "created_at": _now(), "last_run_at": None}
+    await db.vault_schedules.insert_one(dict(doc))
+    return doc
+
+
+@api_router.delete("/vault/admin/schedules/{schedule_id}")
+async def stop_schedule(schedule_id: str, user: User = Depends(require_admin)):
+    await db.vault_schedules.update_one({"schedule_id": schedule_id}, {"$set": {"active": False, "stopped_by": user.email}})
+    return {"ok": True}
+
+
+async def run_schedules(run_key: str):
+    from server import _finish_run
+    now = datetime.now(timezone.utc)
+    queued = 0
+    try:
+        async for s in db.vault_schedules.find({"active": True}, {"_id": 0}):
+            last = datetime.fromisoformat(s["last_run_at"]) if s.get("last_run_at") else None
+            due = (s["frequency"] == "weekly" and now.weekday() == s["weekday"] and (not last or now - last > timedelta(days=6))) or \
+                  (s["frequency"] == "monthly" and now.day == 1 and (not last or now - last > timedelta(days=25)))
+            if not due:
+                continue
+            await db.vault_schedules.update_one({"schedule_id": s["schedule_id"]}, {"$set": {"last_run_at": now.isoformat()}})
+            req = ResearchRequest(**{k: s[k] for k in ResearchRequest.model_fields if k in s})
+            await queue_research(req, by=f"schedule:{s['schedule_id']}")
+            queued += 1
+        await _finish_run(run_key, "done", queued=queued)
+    except Exception as e:
+        await _finish_run(run_key, "failed", error=str(e)[:300])
+
+
+@api_router.post("/cron/vault-schedules")
+async def cron_vault_schedules(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    from server import _check_cron, _claim_run
+    _check_cron(request)
+    run_key = f"vault-schedules:{datetime.now(timezone.utc):%Y-%m-%d}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(run_schedules, run_key)
+    return {"accepted": True}
 
 
 # ---------------- Matching ----------------

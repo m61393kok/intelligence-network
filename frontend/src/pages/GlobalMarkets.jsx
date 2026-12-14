@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Globe2, Search, Building2 } from 'lucide-react';
+import { GlobalOutlook } from '../components/gm/Business';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { call, Status } from '../components/gm/common';
 
@@ -40,6 +41,7 @@ export default function GlobalMarkets() {
           <p className="text-2xl font-bold mt-1">Australia →</p>
           <p className="text-sm text-zinc-400 group-hover:text-zinc-700">ASX proxy, AUD reference rates, RBA-era macro series and Australian market news.</p>
         </Link>
+        <GlobalOutlook />
         <div className="flex flex-col sm:flex-row gap-3 mt-8">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-3 top-3 text-zinc-500" />

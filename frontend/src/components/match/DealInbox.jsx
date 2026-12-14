@@ -6,12 +6,30 @@ import { call } from './api';
 const ICON = { email_out: Mail, reply_in: CornerDownLeft, meeting: CalendarDays };
 const LABEL = { email_out: 'You sent', reply_in: 'Investor replied', meeting: 'Meeting' };
 
+const Summary = ({ m, pid, reload }) => {
+  if (m.summary_status === 'pending') return <p className="mt-2 text-zinc-500 flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" />Alex is reading this reply…</p>;
+  if (m.summary_status !== 'ready') {
+    return <button type="button" onClick={() => call(`/crm/messages/${m.message_id}/summarize`, 'POST').then(reload).catch((e) => toast.error(e.message))} className="mt-2 underline text-zinc-400" data-testid={`inbox-summarize-${m.message_id}`}>Summarise with Alex</button>;
+  }
+  const move = () => call(`/crm/pipeline/${pid}`, 'PUT', { stage: m.suggested_stage }).then(() => toast.success(`Deal moved to ${m.suggested_stage}`)).catch((e) => toast.error(e.message));
+  return (
+    <div className="mt-3 border-t border-white/10 pt-2 space-y-1" data-testid={`inbox-summary-${m.message_id}`}>
+      <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500">Alex's read · {m.sentiment}</p>
+      <p className="text-zinc-200">{m.summary}</p>
+      {m.next_step && <p className="text-white"><span className="text-zinc-500">Next step: </span>{m.next_step}</p>}
+      {m.suggested_stage && <button type="button" onClick={move} className="underline text-zinc-300" data-testid={`inbox-move-stage-${m.message_id}`}>Move deal to {m.suggested_stage}</button>}
+    </div>
+  );
+};
+
 const Thread = ({ pid, name, onChanged }) => {
   const [msgs, setMsgs] = useState(null);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => call(`/crm/conversations/${pid}`).then((d) => setMsgs(d.messages)).catch((e) => toast.error(e.message)), [pid]);
   useEffect(() => { load(); }, [load]);
+  const pending = (msgs || []).some((m) => m.summary_status === 'pending');
+  useEffect(() => { if (!pending) return undefined; const t = setTimeout(load, 4000); return () => clearTimeout(t); }, [pending, msgs, load]);
   const log = async () => {
     setBusy(true);
     try {
@@ -33,6 +51,7 @@ const Thread = ({ pid, name, onChanged }) => {
               <p className="flex items-center gap-2 text-zinc-500"><Icon size={11} />{LABEL[m.kind]} · {new Date(m.at).toLocaleString()}{m.sequence ? ` · ${m.sequence} #${m.step + 1}` : ''}</p>
               {m.subject && <p className="text-white mt-1">{m.subject}</p>}
               {m.body && <p className="text-zinc-300 mt-1 whitespace-pre-wrap">{m.body}</p>}
+              {m.kind === 'reply_in' && <Summary m={m} pid={pid} reload={load} />}
             </div>
           );
         })}

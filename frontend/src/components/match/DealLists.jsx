@@ -56,18 +56,26 @@ export const DealPipeline = () => {
   const load = () => call('/crm/pipeline').then(setD).catch((e) => toast.error(e.message));
   useEffect(() => { load(); }, []);
   const move = (deal, stage) => call(`/crm/pipeline/${deal.provider_id}`, 'PUT', { stage, amount_usd: deal.amount_usd || null }).then(load).catch((e) => toast.error(e.message));
+  const setAmt = (deal, amount_usd) => call(`/crm/pipeline/${deal.provider_id}`, 'PUT', { stage: deal.stage, amount_usd }).then(load).catch((e) => toast.error(e.message));
   if (!d) return null;
+  const grand = d.deals.filter((x) => !['Passed'].includes(x.stage)).reduce((n, x) => n + (x.amount_usd || 0), 0);
   return (
+    <>
+    <p className="font-mono text-xs text-zinc-400 mb-3" data-testid="deal-pipeline-total">Open pipeline value: ${grand.toLocaleString('en-US')} · scroll sideways for all 7 stages →</p>
     <div className="flex gap-3 overflow-x-auto pb-2" data-testid="deal-pipeline">
       {d.stages.map((s) => {
         const items = d.deals.filter((x) => x.stage === s);
+        const total = items.reduce((n, x) => n + (x.amount_usd || 0), 0);
         return (
           <div key={s} className="min-w-[200px] flex-1 border border-white/10" data-testid={`deal-stage-${s.replace(/\s/g, '-')}`}>
             <p className="px-3 py-2 border-b border-white/10 text-[10px] uppercase tracking-[0.25em] text-zinc-400 flex justify-between"><span>{s}</span><span className="font-mono">{items.length}</span></p>
+            <p className="px-3 py-1 border-b border-white/10 font-mono text-xs text-white" data-testid={`deal-stage-total-${s.replace(/\s/g, '-')}`}>{total ? `$${total.toLocaleString('en-US')}` : '$0'}</p>
             <div className="p-2 space-y-2">
               {items.map((x) => (
                 <div key={x.provider_id} className="border border-white/15 p-2 text-xs" data-testid={`deal-card-${x.provider_id}`}>
                   <p className="text-white">{x.provider}</p><p className="text-zinc-500">{x.category}</p>
+                  <input type="number" min="0" defaultValue={x.amount_usd || ''} placeholder="Amount $" onBlur={(e) => { const v = e.target.value ? Number(e.target.value) : null; if (v !== (x.amount_usd || null)) setAmt(x, v); }}
+                    className="mt-2 w-full bg-black border border-white/20 h-7 px-1 font-mono" data-testid={`deal-amount-${x.provider_id}`} />
                   <select value={x.stage} onChange={(e) => move(x, e.target.value)} className="mt-2 w-full bg-black border border-white/20 h-7" data-testid={`deal-move-${x.provider_id}`}>
                     {d.stages.map((o) => <option key={o}>{o}</option>)}
                   </select>
@@ -78,5 +86,6 @@ export const DealPipeline = () => {
         );
       })}
     </div>
+    </>
   );
 };
