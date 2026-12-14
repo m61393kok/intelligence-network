@@ -32,7 +32,7 @@ export const CryptoMarket = ({ onPractice }) => {
           <tbody>
             {d.coins.map((c) => (
               <tr key={c.id} className="border-t border-white/5" data-testid={`crypto-row-${c.id}`}>
-                <td className="p-3"><span className="flex items-center gap-2">{c.image && <img src={c.image} alt="" className="w-5 h-5 grayscale" />}<span className="text-white">{c.name}</span><span className="text-zinc-500 font-mono text-xs">{c.symbol}</span></span></td>
+                <td className="p-3"><span className="flex items-center gap-2">{c.image && <img src={c.image} alt="" className="w-5 h-5 grayscale" />}<a href={`/crypto/coin/${c.id}`} className="text-white hover:underline" data-testid={`crypto-coin-link-${c.id}`}>{c.name}</a><span className="text-zinc-500 font-mono text-xs">{c.symbol}</span></span></td>
                 <td className="p-3 text-right font-mono" data-testid={`crypto-price-${c.id}`}>{usd(c.price)}</td>
                 <td className="p-3 text-right font-mono">{pct(c.change_24h)}</td>
                 <td className="p-3 text-right font-mono text-zinc-400">{pct(c.change_7d)}</td>
@@ -59,7 +59,8 @@ export const CryptoMarket = ({ onPractice }) => {
 export const Practice = ({ coin }) => {
   const [w, setW] = useState(null);
   const [coins, setCoins] = useState([]);
-  const [f, setF] = useState({ coin_id: coin?.id || 'bitcoin', side: 'buy', usd: 1000 });
+  const qs = new URLSearchParams(window.location.search);
+  const [f, setF] = useState({ coin_id: coin?.id || qs.get('coin') || 'bitcoin', side: qs.get('side') === 'sell' ? 'sell' : 'buy', usd: 1000 });
   const load = () => call('/crypto/practice').then(setW).catch((e) => toast.error(e.message));
   useEffect(() => { load(); call('/crypto/markets').then((d) => setCoins(d.coins)); }, []);
   useEffect(() => { if (coin) setF((x) => ({ ...x, coin_id: coin.id })); }, [coin]);

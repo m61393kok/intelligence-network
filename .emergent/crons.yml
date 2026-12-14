@@ -95,3 +95,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/crypto-alerts"
     method: POST
     enabled: true
+  - name: crypto-champion
+    description: "Crowns the weekly practice-trading champion just before the week closes"
+    cron: "50 23 * * 0"
+    timezone: "UTC"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/crypto-champion"
+    method: POST
+    enabled: true

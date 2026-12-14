@@ -131,7 +131,7 @@ async def kushkanda(request: Request):
     if cfg.get("status") == "launched":
         return {"status": "launched", "waitlist": count, "joined": joined, "buy_url": cfg["buy_url"], "launched_at": cfg["launched_at"],
                 "note": "Buying and selling happen on the official KushKanda link below."}
-    return {"status": "coming_soon", "waitlist": count, "joined": joined, "note": "KushKanda is not live. No price, sale or trading exists yet."}
+    return {"status": "coming_soon", "waitlist": count, "joined": joined, "launch_at": cfg.get("launch_at"), "note": "KushKanda is not live. No price, sale or trading exists yet."}
 
 
 @api_router.post("/crypto/kushkanda/waitlist")
@@ -260,6 +260,8 @@ async def run_crypto_briefing(run_key: str):
     try:
         coins = (await coin_markets())[:12]
         heads = (await crypto_news())["items"][:15]
+        champ = await db.crypto_winners.find_one({}, {"_id": 0}, sort=[("week", -1)])
+        recent = champ and champ["crowned_at"] > (_now() - timedelta(days=7)).isoformat()
         if not coins:
             raise RuntimeError("no crypto prices available")
         system = ("You write CRYPTO ON WALL STREET, the members-only daily crypto briefing of WALL STREET TERMINAL, hosted by ALEX MERCER "
@@ -268,6 +270,7 @@ async def run_crypto_briefing(run_key: str):
         prompt = (f"Today is {ny_now:%A %B %d, %Y}. Prices (USD, 24h %, 7d %):\n" +
                   "\n".join(f"- {c['name']} ({c['symbol']}) {c['price']} ({(c['change_24h'] or 0):+.2f}% / {(c['change_7d'] or 0):+.2f}%)" for c in coins) +
                   "\nHeadlines:\n" + "\n".join(f"- [{h['outlet']}] {h['headline']}" for h in heads) +
+                  (f"\nGive a short shout-out to this week's practice-trading champion {champ['name']} (+{champ['return_pct']}% with practice money)." if recent else "") +
                   '\n\nReturn ONLY JSON: {"title": "max 9 words", "summary": "one sentence", "script": "about 500 words of dialogue; every line starts '
                   'with ALEX MERCER: or SOPHIE KADE:; cold open, the movers, 3 stories that matter, what to watch, sign-off"}')
         data = _parse_llm_json(await generate_with_llm(system, prompt))
@@ -440,3 +443,88 @@ async def cron_crypto_alerts(request: Request, background_tasks: BackgroundTasks
         return {"accepted": True, "duplicate": True}
     background_tasks.add_task(run_price_alerts, run_key)
     return {"accepted": True}
+
+
+# ---------------- Coin detail ----------------
+@api_router.get("/crypto/coins/{coin_id}")
+async def coin_detail(coin_id: str):
+    coins = {c["id"]: c for c in await coin_markets()}
+    if coin_id not in coins:
+        raise HTTPException(404, "Coin not in the top 30 we track")
+    c = coins[coin_id]
+
+    async def load():
+        async with httpx.AsyncClient(timeout=20) as cl:
+            r = await cl.get(f"{CG}/coins/{coin_id}/market_chart", params={"vs_currency": "usd", "days": 90, "interval": "daily"})
+            r.raise_for_status()
+        return [{"date": datetime.fromtimestamp(t / 1000, timezone.utc).date().isoformat(), "price": round(p, 8)} for t, p in r.json().get("prices", [])]
+    try:
+        chart = await markets.cached(f"cg:chart:{coin_id}", 600, load)
+    except Exception as e:
+        logger.warning(f"CoinGecko chart {coin_id} failed: {e}")
+        chart = []
+    news = await news_section(c["name"], "crypto OR token OR price")
+    return {"coin": c, "chart": chart, "chart_status": "End of Day" if chart else "Unavailable", "news": news,
+            "source": "CoinGecko public API · daily closes, last 90 days"}
+
+
+@api_router.get("/crypto/watchlist")
+async def watchlist(user: User = Depends(require_auth)):
+    a = await db.crypto_alerts.find_one({"user_id": user.user_id}, {"_id": 0, "coin_ids": 1}) or {}
+    coins = {c["id"]: c for c in await coin_markets()}
+    return {"coins": [{k: coins[i][k] for k in ("id", "name", "symbol", "price", "change_24h", "spark")} for i in a.get("coin_ids", []) if i in coins]}
+
+
+# ---------------- Weekly champion ----------------
+async def crown_winner(run_key: str):
+    try:
+        prices = {c["id"]: c["price"] or 0 for c in await coin_markets()}
+        wk = _week_key()
+        best = None
+        async for w in db.crypto_wallets.find({"week_key": wk}, {"_id": 0}):
+            start = w.get("week_start_value") or START_CASH
+            ret = (await _wallet_value(w, prices) / start - 1) * 100
+            if (not best or ret > best[1]) and ret > 0:
+                best = (w["user_id"], ret)
+        if best:
+            u = await db.users.find_one({"user_id": best[0]}, {"_id": 0, "name": 1}) or {}
+            parts = (u.get("name") or "Member").split()
+            name = parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else "")
+            await db.crypto_winners.update_one({"week": wk}, {"$set": {"week": wk, "user_id": best[0], "name": name, "return_pct": round(best[1], 2),
+                                                                      "crowned_at": _now().isoformat()}}, upsert=True)
+        await _finish_run(run_key, "done", winner=best[0] if best else None)
+    except Exception as e:
+        await _finish_run(run_key, "failed", error=str(e)[:300])
+
+
+@api_router.post("/cron/crypto-champion")
+async def cron_champion(request: Request, background_tasks: BackgroundTasks):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    run_key = f"crypto-champion:{_week_key()}"
+    if not await _claim_run(run_key):
+        return {"accepted": True, "duplicate": True}
+    background_tasks.add_task(crown_winner, run_key)
+    return {"accepted": True}
+
+
+@api_router.get("/crypto/badges/me")
+async def my_badges(user: User = Depends(require_auth)):
+    return {"badges": await db.crypto_winners.find({"user_id": user.user_id}, {"_id": 0, "user_id": 0}).sort("week", -1).to_list(52)}
+
+
+@api_router.get("/crypto/champions")
+async def champions():
+    return {"champions": await db.crypto_winners.find({}, {"_id": 0, "user_id": 0}).sort("week", -1).to_list(10)}
+
+
+# ---------------- KushKanda countdown ----------------
+class LaunchDateReq(BaseModel):
+    launch_at: Optional[datetime] = None
+
+
+@api_router.put("/crypto/kushkanda/admin/launch-date")
+async def set_launch_date(req: LaunchDateReq, user: User = Depends(require_admin)):
+    val = req.launch_at.astimezone(timezone.utc).isoformat() if req.launch_at and req.launch_at.tzinfo else (req.launch_at.replace(tzinfo=timezone.utc).isoformat() if req.launch_at else None)
+    await db.app_settings.update_one({"key": "kushkanda"}, {"$set": {"key": "kushkanda", "launch_at": val}}, upsert=True)
+    return {"launch_at": val}

@@ -1,3 +1,4 @@
+import { KushKandaCountdown } from '../components/crypto/Widgets';
 import { ServicesNav } from '../components/ServicesNav';
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
@@ -277,6 +278,7 @@ const Landing = () => {
         </div>
       </section>
 
+      <KushKandaCountdown />
       <StudioSection />
       <MatchmakingPromo />
 

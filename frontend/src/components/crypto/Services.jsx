@@ -139,11 +139,16 @@ export const PressRoom = ({ isAdmin }) => {
 
 export const KushKandaAdmin = () => {
   const [url, setUrl] = useState('');
+  const [when, setWhen] = useState('');
+  const saveDate = () => call('/crypto/kushkanda/admin/launch-date', 'PUT', { launch_at: when ? new Date(when).toISOString() : null }).then(() => toast.success(when ? 'Countdown set on the homepage' : 'Countdown cleared')).catch((e) => toast.error(e.message));
   const launch = () => window.confirm('Launch KushKanda and email everyone on the waitlist now?') && call('/crypto/kushkanda/admin/launch', 'POST', { buy_url: url })
     .then((d) => toast.success(`Launched — emailing ${d.waitlist} people`)).catch((e) => toast.error(e.message));
   return (
     <div className="border border-white/20 p-4 mt-4 flex flex-wrap gap-2 items-center text-xs" data-testid="kushkanda-admin">
-      <span className="text-zinc-400">Admin · launch</span>
+      <span className="text-zinc-400">Admin · countdown</span>
+      <input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className={inp} data-testid="kushkanda-admin-date" />
+      <button type="button" onClick={saveDate} className="border border-white px-4 h-10 uppercase tracking-[0.2em]" data-testid="kushkanda-admin-date-save">Save date</button>
+      <span className="text-zinc-400 ml-4">Launch</span>
       <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Official buy link (https://)" className={`${inp} flex-1 min-w-[16rem]`} data-testid="kushkanda-admin-url" />
       <button type="button" disabled={!url.startsWith('https://')} onClick={launch} className="bg-white text-black px-4 h-10 uppercase tracking-[0.2em] font-semibold disabled:opacity-30" data-testid="kushkanda-admin-launch">Launch & email waitlist</button>
     </div>

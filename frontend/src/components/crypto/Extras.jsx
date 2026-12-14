@@ -6,12 +6,14 @@ import { usd } from './Market';
 
 export const Leaderboard = () => {
   const [d, setD] = useState(null);
-  useEffect(() => { call('/crypto/leaderboard').then(setD).catch((e) => toast.error(e.message)); }, []);
+  const [champs, setChamps] = useState([]);
+  useEffect(() => { call('/crypto/leaderboard').then(setD).catch((e) => toast.error(e.message)); call('/crypto/champions').then((c) => setChamps(c.champions)).catch(() => {}); }, []);
   if (!d) return <Loader2 className="w-5 h-5 animate-spin" />;
   return (
     <div className="max-w-3xl" data-testid="crypto-leaderboard">
       <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.3em] text-zinc-500"><Trophy size={12} />Practice leaderboard · {d.week}</p>
       <p className="text-xs text-zinc-500 mt-1">{d.note}</p>
+      {champs.length > 0 && <p className="mt-3 text-xs flex flex-wrap gap-3" data-testid="crypto-champions">{champs.slice(0, 5).map((c) => <span key={c.week} className="flex items-center gap-1 border border-white/30 px-2 py-0.5"><Trophy size={10} />{c.week}: {c.name} +{c.return_pct}%</span>)}</p>}
       {d.me && <p className="mt-3 font-mono text-sm" data-testid="crypto-leaderboard-me">You: #{d.me.rank} · {d.me.return_pct > 0 ? '+' : ''}{d.me.return_pct}%</p>}
       <div className="mt-4 border border-white/10 divide-y divide-white/10">
         {d.leaders.map((r) => (

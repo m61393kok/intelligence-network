@@ -346,3 +346,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - KushKanda admin launch POST /api/crypto/kushkanda/admin/launch {buy_url}: app_settings kushkanda launched, emails waitlist once (notified_at claim); page shows Buy link after launch
 - Crypto price alerts GET/PUT /api/crypto/alerts (members), hourly cron crypto-alerts (24h change >= threshold, once per coin per day via alert_log kind crypto)
 - Top nav: Crypto Market dropdown (hash tabs on /crypto)
+
+## 2026-12-14 Crypto v3
+- Coin pages /crypto/coin/:id (GET /api/crypto/coins/{id}: 90-day CoinGecko daily chart, news), practice buy/sell deep link /crypto?coin=&side=#practice
+- Weekly champion: cron crypto-champion Sun 23:50 UTC -> crypto_winners; /api/crypto/badges/me, /api/crypto/champions; badge on dashboard CoinStrip + leaderboard; crypto briefing shouts out champion within 7 days
+- KushKanda countdown on homepage (components/crypto/Widgets.jsx), admin sets launch date PUT /api/crypto/kushkanda/admin/launch-date (no date set yet -> "Launch date to be announced")
+- Dashboard CoinStrip (watched coins from crypto alerts) beside starred countries

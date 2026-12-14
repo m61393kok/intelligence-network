@@ -174,6 +174,7 @@ const Premium = React.lazy(() => import('./pages/Premium'));
 const Analytics = React.lazy(() => import('./pages/Analytics'));
 const Markets = React.lazy(() => import('./pages/Markets'));
 const Crypto = React.lazy(() => import('./pages/Crypto'));
+const CoinDetail = React.lazy(() => import('./pages/CoinDetail'));
 const EpisodePage = React.lazy(() => import('./pages/EpisodePage'));
 const EpisodesArchive = React.lazy(() => import('./pages/EpisodesArchive'));
 const Membership = React.lazy(() => import('./pages/Membership'));
@@ -218,6 +219,7 @@ const AppRouter = () => {
         <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
         <Route path="/markets" element={<ProtectedRoute><Markets /></ProtectedRoute>} />
         <Route path="/crypto" element={<ProtectedRoute><Crypto /></ProtectedRoute>} />
+        <Route path="/crypto/coin/:id" element={<ProtectedRoute><CoinDetail /></ProtectedRoute>} />
         <Route path="/membership" element={<ProtectedRoute><Membership /></ProtectedRoute>} />
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
