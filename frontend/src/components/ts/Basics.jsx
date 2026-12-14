@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { call, Status, major } from '../gm/common';
 
 const inp = 'bg-black border border-white/20 h-10 px-3 text-sm outline-none focus:border-white w-full';
+export const ZERO_DEC = ['JPY', 'XOF', 'XAF', 'KRW', 'GNF', 'RWF', 'UGX', 'VND', 'KMF', 'DJF', 'XPF', 'VUV', 'BIF', 'ISK', 'PYG', 'CLP'];
 export const Field = ({ label, children }) => <label className="block"><span className="block text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">{label}</span>{children}</label>;
 export const Input = (p) => <input {...p} className={inp} />;
 export const Select = ({ options, ...p }) => <select {...p} className={inp}>{options.map((o) => <option key={o} value={o}>{o}</option>)}</select>;
@@ -48,7 +49,8 @@ export const RouteCheck = ({ meta }) => {
   const [res, setRes] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const check = async () => {
-    try { setRes(await call('/ts/eligibility', 'POST', { ...f, amount_minor: Math.round(Number(f.amount) * 100) })); } catch (e) { toast.error(e.message); }
+    const units = ZERO_DEC.includes(f.funding_currency.toUpperCase()) ? 0 : 2;
+    try { setRes(await call('/ts/eligibility', 'POST', { ...f, funding_currency: f.funding_currency.toUpperCase(), payout_currency: f.payout_currency.toUpperCase(), amount_minor: Math.round(Number(f.amount) * 10 ** units) })); } catch (e) { toast.error(e.message); }
   };
   return (
     <div className="space-y-4" data-testid="ts-route-check">

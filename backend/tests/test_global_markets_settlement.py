@@ -33,7 +33,8 @@ def approved_org():
                           "jurisdiction": "NG", "customer_type": "business", "address": "1 Test Road, Lagos"})
         assert r.status_code == 200, r.text
         org = r.json()
-    requests.post(f"{B}/ts/admin/orgs/{org['org_id']}/kyb", headers=ADMIN, json={"decision": "approved"})
+    requests.post(f"{B}/ts/admin/orgs/{org['org_id']}/kyb", headers=ADMIN, json={"decision": "approved", "sanctions": "clear", "pep": "clear",
+                  "jurisdiction_verified": True, "provider_entity_approved": True})
     return org
 
 

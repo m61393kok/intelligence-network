@@ -71,10 +71,19 @@ export const Admin = () => {
   const [m, setM] = useState(null);
   const [roster, setRoster] = useState(null);
   const [filter, setFilter] = useState('');
+  const [checks, setChecks] = useState({});
   const load = () => Promise.all([call('/ts/admin/overview'), call('/ts/admin/coverage-matrix'), call('/gm/admin/roster-check')]).then(([a, b, c]) => { setO(a); setM(b); setRoster(c); }).catch((e) => toast.error(e.message));
   useEffect(() => { load(); }, []);
   if (!o || !m) return <p className="text-zinc-500">Loading admin…</p>;
-  const kyb = async (org, decision) => { try { await call(`/ts/admin/orgs/${org.org_id}/kyb`, 'POST', { decision }); toast.success(`KYB ${decision}`); load(); } catch (e) { toast.error(e.message); } };
+  const kyb = async (org, decision) => {
+    const c = checks[org.org_id] || {};
+    try {
+      await call(`/ts/admin/orgs/${org.org_id}/kyb`, 'POST', { decision, sanctions: c.sanctions || 'pending', pep: c.pep || 'pending',
+        jurisdiction_verified: !!c.jurisdiction_verified, provider_entity_approved: !!c.provider_entity_approved });
+      toast.success(`KYB ${decision}`); load();
+    } catch (e) { toast.error(e.message); }
+  };
+  const setCheck = (id, k, v) => setChecks({ ...checks, [id]: { ...(checks[id] || {}), [k]: v } });
   const declined = async () => { const r = await call('/ts/test/declined-card', 'POST'); toast(r.declined ? `Card declined: ${r.decline_code || r.code}` : 'Unexpected approval'); };
   const dual = async () => { await call(`/ts/admin/settings?dual_approval=${!o.settings.dual_approval}&threshold_major=${o.settings.dual_approval_threshold_major}`, 'PUT'); load(); };
   const rows = m.rows.filter((r) => !filter || r.country.toLowerCase().includes(filter.toLowerCase()) || r.region.toLowerCase() === filter.toLowerCase());
@@ -87,7 +96,19 @@ export const Admin = () => {
         {o.orgs.map((g) => (
           <div key={g.org_id} className="flex flex-wrap items-center gap-3 border-b border-white/5 py-2 text-sm" data-testid={`ts-admin-org-${g.org_id}`}>
             <span className="font-semibold">{g.legal_name}</span><span className="text-xs text-zinc-500">{g.jurisdiction} · {g.customer_type} · {g.kyb_status}</span>
-            {g.kyb_status !== 'approved' && <Btn onClick={() => kyb(g, 'approved')} data-testid={`ts-kyb-approve-${g.org_id}`}>Approve KYB</Btn>}
+            {g.kyb_status !== 'approved' && (
+              <span className="flex flex-wrap items-center gap-3 text-xs" data-testid={`ts-kyb-checks-${g.org_id}`}>
+                {['sanctions', 'pep'].map((k) => (
+                  <select key={k} value={checks[g.org_id]?.[k] || 'pending'} onChange={(e) => setCheck(g.org_id, k, e.target.value)} className="bg-black border border-white/20 h-8" data-testid={`ts-kyb-${k}-${g.org_id}`}>
+                    {['pending', 'clear', 'hit'].map((v) => <option key={v} value={v}>{k.toUpperCase()}: {v}</option>)}
+                  </select>
+                ))}
+                {[['jurisdiction_verified', 'Jurisdiction verified'], ['provider_entity_approved', 'Provider-approved entity']].map(([k, l]) => (
+                  <label key={k} className="flex items-center gap-1"><input type="checkbox" checked={!!checks[g.org_id]?.[k]} onChange={(e) => setCheck(g.org_id, k, e.target.checked)} data-testid={`ts-kyb-${k}-${g.org_id}`} />{l}</label>
+                ))}
+                <Btn onClick={() => kyb(g, 'approved')} data-testid={`ts-kyb-approve-${g.org_id}`}>Approve KYB</Btn>
+              </span>
+            )}
             {g.kyb_status !== 'rejected' && <button onClick={() => kyb(g, 'rejected')} className="text-xs underline">Reject</button>}
           </div>
         ))}</section>

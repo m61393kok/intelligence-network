@@ -226,12 +226,14 @@ async def enforce(req: EligibilityRequest, route_id: str) -> dict:
 async def sandbox_rate(src: str, dst: str) -> tuple:
     ecb = await ecb_rates()
     rates = {**ecb["rates"], "EUR": 1.0}
+    if src in rates and dst in rates:
+        return rates[dst] / rates[src], ecb["date"], "ECB reference (indicative, not executable)"
     if src not in rates or dst not in rates:
         table = {"NGN": 1650.0, "KES": 140.0, "GHS": 16.5, "EGP": 52.0, "MAD": 10.8, "XOF": 655.957, "XAF": 655.957, "AED": 3.97}
         rates = {**{k: v * rates.get("USD", 1.08) for k, v in table.items() if k not in rates}, **rates}
     if src not in rates or dst not in rates:
         raise HTTPException(422, "No sandbox rate for this pair")
-    return rates[dst] / rates[src], ecb["date"]
+    return rates[dst] / rates[src], None, "Sandbox placeholder rate — no official reference for this currency (SIMULATED)"
 
 
 # ---- endpoints: org / KYB ----
@@ -266,10 +268,10 @@ async def register_org(req: OrgRequest, user: User = Depends(ts_member)):
 
 class KybDecision(BaseModel):
     decision: Literal["approved", "rejected", "in_review"]
-    sanctions: Literal["clear", "hit", "pending"] = "clear"
-    pep: Literal["clear", "hit", "pending"] = "clear"
-    jurisdiction_verified: bool = True
-    provider_entity_approved: bool = True
+    sanctions: Literal["clear", "hit", "pending"]
+    pep: Literal["clear", "hit", "pending"]
+    jurisdiction_verified: bool
+    provider_entity_approved: bool
     note: str = Field("", max_length=300)
 
 
@@ -279,8 +281,8 @@ async def kyb_decide(org_id: str, req: KybDecision, user: User = Depends(require
     if not org:
         raise HTTPException(404, "Organization not found")
     if req.decision == "approved":
-        if "hit" in (req.sanctions, req.pep):
-            raise HTTPException(400, "Cannot approve with a sanctions or PEP hit — route to manual review")
+        if req.sanctions != "clear" or req.pep != "clear":
+            raise HTTPException(400, "Approval needs completed, clear sanctions and PEP screening — route hits to manual review")
         if not (req.jurisdiction_verified and req.provider_entity_approved):
             raise HTTPException(400, "Approval needs a verified jurisdiction and provider-approved legal entity")
     await db.ts_orgs.update_one({"org_id": org_id}, {"$set": {"kyb_status": req.decision, "screening": {"sanctions": req.sanctions, "pep": req.pep},
@@ -313,7 +315,7 @@ async def create_quote(req: QuoteRequest, user: User = Depends(ts_member)):
                               funding_currency=req.funding_currency, payout_currency=req.target_currency, purpose=req.purpose,
                               amount_minor=req.amount_minor, funding_method="card" if req.route_id == "stripe-card" else "bank_transfer")
     route = await enforce(elig, req.route_id)
-    mid, ref_date = await sandbox_rate(req.funding_currency, req.target_currency)
+    mid, ref_date, ref_source = await sandbox_rate(req.funding_currency, req.target_currency)
     spread = Decimal("0.0075")
     rate = Decimal(str(mid)) * (1 - spread)
     fx_fee = (Decimal(req.amount_minor) * Decimal("0.003")).quantize(Decimal(1))
@@ -327,7 +329,7 @@ async def create_quote(req: QuoteRequest, user: User = Depends(ts_member)):
          "total_debit_minor": total, "target_amount_minor": int(tgt), "purpose": req.purpose, "destination": dest, "delivery": req.delivery,
          "expected_delivery": (_now() + timedelta(days=1 if req.delivery == "balance" else 2)).date().isoformat(),
          "created_at": _iso(), "expires_at": (_now() + timedelta(seconds=60)).isoformat(), "environment": "sandbox", "simulated": True,
-         "indicative_reference": {"rate": round(mid, 8), "source": "ECB reference (indicative, not executable)", "as_of": ref_date}}
+         "indicative_reference": {"rate": round(mid, 8), "source": ref_source, "as_of": ref_date or "n/a"}}
     await db.ts_quotes.insert_one(q)
     q.pop("_id", None)
     return q

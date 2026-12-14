@@ -275,3 +275,12 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - AI on Wall Street: daily 7:30 ET cron /api/cron/ai-digest (crons.yml ai-digest), episode kind ai_digest (not in feed), members get stories/takeaway/audio, others locked teaser; admin "Write now"
 - Outlet favorites: GET/PUT /api/markets/favorites, /api/markets/favorites/news; Markets news Favorites tab + star toggle
 - Breaking banner: /api/public/breaking (same story in >=3 top outlets within 3h, cached 5 min), homepage white bar, dismissible
+
+## 2026-12-14 Global Markets + Trade Settlement
+- backend/global_markets.py: UN M49 roster (data/m49_roster.json, 190 entries Africa/Asia/Europe/Oceania, ISO 4217 currencies+minor units), migration global_markets_v1, Kush org profile (gm_org_profiles, internal id org-kingdom-of-kush), country pages (Finnhub ETF proxy, ECB reference FX + 90d history, World Bank WDI, commodity proxies, Google News), statuses + gaps, roster check
+- backend/settlement.py: KYB orgs, capability matrix (ts_routes, Live guard + checklist), eligibility, quotes (60s expiry), FX/supplier payments with idempotency, sandbox provider (SIMULATED) + HMAC webhooks, dedupe/out-of-order, timeout reconcile, recon queue, encrypted invoices/accounts (TS_DOC_KEY), Stripe test card funding, simulated virtual cards, admin coverage matrix
+- Frontend: /global-markets, /global-markets/:slug, /global-markets/org/:id, /trade-settlement (+Admin tab); nav Global Markets / Australia / Trade Settlement
+- Tests: backend/tests/test_global_markets_settlement.py (15 pass)
+- Activation doc: memory/TRADE_SETTLEMENT_ACTIVATION.md
+- KYB approval now requires explicit sanctions/PEP clear + jurisdiction + provider entity checks
+- Open review findings (iteration_1 run-report, 52 app-wide): spotlight refund/activation races, clip route auth, membership checkout guards, forwarded-host email links, settlement indexes, zero-decimal display in history, card session overwrite
