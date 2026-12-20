@@ -5,6 +5,7 @@ import { Bot, Workflow, FileText, PhoneCall, BarChart3, Cpu, Loader2 } from 'luc
 import { useAuth } from '../App';
 import { call } from '../components/gm/common';
 import { Shell, Field, inp, StatusSelect } from '../components/svc/Shell';
+import { CaseStudies } from '../components/svc/Extras';
 
 const ICONS = [Bot, Workflow, FileText, PhoneCall, BarChart3, Cpu];
 const EMPTY = { name: '', organisation: '', org_type: 'business', email: '', phone: '', services: [], budget: '', message: '', website: '' };
@@ -103,6 +104,7 @@ export default function AiAgency() {
         {(info?.services || []).map((s, i) => { const I = ICONS[i] || Cpu; return <div key={s} className="bg-black p-6" data-testid={`agency-service-${i}`}><I size={20} /><p className="mt-4 font-semibold">{s}</p></div>; })}
       </div>
       {info && <Packages packages={info.packages} user={user} login={login} />}
+      <CaseStudies isAdmin={!!user?.is_admin} />
       <section className="mt-16 max-w-3xl" data-testid="agency-enquiry">
         <h2 className="text-[11px] uppercase tracking-[0.35em] text-zinc-400">Tell us what you want to automate</h2>
         {sent ? <p className="mt-6 border border-white p-6" data-testid="agency-enquiry-sent">Thank you — your enquiry is in. We reply with a proposal within two business days.</p> : (

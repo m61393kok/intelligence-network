@@ -18,9 +18,9 @@ EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
 
 AGENCY_SERVICES = ["AI chatbots & assistants", "Workflow automation", "Document processing", "AI call centres", "Data & analytics", "Custom AI agents"]
 DEFAULT_PACKAGES = [
-    {"package_id": "starter", "name": "AI Readiness Audit", "summary": "Map your processes, find the highest-return automations and get a costed roadmap.", "price_usd": None},
-    {"package_id": "launch", "name": "Chatbot Launch", "summary": "A branded AI assistant trained on your documents, deployed to your website or WhatsApp.", "price_usd": None},
-    {"package_id": "scale", "name": "Automation Sprint", "summary": "Two automated workflows (e.g. document intake, approvals, call handling) built and handed over.", "price_usd": None},
+    {"package_id": "starter", "name": "AI Readiness Audit", "summary": "Map your processes, find the highest-return automations and get a costed roadmap.", "price_usd": 2500},
+    {"package_id": "launch", "name": "Chatbot Launch", "summary": "A branded AI assistant trained on your documents, deployed to your website or WhatsApp.", "price_usd": 7500},
+    {"package_id": "scale", "name": "Automation Sprint", "summary": "Two automated workflows (e.g. document intake, approvals, call handling) built and handed over.", "price_usd": 15000},
 ]
 COMMODITIES = {
     "Energy": ["Crude oil (Brent)", "Crude oil (WTI)", "Diesel / Gasoil", "Jet fuel", "LNG", "LPG", "Coal", "Fuel oil"],
@@ -73,6 +73,35 @@ async def _packages() -> list:
 async def agency_info():
     return {"services": AGENCY_SERVICES, "packages": await _packages(),
             "delivers": "Chatbots, workflow automation, document processing and AI call centres for businesses and government agencies."}
+
+
+class CaseStudy(BaseModel):
+    title: str = Field(..., min_length=3, max_length=120)
+    client: str = Field(..., min_length=2, max_length=120)
+    sector: Literal["Government", "Business", "Non-profit"]
+    challenge: str = Field(..., min_length=10, max_length=800)
+    solution: str = Field(..., min_length=10, max_length=800)
+    results: List[str] = Field(..., min_length=1, max_length=5)
+    year: int = Field(..., ge=2000, le=2100)
+
+
+@api_router.get("/agency/case-studies")
+async def case_studies():
+    return {"items": await db.agency_case_studies.find({"published": True}, {"_id": 0}).sort("year", -1).to_list(30)}
+
+
+@api_router.post("/agency/admin/case-studies")
+async def add_case_study(req: CaseStudy, user: User = Depends(require_admin)):
+    doc = {"case_id": f"cs_{uuid.uuid4().hex[:8]}", **req.model_dump(), "results": [r[:200] for r in req.results if r.strip()],
+           "published": True, "created_by": user.email, "created_at": _now()}
+    await db.agency_case_studies.insert_one(dict(doc))
+    return doc
+
+
+@api_router.delete("/agency/admin/case-studies/{case_id}")
+async def remove_case_study(case_id: str, user: User = Depends(require_admin)):
+    await db.agency_case_studies.update_one({"case_id": case_id}, {"$set": {"published": False, "removed_by": user.email}})
+    return {"ok": True}
 
 
 class Package(BaseModel):
@@ -240,3 +269,42 @@ async def enquiry_status(enquiry_id: str, req: StatusReq, user: User = Depends(r
     if not r.matched_count:
         raise HTTPException(404, "Enquiry not found")
     return {"ok": True}
+
+
+# ---------------- Live commodity prices (front-month futures, delayed) ----------------
+FUTURES = [("GC=F", "Gold", "USD / troy oz"), ("CL=F", "Crude oil (WTI)", "USD / barrel"), ("BZ=F", "Crude oil (Brent)", "USD / barrel"),
+           ("HG=F", "Copper", "USD / lb"), ("CC=F", "Cocoa", "USD / metric ton"), ("KC=F", "Coffee (Arabica)", "US cents / lb")]
+
+
+async def _future(client, sym: str) -> dict:
+    r = await client.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}", params={"range": "5d", "interval": "1d"})
+    r.raise_for_status()
+    m = r.json()["chart"]["result"][0]["meta"]
+    px, prev = m.get("regularMarketPrice"), m.get("chartPreviousClose") or m.get("previousClose")
+    return {"price": px, "prev_close": prev, "change_pct": round((px / prev - 1) * 100, 2) if px and prev else None,
+            "as_of": datetime.fromtimestamp(m["regularMarketTime"], timezone.utc).isoformat() if m.get("regularMarketTime") else None,
+            "exchange": m.get("fullExchangeName")}
+
+
+@api_router.get("/commodities/prices")
+async def commodity_prices():
+    import httpx
+    import markets
+
+    async def load():
+        async with httpx.AsyncClient(timeout=15, headers={"User-Agent": "Mozilla/5.0"}) as c:
+            res = await asyncio.gather(*[_future(c, s) for s, _, _ in FUTURES], return_exceptions=True)
+        out = []
+        for (sym, name, unit), r in zip(FUTURES, res):
+            if isinstance(r, Exception):
+                out.append({"symbol": sym, "name": name, "unit": unit, "price": None, "status": "Unavailable"})
+                continue
+            age = (datetime.now(timezone.utc) - datetime.fromisoformat(r["as_of"])).total_seconds() if r["as_of"] else 1e9
+            out.append({"symbol": sym, "name": name, "unit": unit, **r, "status": "Delayed" if age < 6 * 3600 else ("End of Day" if age < 4 * 86400 else "Stale")})
+        return out
+    try:
+        items = await markets.cached("commodity-futures", 120, load)
+    except Exception as e:
+        logger.warning(f"Commodity prices failed: {e}")
+        items = []
+    return {"items": items, "source": "Front-month futures via Yahoo Finance (delayed, indicative — not a dealing price)"}

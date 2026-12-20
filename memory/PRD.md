@@ -356,3 +356,8 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 ## 2026-12-20 Services: AI Automation Agency + Commodity Brokerage
 - backend/services.py: /api/agency (services, packages from app_settings agency_packages; default 3 packages with price null = "Pricing on request"), PUT /api/agency/admin/packages, POST /api/agency/enquiry (public, honeypot, 5/hour/IP throttle, emails owner), POST /api/agency/checkout (Stripe kind agency_package, only priced packages), status + webhook, GET /api/agency/admin; /api/commodities (Energy/Metals/Agriculture catalog, incoterms), POST /api/commodities/rfq (public), /rfq/mine, admin list + status
 - Frontend public pages /services/ai-agency (pages/AiAgency.jsx), /services/commodities (pages/Commodities.jsx), components/svc/Shell.jsx; Services dropdown in top nav
+
+## 2026-12-20 Agency prices, case studies, commodity prices
+- Default agency package prices $2,500 / $7,500 / $15,000 (services.DEFAULT_PACKAGES; admin override in app_settings)
+- Case studies: GET /api/agency/case-studies, admin POST/DELETE (soft); section hidden until first real one
+- GET /api/commodities/prices: Yahoo Finance front-month futures GC, CL, BZ, HG, CC, KC (delayed, 120s cache) shown above RFQ form

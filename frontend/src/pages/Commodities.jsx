@@ -4,6 +4,7 @@ import { Loader2, Flame, Gem, Wheat } from 'lucide-react';
 import { useAuth } from '../App';
 import { call } from '../components/gm/common';
 import { Shell, Field, inp, StatusSelect } from '../components/svc/Shell';
+import { CommodityTicker } from '../components/svc/Extras';
 
 const ICON = { Energy: Flame, Metals: Gem, Agriculture: Wheat };
 const UNITS = ['MT', 'barrels', 'troy oz', 'kg', 'MMBtu', 'cargo'];
@@ -60,6 +61,7 @@ export default function Commodities() {
           </div>
         ); })}
       </div>
+      <CommodityTicker />
       <section className="mt-16 max-w-4xl" data-testid="rfq-form-section">
         <h2 className="text-[11px] uppercase tracking-[0.35em] text-zinc-400">Request for quote</h2>
         {sent && <p className="mt-6 border border-white p-5" data-testid="rfq-sent">RFQ {sent} received. Our desk reviews it and replies by email, usually within one business day.</p>}
