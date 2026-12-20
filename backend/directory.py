@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 import mailer
 from server import api_router, db, User, require_auth, require_admin, public_base, _email_shell, _check_cron, NY
-from services import _alert_owner, EMAIL_RE
+from services import _alert_owner, _throttle, EMAIL_RE
 
 logger = logging.getLogger(__name__)
 CATEGORIES = ["Legal & compliance", "Accounting, tax & audit", "Consulting & advisory", "Banking, insurance & finance",
@@ -31,8 +31,15 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-MAX_SERVES = 15
+MAX_SERVES = 30
 OTHER_COUNTRY = "Other (outside Global Markets)"
+REGION_PACKS = {
+    "East Africa": ["Kenya", "Uganda", "United Republic of Tanzania", "Rwanda", "Burundi", "South Sudan", "Democratic Republic of the Congo", "Ethiopia", "Somalia"],
+    "West Africa": ["Nigeria", "Ghana", "Côte d’Ivoire", "Senegal", "Benin", "Togo", "Burkina Faso", "Mali", "Niger", "Guinea", "Sierra Leone", "Liberia", "Gambia", "Guinea-Bissau", "Cabo Verde"],
+    "Southern Africa": ["South Africa", "Botswana", "Namibia", "Zambia", "Zimbabwe", "Mozambique", "Malawi", "Angola", "Lesotho", "Eswatini", "Madagascar", "Mauritius"],
+    "Central Africa": ["Cameroon", "Central African Republic", "Chad", "Congo", "Gabon", "Equatorial Guinea", "Sao Tome and Principe"],
+    "The Gulf (GCC)": ["Saudi Arabia", "United Arab Emirates", "Qatar", "Kuwait", "Bahrain", "Oman"],
+}
 
 
 async def _canon(home: str, serves: list, legacy_home: bool = False) -> tuple:
@@ -62,6 +69,26 @@ class Listing(BaseModel):
     serves: list[str] = Field(default_factory=list, max_length=MAX_SERVES)
 
 
+@api_router.get("/directory/regions")
+async def region_packs():
+    docs = await db.gm_countries.find({}, {"_id": 0, "name": 1, "subregion": 1}).to_list(400)
+    names = {d["name"] for d in docs}
+    packs = {k: [c for c in v if c in names] for k, v in REGION_PACKS.items()}
+    for d in docs:
+        sub = d.get("subregion")
+        if sub and sub != "Sub-Saharan Africa":
+            packs.setdefault(sub, []).append(d["name"])
+    return {"regions": [{"name": k, "countries": sorted(v)} for k, v in packs.items() if v]}
+
+
+def _top_ids(items: list) -> set:
+    now = _now()
+    month = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    score = lambda i: sum((i.get("monthly") or {}).get(month, {}).get(e, 0) for e in ("website", "email", "phone", "lead"))
+    ranked = sorted([i for i in items if score(i) > 0], key=score, reverse=True)
+    return {i["listing_id"] for i in ranked[:3]}
+
+
 @api_router.get("/directory")
 async def directory(category: Optional[str] = None, q: Optional[str] = None, country: Optional[str] = None):
     query = {"status": "live", "live_until": {"$gt": _now().isoformat()}}
@@ -70,7 +97,11 @@ async def directory(category: Optional[str] = None, q: Optional[str] = None, cou
         query["$or"] = [{"country": rx}, {"serves": rx}]
     if category in CATEGORIES:
         query["category"] = category
-    items = await db.directory_listings.find(query, PRIVATE).to_list(500)
+    items = await db.directory_listings.find(query, {k: v for k, v in PRIVATE.items() if k != "monthly"}).to_list(500)
+    top = _top_ids(await db.directory_listings.find({"status": "live", "live_until": {"$gt": _now().isoformat()}}, {"_id": 0, "listing_id": 1, "monthly": 1}).to_list(1000))
+    for i in items:
+        i.pop("monthly", None)
+        i["most_contacted"] = i["listing_id"] in top
     if q:
         ql = q.lower().strip()
         items = [i for i in items if any(ql in (i.get(k) or "").lower() for k in ("name", "tagline", "description", "city", "country", "category"))]
@@ -149,8 +180,10 @@ async def my_listings(user: User = Depends(require_auth)):
     ids = [i["listing_id"] for i in items if i["plan"] == "premier"]
     eps = await db.episodes.find({"sponsor_id": {"$in": ids}, "in_feed": True, "audio_status": "ready"},
                                  {"_id": 0, "episode_id": 1, "title": 1, "briefing_date": 1, "sponsor_id": 1}).sort("created_at", -1).to_list(200) if ids else []
+    leads = await db.directory_leads.find({"listing_id": {"$in": [i["listing_id"] for i in items]}}, {"_id": 0}).sort("created_at", -1).to_list(300)
     for i in items:
         i["mentions"] = [e for e in eps if e["sponsor_id"] == i["listing_id"]]
+        i["leads"] = [x for x in leads if x["listing_id"] == i["listing_id"]][:20]
     return {"items": items, "other_country": OTHER_COUNTRY, "max_serves": MAX_SERVES}
 
 
@@ -260,6 +293,37 @@ async def cron_directory_reminders(request: Request):
     return {"accepted": True}
 
 
+class Lead(BaseModel):
+    name: str = Field(..., min_length=2, max_length=80)
+    email: str = Field(..., pattern=EMAIL_RE, max_length=120)
+    company: str = Field("", max_length=120)
+    phone: str = Field("", max_length=40)
+    message: str = Field(..., min_length=20, max_length=2000)
+    website: str = Field("", max_length=0)
+
+
+@api_router.post("/directory/{listing_id}/enquiry")
+async def send_lead(listing_id: str, req: Lead, request: Request):
+    rec = await db.directory_listings.find_one({"listing_id": listing_id, "status": "live", "live_until": {"$gt": _now().isoformat()}}, {"_id": 0})
+    if not rec:
+        raise HTTPException(404, "This provider is not listed right now")
+    await _throttle(request, "dir_lead")
+    lead = {"lead_id": f"dl_{uuid.uuid4().hex[:10]}", "listing_id": listing_id, **req.model_dump(exclude={"website"}), "created_at": _now().isoformat()}
+    await db.directory_leads.insert_one(dict(lead))
+    await db.directory_listings.update_one({"listing_id": listing_id}, {"$inc": {"stats.lead": 1, f"monthly.{_now():%Y-%m}.lead": 1}})
+    rows = "".join(f'<tr><td style="padding:4px 16px 4px 0;color:#888">{k}</td><td style="color:#fff">{h(v)}</td></tr>'
+                   for k, v in (("Name", req.name), ("Company", req.company), ("Email", req.email), ("Phone", req.phone)) if v)
+    html = _email_shell("PROFESSIONAL SERVICES · NEW ENQUIRY", f"Quote request for {rec['name']}",
+                        f'<table role="presentation">{rows}</table><p style="color:#ccc;white-space:pre-wrap">{h(req.message)}</p>'
+                        '<p style="color:#888;font-size:12px">Reply to this email to answer them directly. Wall Street Terminal does not vet enquirers.</p>',
+                        "", "Open your ads", "advertise in the Professional Services directory", path="/services/directory")
+    try:
+        await mailer.send_email(to=rec["email"], subject=f"Quote request from {req.name}"[:150], html=html, reply_to=req.email)
+    except Exception as e:
+        logger.warning(f"Lead email not sent for {listing_id}: {e}")
+    return {"ok": True}
+
+
 class Track(BaseModel):
     event: Literal["view", "website", "email", "phone"]
     listing_ids: list[str] = Field(..., min_length=1, max_length=60)
@@ -292,7 +356,7 @@ async def send_monthly_reports() -> int:
         if not m and rec["status"] == "expired":
             continue
         rows = "".join(f'<tr><td style="padding:4px 16px 4px 0;color:#888">{k}</td><td style="color:#fff;font-weight:bold">{m.get(e, 0):,}</td></tr>'
-                       for k, e in (("Views", "view"), ("Website clicks", "website"), ("Email clicks", "email"), ("Calls", "phone")))
+                       for k, e in (("Views", "view"), ("Website clicks", "website"), ("Email clicks", "email"), ("Calls", "phone"), ("Quote requests", "lead")))
         reads = f"<br>Sponsor mentions in the morning briefing: <b>{await db.episodes.count_documents({'sponsor_id': rec['listing_id'], 'in_feed': True, 'briefing_date': {'$regex': f'^{month}'}})}</b>" if rec["plan"] == "premier" else ""
         end = datetime.fromisoformat(rec["live_until"]).astimezone(NY) if rec.get("live_until") else None
         tail = (f"Your ad runs until <b>{end:%B %d, %Y}</b>." if rec["status"] == "live" else "Your ad has ended — renew under 'Your ads' to get back in front of our audience.")

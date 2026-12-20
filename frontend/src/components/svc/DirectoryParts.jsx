@@ -4,6 +4,7 @@ import { Globe, Mail, Phone, MapPin, Loader2 } from 'lucide-react';
 import { call } from '../gm/common';
 import { Field, inp } from './Shell';
 import { ServesPicker } from './CountryPicker';
+import { QuoteDialog } from './QuoteDialog';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const useCountryNames = () => {
@@ -26,7 +27,8 @@ export const Card = ({ l }) => (
   <article className={`p-6 border ${l.plan === 'listing' ? 'border-white/15' : 'border-white/60'}`} data-testid={`directory-listing-${l.listing_id}`}>
     <div className="flex items-start justify-between gap-3">
       <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">{l.category}</p>
-      {l.plan !== 'listing' && <span className="text-[9px] uppercase tracking-[0.25em] bg-white text-black px-2 py-0.5" data-testid={`directory-featured-${l.listing_id}`}>Featured</span>}
+      <span className="flex gap-1.5">{l.most_contacted && <span className="text-[9px] uppercase tracking-[0.25em] border border-white px-2 py-0.5" data-testid={`directory-top-${l.listing_id}`}>Most contacted</span>}
+      {l.plan !== 'listing' && <span className="text-[9px] uppercase tracking-[0.25em] bg-white text-black px-2 py-0.5" data-testid={`directory-featured-${l.listing_id}`}>Featured</span>}</span>
     </div>
     <h3 className="text-lg font-semibold mt-2">{l.name}</h3>
     <p className="text-sm text-zinc-300 mt-1">{l.tagline}</p>
@@ -36,8 +38,9 @@ export const Card = ({ l }) => (
       <span className="flex items-center gap-1"><MapPin size={12} />{[l.city, l.country].filter(Boolean).join(', ')}</span>
       {l.website && <a href={l.website} target="_blank" rel="noopener noreferrer sponsored" onClick={() => track('website', [l.listing_id])} className="flex items-center gap-1 underline" data-testid={`directory-website-${l.listing_id}`}><Globe size={12} />Website</a>}
       <a href={`mailto:${l.email}`} onClick={() => track('email', [l.listing_id])} className="flex items-center gap-1 underline" data-testid={`directory-email-${l.listing_id}`}><Mail size={12} />{l.email}</a>
-      {l.phone && <a href={`tel:${l.phone}`} onClick={() => track('phone', [l.listing_id])} className="flex items-center gap-1"><Phone size={12} />{l.phone}</a>}
+      {l.phone && <a data-testid={`directory-phone-${l.listing_id}`} href={`tel:${l.phone}`} onClick={() => track('phone', [l.listing_id])} className="flex items-center gap-1"><Phone size={12} />{l.phone}</a>}
     </div>
+    <QuoteDialog l={l} />
   </article>
 );
 
@@ -124,7 +127,9 @@ export const MyListings = () => {
       <div className="mt-4 space-y-2">{items.map((l) => (
         <div key={l.listing_id} className="border border-white/15 p-4 flex flex-wrap gap-3 items-center justify-between text-sm" data-testid={`directory-mine-${l.listing_id}`}>
           <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{l.status === 'rejected' && !l.refunded ? 'Not approved' : STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}
-            {['live', 'expired'].includes(l.status) && <span className="block font-mono text-xs text-zinc-500 mt-1" data-testid={`directory-stats-${l.listing_id}`}>{l.stats?.view || 0} views · {l.stats?.website || 0} website clicks · {l.stats?.email || 0} email clicks · {l.stats?.phone || 0} calls</span>}</span>
+            {['live', 'expired'].includes(l.status) && <span className="block font-mono text-xs text-zinc-500 mt-1" data-testid={`directory-stats-${l.listing_id}`}>{l.stats?.view || 0} views · {l.stats?.website || 0} website clicks · {l.stats?.email || 0} email clicks · {l.stats?.phone || 0} calls · {l.stats?.lead || 0} quote requests</span>}</span>
+          {!!l.leads?.length && <div className="w-full mt-2" data-testid={`directory-leads-${l.listing_id}`}><p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Recent quote requests</p>
+            {l.leads.map((x) => <div key={x.lead_id} className="border-t border-white/10 py-1.5 text-xs"><a href={`mailto:${x.email}`} className="underline">{x.name}{x.company ? ` · ${x.company}` : ''}</a> <span className="text-zinc-500">{new Date(x.created_at).toLocaleDateString()}</span><p className="text-zinc-400 whitespace-pre-wrap">{x.message}</p></div>)}</div>}
           {l.plan === 'premier' && ['live', 'expired'].includes(l.status) && <Mentions l={l} />}
           {['live', 'expired', 'pending_review'].includes(l.status) && <MineCountries l={l} names={names} max={max} reload={load} />}
           {['live', 'expired'].includes(l.status) && <button type="button" onClick={() => renew(l.listing_id)} className="border border-white px-4 h-9 text-[11px] uppercase tracking-[0.2em]" data-testid={`directory-renew-${l.listing_id}`}>Renew 30 days</button>}
