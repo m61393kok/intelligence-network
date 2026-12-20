@@ -111,3 +111,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/directory-reminders"
     method: POST
     enabled: true
+  - name: directory-monthly
+    description: "Emails each advertiser last month's views, clicks and sponsor mentions on the 1st"
+    cron: "0 9 1 * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/directory-monthly"
+    method: POST
+    enabled: true

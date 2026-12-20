@@ -1382,6 +1382,8 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
                           status="draft", created_by="autopilot").model_dump()
         episode.update(created_at=episode["created_at"].isoformat(), kind="briefing", slot=slot,
                        briefing_date=ny_now.date().isoformat(), summary=data.get("summary", ""), audio_status="processing")
+        if sponsor and "supported by" in data["script"].lower() and sponsor["name"].lower() in data["script"].lower():
+            episode["sponsor_id"] = sponsor["listing_id"]
         await db.episodes.insert_one(episode)
         await _produce_audio(episode["episode_id"])
         ep = await db.episodes.find_one({"episode_id": episode["episode_id"]}, {"_id": 0})
@@ -1390,6 +1392,8 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
         now = datetime.now(timezone.utc).isoformat()
         await db.episodes.update_one({"episode_id": ep["episode_id"]}, {"$set": {
             "in_feed": True, "feed_published_at": now, "status": "published", "publish_platforms": ["Spotify", "Apple Podcasts"]}})
+        if ep.get("sponsor_id"):
+            await directory.mark_sponsor_read(ep["sponsor_id"])
         await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
             "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
             "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})

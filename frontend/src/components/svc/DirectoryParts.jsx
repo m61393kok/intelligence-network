@@ -3,6 +3,14 @@ import { toast } from 'sonner';
 import { Globe, Mail, Phone, MapPin, Loader2 } from 'lucide-react';
 import { call } from '../gm/common';
 import { Field, inp } from './Shell';
+import { ServesPicker } from './CountryPicker';
+
+const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
+const useCountryNames = () => {
+  const [names, setNames] = useState([]);
+  useEffect(() => { call('/gm/search-index').then((d) => setNames(d.countries.map((c) => c.name))).catch(() => {}); }, []);
+  return names;
+};
 
 export const track = (event, ids) => { if (ids.length) call('/directory/track', 'POST', { event, listing_ids: ids }).catch(() => {}); };
 
@@ -23,6 +31,7 @@ export const Card = ({ l }) => (
     <h3 className="text-lg font-semibold mt-2">{l.name}</h3>
     <p className="text-sm text-zinc-300 mt-1">{l.tagline}</p>
     <p className="text-sm text-zinc-500 mt-3 whitespace-pre-wrap line-clamp-4">{l.description}</p>
+    {!!l.serves?.length && <p className="text-xs text-zinc-500 mt-2" data-testid={`directory-serves-${l.listing_id}`}>Also serves: {l.serves.join(', ')}</p>}
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-xs text-zinc-300">
       <span className="flex items-center gap-1"><MapPin size={12} />{[l.city, l.country].filter(Boolean).join(', ')}</span>
       {l.website && <a href={l.website} target="_blank" rel="noopener noreferrer sponsored" onClick={() => track('website', [l.listing_id])} className="flex items-center gap-1 underline" data-testid={`directory-website-${l.listing_id}`}><Globe size={12} />Website</a>}
@@ -32,13 +41,12 @@ export const Card = ({ l }) => (
   </article>
 );
 
-const BLANK = { name: '', category: '', tagline: '', description: '', website: '', email: '', phone: '', city: '', country: '' };
+const BLANK = { name: '', category: '', tagline: '', description: '', website: '', email: '', phone: '', city: '', country: '', serves: [] };
 
-export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login }) => {
+export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login, other, max }) => {
   const [f, setF] = useState({ ...BLANK, category: categories[0] });
   const [busy, setBusy] = useState(false);
-  const [names, setNames] = useState([]);
-  useEffect(() => { call('/gm/search-index').then((d) => setNames(d.countries.map((c) => c.name))).catch(() => {}); }, []);
+  const names = useCountryNames();
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
@@ -67,7 +75,8 @@ export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login })
       <Field label="Website (optional)"><input type="url" value={f.website} onChange={set('website')} placeholder="https://" className={inp} data-testid="directory-website" /></Field>
       <Field label="Phone (optional)"><input value={f.phone} onChange={set('phone')} className={inp} data-testid="directory-phone" /></Field>
       <Field label="City (optional)"><input value={f.city} onChange={set('city')} className={inp} data-testid="directory-city" /></Field>
-      <Field label="Country"><input required minLength={2} list="directory-country-list" value={f.country} onChange={set('country')} placeholder="Pick from the list to appear on its country page" className={inp} data-testid="directory-country" /><datalist id="directory-country-list">{names.map((n) => <option key={n} value={n} />)}</datalist></Field>
+      <Field label="Home country"><select required value={f.country} onChange={(e) => setF({ ...f, country: e.target.value, serves: f.serves.filter((x) => x !== e.target.value) })} className={inp} data-testid="directory-country"><option value="">Choose a country…</option>{names.map((n) => <option key={n}>{n}</option>)}<option value={other}>{other}</option></select></Field>
+      <div className="sm:col-span-2"><Field label={`Other countries you serve (optional, up to ${max}) — your ad also appears on these country pages`}><ServesPicker names={names} value={f.serves} onChange={(serves) => setF({ ...f, serves })} max={max} exclude={f.country} testid="directory-serves" /></Field></div>
       <p className="sm:col-span-2 text-xs text-zinc-500">Every ad is reviewed before it goes live. If we can't approve it, your payment is refunded in full.</p>
       <button type="submit" disabled={busy} className="bg-white text-black h-12 px-8 text-[11px] uppercase tracking-[0.3em] font-semibold sm:w-fit flex items-center gap-2" data-testid="directory-submit">
         {busy && <Loader2 className="w-4 h-4 animate-spin" />}{user ? 'Continue to payment' : 'Sign in to advertise'}
@@ -78,9 +87,35 @@ export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login })
 
 const STATUS = { pending_review: 'Paid · waiting for approval', live: 'Live', expired: 'Expired', rejected: 'Not approved · refunded' };
 
+const MineCountries = ({ l, names, max, reload }) => {
+  const [v, setV] = useState(l.serves || []);
+  const save = () => call(`/directory/mine/${l.listing_id}/countries`, 'PUT', { serves: v }).then(() => { toast.success('Countries updated'); reload(); }).catch((e) => toast.error(e.message));
+  return (
+    <div className="w-full mt-2"><p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Countries served · {l.country}</p>
+      <div className="flex flex-wrap gap-2 items-start"><div className="flex-1 min-w-[16rem]"><ServesPicker names={names} value={v} onChange={setV} max={max} exclude={l.country} testid={`directory-mine-serves-${l.listing_id}`} /></div>
+        <button type="button" onClick={save} className="border border-white/40 px-4 h-11 text-[11px] uppercase tracking-[0.2em]" data-testid={`directory-mine-serves-save-${l.listing_id}`}>Save</button></div>
+    </div>
+  );
+};
+
+const Mentions = ({ l }) => (
+  <div className="w-full mt-2" data-testid={`directory-mentions-${l.listing_id}`}>
+    <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Briefings that mentioned you · {l.mentions.length}</p>
+    {l.mentions.length ? l.mentions.map((e) => (
+      <div key={e.episode_id} className="flex flex-wrap items-center gap-3 py-1.5 border-t border-white/10" data-testid={`directory-mention-${e.episode_id}`}>
+        <a href={`/episode/${e.episode_id}`} className="text-xs underline flex-1 min-w-[12rem]">{e.briefing_date} · {e.title}</a>
+        <audio controls preload="none" src={`${API}/media/episodes/${e.episode_id}.mp3`} className="h-8" data-testid={`directory-mention-play-${e.episode_id}`} />
+      </div>
+    )) : <p className="text-xs text-zinc-500">Your sponsor mention airs in the 8:30am Market Open Briefing on weekdays; episodes appear here once they air.</p>}
+  </div>
+);
+
 export const MyListings = () => {
   const [items, setItems] = useState([]);
-  useEffect(() => { call('/directory/mine').then((d) => setItems(d.items)).catch(() => {}); }, []);
+  const [max, setMax] = useState(15);
+  const names = useCountryNames();
+  const load = useCallback(() => call('/directory/mine').then((d) => { setItems(d.items); setMax(d.max_serves); }).catch(() => {}), []);
+  useEffect(() => { load(); }, [load]);
   const renew = (id) => call(`/directory/renew/${id}`, 'POST').then((d) => { window.location.href = d.checkout_url; }).catch((e) => toast.error(e.message));
   if (!items.length) return null;
   return (
@@ -90,6 +125,8 @@ export const MyListings = () => {
         <div key={l.listing_id} className="border border-white/15 p-4 flex flex-wrap gap-3 items-center justify-between text-sm" data-testid={`directory-mine-${l.listing_id}`}>
           <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{l.status === 'rejected' && !l.refunded ? 'Not approved' : STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}
             {['live', 'expired'].includes(l.status) && <span className="block font-mono text-xs text-zinc-500 mt-1" data-testid={`directory-stats-${l.listing_id}`}>{l.stats?.view || 0} views · {l.stats?.website || 0} website clicks · {l.stats?.email || 0} email clicks · {l.stats?.phone || 0} calls</span>}</span>
+          {l.plan === 'premier' && ['live', 'expired'].includes(l.status) && <Mentions l={l} />}
+          {['live', 'expired', 'pending_review'].includes(l.status) && <MineCountries l={l} names={names} max={max} reload={load} />}
           {['live', 'expired'].includes(l.status) && <button type="button" onClick={() => renew(l.listing_id)} className="border border-white px-4 h-9 text-[11px] uppercase tracking-[0.2em]" data-testid={`directory-renew-${l.listing_id}`}>Renew 30 days</button>}
         </div>))}
       </div>

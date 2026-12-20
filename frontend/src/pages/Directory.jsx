@@ -48,7 +48,7 @@ export default function Directory() {
       {user && <MyListings />}
       <section id="advertise" className="mt-20 max-w-5xl scroll-mt-24" data-testid="directory-advertise">
         <h2 className="text-[11px] uppercase tracking-[0.35em] text-zinc-400">Advertise your services</h2>
-        {d && <AdvertiseForm plans={d.plans} categories={d.categories} plan={plan} setPlan={setPlan} user={user} login={login} />}
+        {d && <AdvertiseForm plans={d.plans} categories={d.categories} plan={plan} setPlan={setPlan} user={user} login={login} other={d.other_country} max={d.max_serves} />}
       </section>
       {user?.is_admin && <DirectoryAdmin reload={load} />}
     </Shell>

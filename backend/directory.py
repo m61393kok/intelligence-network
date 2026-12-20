@@ -24,11 +24,28 @@ PLANS = {
     "premier": {"name": "Site banner", "amount": 99900, "rank": 3, "perks": ["Everything in Featured listing", "Banner at the top of the directory", "Sponsor mention by Alex & Sophie in the morning briefing"]},
 }
 TERM_DAYS = 30
-PRIVATE = {"_id": 0, "user_id": 0, "owner_email": 0, "review_note": 0, "stats": 0, "reads": 0, "last_read_at": 0, "reminded_for": 0}
+PRIVATE = {"_id": 0, "user_id": 0, "owner_email": 0, "review_note": 0, "stats": 0, "monthly": 0, "report_sent_for": 0, "reads": 0, "last_read_at": 0, "reminded_for": 0}
 
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+MAX_SERVES = 15
+OTHER_COUNTRY = "Other (outside Global Markets)"
+
+
+async def _canon(home: str, serves: list) -> tuple:
+    roster = {d["name"].lower(): d["name"] for d in await db.gm_countries.find({}, {"_id": 0, "name": 1}).to_list(400)}
+    def one(v, allow_other=False):
+        if allow_other and v == OTHER_COUNTRY:
+            return v
+        name = roster.get((v or "").strip().lower())
+        if not name:
+            raise HTTPException(422, f"Pick a country from the list: {(v or '')[:40]}")
+        return name
+    h_ = one(home, True)
+    return h_, [c for c in dict.fromkeys(one(c) for c in serves) if c != h_]
 
 
 class Listing(BaseModel):
@@ -42,13 +59,15 @@ class Listing(BaseModel):
     phone: str = Field("", max_length=40)
     city: str = Field("", max_length=60)
     country: str = Field(..., min_length=2, max_length=60)
+    serves: list[str] = Field(default_factory=list, max_length=MAX_SERVES)
 
 
 @api_router.get("/directory")
 async def directory(category: Optional[str] = None, q: Optional[str] = None, country: Optional[str] = None):
     query = {"status": "live", "live_until": {"$gt": _now().isoformat()}}
     if country:
-        query["country"] = {"$regex": f"^\\s*{re.escape(country.strip()[:60])}\\s*$", "$options": "i"}
+        rx = {"$regex": f"^\\s*{re.escape(country.strip()[:60])}\\s*$", "$options": "i"}
+        query["$or"] = [{"country": rx}, {"serves": rx}]
     if category in CATEGORIES:
         query["category"] = category
     items = await db.directory_listings.find(query, PRIVATE).to_list(500)
@@ -56,7 +75,7 @@ async def directory(category: Optional[str] = None, q: Optional[str] = None, cou
         ql = q.lower().strip()
         items = [i for i in items if any(ql in (i.get(k) or "").lower() for k in ("name", "tagline", "description", "city", "country", "category"))]
     items.sort(key=lambda i: (-PLANS[i["plan"]]["rank"], i.get("approved_at") or ""))
-    return {"items": items, "banners": [i for i in items if i["plan"] == "premier"], "categories": CATEGORIES,
+    return {"items": items, "banners": [i for i in items if i["plan"] == "premier"], "categories": CATEGORIES, "other_country": OTHER_COUNTRY, "max_serves": MAX_SERVES,
             "plans": [{"plan_id": k, "name": v["name"], "price_usd": v["amount"] / 100, "perks": v["perks"], "term_days": TERM_DAYS} for k, v in PLANS.items()]}
 
 
@@ -76,7 +95,8 @@ async def _session(request: Request, user: User, listing_id: str, plan: str, pur
 @api_router.post("/directory/checkout")
 async def directory_checkout(req: Listing, request: Request, user: User = Depends(require_auth)):
     lid = f"pl_{uuid.uuid4().hex[:10]}"
-    await db.directory_listings.insert_one({"listing_id": lid, **req.model_dump(), "user_id": user.user_id, "owner_email": user.email,
+    country, serves = await _canon(req.country, req.serves)
+    await db.directory_listings.insert_one({"listing_id": lid, **req.model_dump(), "country": country, "serves": serves, "user_id": user.user_id, "owner_email": user.email,
                                             "status": "pending_payment", "created_at": _now().isoformat()})
     return await _session(request, user, lid, req.plan, "new")
 
@@ -125,7 +145,27 @@ async def _expire():
 @api_router.get("/directory/mine")
 async def my_listings(user: User = Depends(require_auth)):
     await _expire()
-    return {"items": await db.directory_listings.find({"user_id": user.user_id, "status": {"$ne": "pending_payment"}}, {"_id": 0, "user_id": 0}).sort("created_at", -1).to_list(50)}
+    items = await db.directory_listings.find({"user_id": user.user_id, "status": {"$ne": "pending_payment"}}, {"_id": 0, "user_id": 0}).sort("created_at", -1).to_list(50)
+    ids = [i["listing_id"] for i in items if i["plan"] == "premier"]
+    eps = await db.episodes.find({"sponsor_id": {"$in": ids}, "in_feed": True, "audio_status": "ready"},
+                                 {"_id": 0, "episode_id": 1, "title": 1, "briefing_date": 1, "sponsor_id": 1}).sort("created_at", -1).to_list(200) if ids else []
+    for i in items:
+        i["mentions"] = [e for e in eps if e["sponsor_id"] == i["listing_id"]]
+    return {"items": items, "other_country": OTHER_COUNTRY, "max_serves": MAX_SERVES}
+
+
+class Serves(BaseModel):
+    serves: list[str] = Field(default_factory=list, max_length=MAX_SERVES)
+
+
+@api_router.put("/directory/mine/{listing_id}/countries")
+async def set_serves(listing_id: str, req: Serves, user: User = Depends(require_auth)):
+    rec = await db.directory_listings.find_one({"listing_id": listing_id, "user_id": user.user_id, "status": {"$ne": "pending_payment"}})
+    if not rec:
+        raise HTTPException(404, "Ad not found")
+    _, serves = await _canon(rec["country"], req.serves)
+    await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {"serves": serves}})
+    return {"serves": serves}
 
 
 @api_router.get("/directory/admin")
@@ -177,9 +217,11 @@ async def next_sponsor() -> Optional[dict]:
     await _expire()
     s = await db.directory_listings.find_one({"status": "live", "plan": "premier"}, {"_id": 0, "listing_id": 1, "name": 1, "tagline": 1, "category": 1},
                                             sort=[("last_read_at", 1)])
-    if s:
-        await db.directory_listings.update_one({"listing_id": s["listing_id"]}, {"$set": {"last_read_at": _now().isoformat()}, "$inc": {"reads": 1}})
     return s
+
+
+async def mark_sponsor_read(listing_id: str):
+    await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {"last_read_at": _now().isoformat()}, "$inc": {"reads": 1}})
 
 
 async def _notify(rec: dict, subject: str, title: str, body: str):
@@ -233,5 +275,36 @@ async def track(req: Track, request: Request):
             await db.directory_seen.insert_one({"_id": key, "at": _now()})
         except Exception:
             continue
-        await db.directory_listings.update_one({"listing_id": lid, "status": "live"}, {"$inc": {f"stats.{req.event}": 1}})
+        await db.directory_listings.update_one({"listing_id": lid, "status": "live"}, {"$inc": {f"stats.{req.event}": 1, f"monthly.{_now():%Y-%m}.{req.event}": 1}})
     return {"ok": True}
+
+
+async def send_monthly_reports() -> int:
+    await _expire()
+    now = _now()
+    month = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    label = datetime.strptime(month, "%Y-%m").strftime("%B %Y")
+    sent = 0
+    async for rec in db.directory_listings.find({"status": {"$in": ["live", "expired"]}, "report_sent_for": {"$ne": month}}, {"_id": 0}):
+        m = (rec.get("monthly") or {}).get(month) or {}
+        if not m and rec["status"] == "expired":
+            continue
+        rows = "".join(f'<tr><td style="padding:4px 16px 4px 0;color:#888">{k}</td><td style="color:#fff;font-weight:bold">{m.get(e, 0):,}</td></tr>'
+                       for k, e in (("Views", "view"), ("Website clicks", "website"), ("Email clicks", "email"), ("Calls", "phone")))
+        reads = f"<br>Sponsor mentions in the morning briefing: <b>{await db.episodes.count_documents({'sponsor_id': rec['listing_id'], 'in_feed': True, 'briefing_date': {'$regex': f'^{month}'}})}</b>" if rec["plan"] == "premier" else ""
+        end = datetime.fromisoformat(rec["live_until"]).astimezone(NY) if rec.get("live_until") else None
+        tail = (f"Your ad runs until <b>{end:%B %d, %Y}</b>." if rec["status"] == "live" else "Your ad has ended — renew under 'Your ads' to get back in front of our audience.")
+        if await _notify(rec, f"{rec['name']}: your {label} ad report", f"Your {label} ad report",
+                         f"How <b>{h(rec['name'])}</b> performed in the Professional Services directory last month:"
+                         f'<table role="presentation" style="margin:12px 0">{rows}</table>{reads}<br><br>{tail}'):
+            await db.directory_listings.update_one({"listing_id": rec["listing_id"]}, {"$set": {"report_sent_for": month}})
+            sent += 1
+    return sent
+
+
+@api_router.post("/cron/directory-monthly")
+async def cron_directory_monthly(request: Request):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    asyncio.create_task(send_monthly_reports())
+    return {"accepted": True}
