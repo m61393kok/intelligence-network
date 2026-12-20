@@ -908,6 +908,9 @@ async def stripe_webhook(request: Request):
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "agency_package":
         await services.confirm_agency_order(obj["id"])
         return {"status": "ok"}
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "dir_listing":
+        await directory.confirm_payment(obj["id"])
+        return {"status": "ok"}
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "crypto_promo":
         await crypto.activate_promo(obj["id"])
         return {"status": "ok"}
@@ -1346,6 +1349,12 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
             starred = []
         starred_line = "; ".join(f"{m['name']} {m['currency']} {m['change_pct']:+.2f}% vs USD (ECB reference {m['as_of']}, "
                                  f"{'strengthened' if m['change_pct'] > 0 else 'weakened'})" for m in starred)
+        sponsor = None
+        if slot == "briefing-0830":
+            try:
+                sponsor = await directory.next_sponsor()
+            except Exception as e:
+                logger.warning(f"Sponsor lookup failed: {e}")
         context = (f"Date: {ny_now:%A, %B %d, %Y}, {ny_now:%I:%M %p} New York time.\n"
                    f"Index ETFs at last close: {'; '.join(fmt(q) for q in idx)}\n"
                    f"Biggest movers last session: {'; '.join(fmt(q) for q in priced[:4])} | laggards: {'; '.join(fmt(q) for q in priced[-3:])}\n"
@@ -1362,6 +1371,9 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
                     + ("Include a short 'Global Markets watch' exchange where Alex and Sophie call out the sharp currency moves in the "
                        "countries members star most (say 'countries our members are watching'; never name members; ECB rates are reference, not live). "
                        if starred else "")
+                    + (f"Include one brief, clearly labelled sponsor mention (start with 'This briefing is supported by'): {sponsor['name']}, "
+                       f"{sponsor['category']} — \"{sponsor['tagline']}\". Say listeners can find them in the Professional Services directory "
+                       "on Wall Street Terminal. Keep it to two lines, no claims beyond that tagline. " if sponsor else "")
                     + 
                     'Return ONLY JSON: {"title": "punchy headline about the top story, max 10 words, no show name or date", '
                     '"summary": "one-sentence summary", "script": "..."}')
@@ -2128,6 +2140,7 @@ import crm  # noqa: E402,F401
 import business_guide  # noqa: E402,F401
 import crypto  # noqa: E402,F401
 import services  # noqa: E402,F401
+import directory  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

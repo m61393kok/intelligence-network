@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown, Menu, X, Radio, ListMusic, Crown, Send, Store, LineChart, Globe2, MapPin, ArrowLeftRight,
   Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search, Bitcoin, Bot,
+  Briefcase,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import { MenuSearch } from './nav/MenuSearch';
@@ -35,6 +36,7 @@ export const SERVICE_GROUPS = [
   { id: 'business', label: 'Services', items: [
     { path: '/services/ai-agency', label: 'AI Automation Agency', desc: 'Chatbots, workflows, documents, AI call centres', icon: Bot },
     { path: '/services/commodities', label: 'Commodity Brokerage', desc: 'Energy, metals & agriculture RFQ desk', icon: Globe2 },
+    { path: '/services/directory', label: 'Professional Services', desc: 'Directory of advisers · advertise here', icon: Briefcase },
   ] },
   { id: 'network', label: 'Network', items: [
     { path: '/showcase', label: 'Showcase', desc: 'Companies featured on air', icon: Store },
