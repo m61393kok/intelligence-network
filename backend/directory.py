@@ -34,8 +34,8 @@ def _now() -> datetime:
 MAX_SERVES = 30
 OTHER_COUNTRY = "Other (outside Global Markets)"
 REGION_PACKS = {
-    "East Africa": ["Kenya", "Uganda", "United Republic of Tanzania", "Rwanda", "Burundi", "South Sudan", "Democratic Republic of the Congo", "Ethiopia", "Somalia"],
-    "West Africa": ["Nigeria", "Ghana", "Côte d’Ivoire", "Senegal", "Benin", "Togo", "Burkina Faso", "Mali", "Niger", "Guinea", "Sierra Leone", "Liberia", "Gambia", "Guinea-Bissau", "Cabo Verde"],
+    "East Africa": ["Kenya", "Uganda", "United Republic of Tanzania", "Rwanda", "Burundi", "South Sudan", "Democratic Republic of the Congo", "Ethiopia", "Somalia", "Djibouti", "Eritrea", "Seychelles", "Comoros"],
+    "West Africa": ["Nigeria", "Ghana", "Côte d’Ivoire", "Senegal", "Benin", "Togo", "Burkina Faso", "Mali", "Niger", "Guinea", "Sierra Leone", "Liberia", "Gambia", "Guinea-Bissau", "Cabo Verde", "Mauritania"],
     "Southern Africa": ["South Africa", "Botswana", "Namibia", "Zambia", "Zimbabwe", "Mozambique", "Malawi", "Angola", "Lesotho", "Eswatini", "Madagascar", "Mauritius"],
     "Central Africa": ["Cameroon", "Central African Republic", "Chad", "Congo", "Gabon", "Equatorial Guinea", "Sao Tome and Principe"],
     "The Gulf (GCC)": ["Saudi Arabia", "United Arab Emirates", "Qatar", "Kuwait", "Bahrain", "Oman"],

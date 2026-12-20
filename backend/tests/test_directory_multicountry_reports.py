@@ -32,7 +32,7 @@ def _seed(status="live", days=30, country="Kenya", plan="featured", user_id="tes
            "tagline": "TEST counsel tagline", "description": "TEST description long enough for validation.",
            "website": "https://example.com", "email": "test_ads@example.com", "phone": "", "city": "Nairobi",
            "country": country, "serves": [], "user_id": user_id, "owner_email": f"test_{lid}@example.com",
-           "status": status, "created_at": now.isoformat(), "approved_at": now.isoformat(),
+           "status": status, "created_at": now.isoformat(), "approved_at": (now - timedelta(days=40)).isoformat(),
            "live_until": (now + timedelta(days=days)).isoformat(), "stats": {"view": 1}}
     doc.update(kw)
     mdb.directory_listings.insert_one(doc)
@@ -100,12 +100,12 @@ class TestCheckout:
         r, _ = _checkout("Kenya", [OTHER])
         assert r.status_code == 422
 
-    def test_serves_max_15(self):
-        names = [d["name"] for d in mdb.gm_countries.find({"name": {"$ne": "Kenya"}}, {"name": 1}).limit(16)]
+    def test_serves_max_30(self):
+        names = [d["name"] for d in mdb.gm_countries.find({"name": {"$ne": "Kenya"}}, {"name": 1}).limit(31)]
         r, _ = _checkout("Kenya", names)
         assert r.status_code == 422
-        r, rec = _checkout("Kenya", names[:15])
-        assert r.status_code == 200 and len(rec["serves"]) == 15
+        r, rec = _checkout("Kenya", names[:30])
+        assert r.status_code == 200 and len(rec["serves"]) == 30
 
     def test_requires_auth(self):
         r = requests.post(f"{API}/directory/checkout", json={**BODY, "country": "Kenya"})
@@ -123,7 +123,7 @@ class TestPublicCountry:
         ids = {i["listing_id"] for i in d["items"]}
         assert home in ids and srv in ids
         assert other not in ids and pend not in ids
-        assert d["other_country"] == OTHER and d["max_serves"] == 15
+        assert d["other_country"] == OTHER and d["max_serves"] == 30
         for i in d["items"]:
             for k in ("monthly", "report_sent_for", "stats", "owner_email", "user_id", "_id"):
                 assert k not in i, k
@@ -143,7 +143,7 @@ class TestServesEdit:
     def test_invalid_and_too_many(self):
         lid = _seed(country="Kenya")
         assert requests.put(f"{API}/directory/mine/{lid}/countries", headers=PAY, json={"serves": ["Narnia"]}).status_code == 422
-        names = [d["name"] for d in mdb.gm_countries.find({}, {"name": 1}).limit(16)]
+        names = [d["name"] for d in mdb.gm_countries.find({}, {"name": 1}).limit(32)]
         assert requests.put(f"{API}/directory/mine/{lid}/countries", headers=PAY, json={"serves": names}).status_code == 422
 
     def test_non_owner_and_pending_payment_404(self):
@@ -165,7 +165,7 @@ class TestMentions:
         _episode(prem, audio="processing")
         _episode(feat)
         d = requests.get(f"{API}/directory/mine", headers=PAY).json()
-        assert d["other_country"] == OTHER and d["max_serves"] == 15
+        assert d["other_country"] == OTHER and d["max_serves"] == 30
         items = {i["listing_id"]: i for i in d["items"]}
         assert [e["episode_id"] for e in items[prem]["mentions"]] == [good]
         m = items[prem]["mentions"][0]

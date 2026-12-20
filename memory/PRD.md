@@ -378,3 +378,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Monthly report cron directory-monthly (1st, 09:00 NY) using monthly.<YYYY-MM> counters
 - Episodes store sponsor_id when script contains the sponsor read; /directory/mine returns mentions with audio
 - Tested iteration_23 (17/17 new + 35 regression). Not yet redeployed.
+
+## 2026-12-20 Region packs, quote requests, Most contacted
+- GET /api/directory/regions; serves max 30
+- POST /api/directory/{id}/enquiry -> db.directory_leads + email to firm (reply_to enquirer)
+- most_contacted = top 3 by last month clicks+leads
+- Tested iteration_24
