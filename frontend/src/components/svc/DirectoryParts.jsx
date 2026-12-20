@@ -4,8 +4,10 @@ import { Globe, Mail, Phone, MapPin, Loader2 } from 'lucide-react';
 import { call } from '../gm/common';
 import { Field, inp } from './Shell';
 
+export const track = (event, ids) => { if (ids.length) call('/directory/track', 'POST', { event, listing_ids: ids }).catch(() => {}); };
+
 export const Banner = ({ b }) => (
-  <a href={b.website || `mailto:${b.email}`} target="_blank" rel="noopener noreferrer sponsored" className="block border border-white p-6 hover:bg-white hover:text-black transition-colors" data-testid={`directory-banner-${b.listing_id}`}>
+  <a href={b.website || `mailto:${b.email}`} onClick={() => track(b.website ? 'website' : 'email', [b.listing_id])} target="_blank" rel="noopener noreferrer sponsored" className="block border border-white p-6 hover:bg-white hover:text-black transition-colors" data-testid={`directory-banner-${b.listing_id}`}>
     <p className="text-[10px] uppercase tracking-[0.35em] opacity-60">Sponsor · {b.category}</p>
     <p className="text-2xl font-bold mt-2">{b.name}</p>
     <p className="text-sm mt-1 opacity-80">{b.tagline}</p>
@@ -23,9 +25,9 @@ export const Card = ({ l }) => (
     <p className="text-sm text-zinc-500 mt-3 whitespace-pre-wrap line-clamp-4">{l.description}</p>
     <div className="flex flex-wrap gap-x-4 gap-y-1 mt-4 text-xs text-zinc-300">
       <span className="flex items-center gap-1"><MapPin size={12} />{[l.city, l.country].filter(Boolean).join(', ')}</span>
-      {l.website && <a href={l.website} target="_blank" rel="noopener noreferrer sponsored" className="flex items-center gap-1 underline" data-testid={`directory-website-${l.listing_id}`}><Globe size={12} />Website</a>}
-      <a href={`mailto:${l.email}`} className="flex items-center gap-1 underline" data-testid={`directory-email-${l.listing_id}`}><Mail size={12} />{l.email}</a>
-      {l.phone && <a href={`tel:${l.phone}`} className="flex items-center gap-1"><Phone size={12} />{l.phone}</a>}
+      {l.website && <a href={l.website} target="_blank" rel="noopener noreferrer sponsored" onClick={() => track('website', [l.listing_id])} className="flex items-center gap-1 underline" data-testid={`directory-website-${l.listing_id}`}><Globe size={12} />Website</a>}
+      <a href={`mailto:${l.email}`} onClick={() => track('email', [l.listing_id])} className="flex items-center gap-1 underline" data-testid={`directory-email-${l.listing_id}`}><Mail size={12} />{l.email}</a>
+      {l.phone && <a href={`tel:${l.phone}`} onClick={() => track('phone', [l.listing_id])} className="flex items-center gap-1"><Phone size={12} />{l.phone}</a>}
     </div>
   </article>
 );
@@ -84,7 +86,8 @@ export const MyListings = () => {
       <h2 className="text-[11px] uppercase tracking-[0.35em] text-zinc-400">Your ads</h2>
       <div className="mt-4 space-y-2">{items.map((l) => (
         <div key={l.listing_id} className="border border-white/15 p-4 flex flex-wrap gap-3 items-center justify-between text-sm" data-testid={`directory-mine-${l.listing_id}`}>
-          <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{l.status === 'rejected' && !l.refunded ? 'Not approved' : STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}</span>
+          <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{l.status === 'rejected' && !l.refunded ? 'Not approved' : STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}
+            {['live', 'expired'].includes(l.status) && <span className="block font-mono text-xs text-zinc-500 mt-1" data-testid={`directory-stats-${l.listing_id}`}>{l.stats?.view || 0} views · {l.stats?.website || 0} website clicks · {l.stats?.email || 0} email clicks · {l.stats?.phone || 0} calls</span>}</span>
           {['live', 'expired'].includes(l.status) && <button type="button" onClick={() => renew(l.listing_id)} className="border border-white px-4 h-9 text-[11px] uppercase tracking-[0.2em]" data-testid={`directory-renew-${l.listing_id}`}>Renew 30 days</button>}
         </div>))}
       </div>

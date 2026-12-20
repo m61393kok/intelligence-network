@@ -5,7 +5,7 @@ import { Search } from 'lucide-react';
 import { useAuth } from '../App';
 import { call } from '../components/gm/common';
 import { Shell, inp } from '../components/svc/Shell';
-import { Banner, Card, AdvertiseForm, MyListings, DirectoryAdmin } from '../components/svc/DirectoryParts';
+import { Banner, Card, AdvertiseForm, MyListings, DirectoryAdmin, track } from '../components/svc/DirectoryParts';
 
 export default function Directory() {
   const { user, login } = useAuth();
@@ -16,6 +16,7 @@ export default function Directory() {
   const [params, setParams] = useSearchParams();
   const load = useCallback(() => call(`/directory?${new URLSearchParams({ ...(cat && { category: cat }), ...(q && { q }) })}`).then(setD).catch(() => {}), [cat, q]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { if (d) track('view', d.items.map((l) => l.listing_id)); }, [d]);
   useEffect(() => {
     const sid = params.get('listing_session');
     if (!sid) return;

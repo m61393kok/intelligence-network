@@ -1,4 +1,7 @@
 import asyncio
+import hashlib
+import re
+from html import escape as h
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -8,7 +11,8 @@ import stripe
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from server import api_router, db, User, require_auth, require_admin, public_base
+import mailer
+from server import api_router, db, User, require_auth, require_admin, public_base, _email_shell, _check_cron, NY
 from services import _alert_owner, EMAIL_RE
 
 logger = logging.getLogger(__name__)
@@ -20,7 +24,7 @@ PLANS = {
     "premier": {"name": "Site banner", "amount": 99900, "rank": 3, "perks": ["Everything in Featured listing", "Banner at the top of the directory", "Sponsor mention by Alex & Sophie in the morning briefing"]},
 }
 TERM_DAYS = 30
-PRIVATE = {"_id": 0, "user_id": 0, "owner_email": 0, "review_note": 0}
+PRIVATE = {"_id": 0, "user_id": 0, "owner_email": 0, "review_note": 0, "stats": 0, "reads": 0, "last_read_at": 0, "reminded_for": 0}
 
 
 def _now() -> datetime:
@@ -41,8 +45,10 @@ class Listing(BaseModel):
 
 
 @api_router.get("/directory")
-async def directory(category: Optional[str] = None, q: Optional[str] = None):
+async def directory(category: Optional[str] = None, q: Optional[str] = None, country: Optional[str] = None):
     query = {"status": "live", "live_until": {"$gt": _now().isoformat()}}
+    if country:
+        query["country"] = {"$regex": f"^\\s*{re.escape(country.strip()[:60])}\\s*$", "$options": "i"}
     if category in CATEGORIES:
         query["category"] = category
     items = await db.directory_listings.find(query, PRIVATE).to_list(500)
@@ -142,8 +148,12 @@ async def review_listing(listing_id: str, req: Review, user: User = Depends(requ
         raise HTTPException(404, "No listing waiting for review")
     if req.decision == "approve":
         now = _now()
+        until = now + timedelta(days=TERM_DAYS)
         await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {
-            "status": "live", "approved_at": now.isoformat(), "live_until": (now + timedelta(days=TERM_DAYS)).isoformat(), "reviewed_by": user.email}})
+            "status": "live", "approved_at": now.isoformat(), "live_until": until.isoformat(), "reviewed_by": user.email}})
+        await _notify(rec, f"Your ad for {rec['name']} is live", "Approved — your ad is live",
+                      f"<b>{h(rec['name'])}</b> is now listed in the Professional Services directory ({h(PLANS[rec['plan']]['name'])}) until "
+                      f"<b>{until.astimezone(NY):%B %d, %Y}</b>. You can track views and clicks under 'Your ads'.")
         return {"ok": True, "status": "live"}
     pay = await db.directory_payments.find_one({"session_id": rec.get("paid_session"), "status": "paid"}) if rec.get("paid_session") else None
     if pay:
@@ -156,6 +166,10 @@ async def review_listing(listing_id: str, req: Review, user: User = Depends(requ
             raise HTTPException(502, e.user_message or "Stripe is unavailable — nothing was changed, try again")
         await db.directory_payments.update_one({"session_id": pay["session_id"]}, {"$set": {"status": "refunded", "refunded_at": _now().isoformat()}})
     await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {"status": "rejected", "review_note": req.note, "refunded": bool(pay), "reviewed_by": user.email}})
+    note = f"<br><br>Reviewer note: {h(req.note)}" if req.note else ""
+    refund = f" We refunded <b>${pay['amount']:,.2f}</b> to your original card (usually 5–10 business days)." if pay else ""
+    await _notify(rec, f"Your ad for {rec['name']} was not approved", "Your ad was not approved",
+                  f"We couldn't approve <b>{h(rec['name'])}</b> for the Professional Services directory.{refund}{note}<br><br>You're welcome to submit a revised ad.")
     return {"ok": True, "status": "rejected", "refunded": bool(pay)}
 
 
@@ -166,3 +180,58 @@ async def next_sponsor() -> Optional[dict]:
     if s:
         await db.directory_listings.update_one({"listing_id": s["listing_id"]}, {"$set": {"last_read_at": _now().isoformat()}, "$inc": {"reads": 1}})
     return s
+
+
+async def _notify(rec: dict, subject: str, title: str, body: str):
+    html = _email_shell("PROFESSIONAL SERVICES", title, f'<p style="color:#ccc">{body}</p>', "", "Open your ads", "advertise in the Professional Services directory",
+                        path="/services/directory")
+    try:
+        await mailer.send_email(to=rec["owner_email"], subject=subject[:150], html=html)
+        return True
+    except Exception as e:
+        logger.warning(f"Directory email not sent for {rec['listing_id']}: {e}")
+        return False
+
+
+async def send_expiry_reminders() -> int:
+    await _expire()
+    now = _now()
+    soon = (now + timedelta(days=3)).isoformat()
+    sent = 0
+    async for rec in db.directory_listings.find({"status": "live", "live_until": {"$lte": soon}}, {"_id": 0}):
+        if rec.get("reminded_for") == rec["live_until"]:
+            continue
+        end = datetime.fromisoformat(rec["live_until"]).astimezone(NY)
+        if await _notify(rec, f"Your ad for {rec['name']} ends {end:%b %d}", "Your ad is about to expire",
+                         f"<b>{h(rec['name'])}</b> leaves the Professional Services directory on <b>{end:%B %d, %Y}</b>. "
+                         f"Renew under 'Your ads' to add 30 more days ({h(PLANS[rec['plan']]['name'])}, ${PLANS[rec['plan']]['amount'] / 100:,.0f})."):
+            await db.directory_listings.update_one({"listing_id": rec["listing_id"]}, {"$set": {"reminded_for": rec["live_until"]}})
+            sent += 1
+    return sent
+
+
+@api_router.post("/cron/directory-reminders")
+async def cron_directory_reminders(request: Request):
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    _check_cron(request)
+    asyncio.create_task(send_expiry_reminders())
+    return {"accepted": True}
+
+
+class Track(BaseModel):
+    event: Literal["view", "website", "email", "phone"]
+    listing_ids: list[str] = Field(..., min_length=1, max_length=60)
+
+
+@api_router.post("/directory/track")
+async def track(req: Track, request: Request):
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[-1].strip()
+    day = _now().date().isoformat()
+    for lid in set(req.listing_ids if req.event == "view" else req.listing_ids[:1]):
+        key = hashlib.sha256(f"{ip}|{lid}|{req.event}|{day}".encode()).hexdigest()
+        try:
+            await db.directory_seen.insert_one({"_id": key, "at": _now()})
+        except Exception:
+            continue
+        await db.directory_listings.update_one({"listing_id": lid, "status": "live"}, {"$inc": {f"stats.{req.event}": 1}})
+    return {"ok": True}

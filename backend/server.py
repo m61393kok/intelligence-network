@@ -2206,6 +2206,7 @@ async def sync_stripe_plan_names():
 @app.on_event("startup")
 async def recover_interrupted_jobs():
     await db.automation_runs.create_index("key", unique=True)
+    await db.directory_seen.create_index("at", expireAfterSeconds=2 * 86400)
     await db.automation_runs.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Interrupted by a server restart"}})
     await db.episodes.update_many({"audio_status": "processing"},
                                   {"$set": {"audio_status": "failed", "audio_error": "Interrupted by a server restart — please re-record"}})

@@ -103,3 +103,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/crypto-champion"
     method: POST
     enabled: true
+  - name: directory-reminders
+    description: "Emails advertisers whose Professional Services ad expires within 3 days"
+    cron: "0 10 * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/directory-reminders"
+    method: POST
+    enabled: true

@@ -6,6 +6,7 @@ import { ArrowLeft, Loader2, ShieldAlert } from 'lucide-react';
 import { LineChart, Line, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { BusinessSection } from '../components/gm/Business';
+import { CountryProviders } from '../components/svc/CountryProviders';
 import { call, Status, Gap, Source, fmtNum } from '../components/gm/common';
 
 const Section = ({ title, id, children, gaps = [] }) => (
@@ -119,6 +120,7 @@ export default function CountryProfile() {
             <Fx s={d.sections.fx} />
             <Economics s={d.sections.economics} />
             <BusinessSection slug={d.country.slug} />
+            <CountryProviders country={d.country.name} />
             <News s={d.sections.news} />
           </>
         )}
