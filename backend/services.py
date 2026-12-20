@@ -11,7 +11,7 @@ from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 import mailer
-from server import api_router, db, User, require_auth, require_admin, get_current_user
+from server import api_router, db, User, require_auth, require_admin, get_current_user, public_base
 
 logger = logging.getLogger(__name__)
 EMAIL_RE = r"^[^@\s]+@[^@\s]+\.[^@\s]+$"
@@ -49,11 +49,18 @@ async def _alert_owner(subject: str, rows: dict):
 
 
 async def _throttle(request: Request, kind: str):
-    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[0].strip()
-    since = datetime.fromtimestamp(datetime.now(timezone.utc).timestamp() - 3600, timezone.utc).isoformat()
-    if await db.lead_throttle.count_documents({"ip": ip, "kind": kind, "at": {"$gte": since}}) >= 5:
+    # The ingress appends the real client address as the last hop; earlier entries are client-controlled.
+    ip = (request.headers.get("x-forwarded-for") or (request.client.host if request.client else "")).split(",")[-1].strip()
+    now = datetime.now(timezone.utc)
+    since = datetime.fromtimestamp(now.timestamp() - 3600, timezone.utc)
+    if await db.lead_throttle.count_documents({"ip": ip, "kind": kind, "at_dt": {"$gte": since}}) >= 5:
         raise HTTPException(429, "Too many requests — please try again in an hour")
-    await db.lead_throttle.insert_one({"ip": ip, "kind": kind, "at": _now()})
+    await db.lead_throttle.insert_one({"ip": ip, "kind": kind, "at_dt": now})
+
+
+@api_router.on_event("startup")
+async def lead_indexes():
+    await db.lead_throttle.create_index("at_dt", expireAfterSeconds=7200)
 
 
 # ---------------- AI Automation Agency ----------------
@@ -120,7 +127,8 @@ class PackageCheckout(BaseModel):
 
 
 @api_router.post("/agency/checkout")
-async def agency_checkout(req: PackageCheckout, user: User = Depends(require_auth)):
+async def agency_checkout(req: PackageCheckout, request: Request, user: User = Depends(require_auth)):
+    base = public_base(request)
     pkg = next((p for p in await _packages() if p["package_id"] == req.package_id), None)
     if not pkg:
         raise HTTPException(404, "Package not found")
@@ -131,7 +139,7 @@ async def agency_checkout(req: PackageCheckout, user: User = Depends(require_aut
     s = await asyncio.to_thread(lambda: stripe.checkout.Session.create(
         mode="payment", customer_email=user.email,
         line_items=[{"price_data": {"currency": "usd", "unit_amount": cents, "product_data": {"name": f"AI Automation Agency · {pkg['name']}"}}, "quantity": 1}],
-        success_url=f"{req.origin_url}/services/ai-agency?order_session={{CHECKOUT_SESSION_ID}}", cancel_url=f"{req.origin_url}/services/ai-agency",
+        success_url=f"{base}/services/ai-agency?order_session={{CHECKOUT_SESSION_ID}}", cancel_url=f"{base}/services/ai-agency",
         metadata={"kind": "agency_package", "order_id": order_id, "user_id": user.user_id}))
     await db.agency_orders.insert_one({"order_id": order_id, "session_id": s.id, "user_id": user.user_id, "email": user.email, "organisation": req.organisation,
                                        "package_id": pkg["package_id"], "package": pkg["name"], "amount": cents / 100, "status": "pending_payment", "created_at": _now()})

@@ -22,14 +22,14 @@ const Packages = ({ packages, user, login }) => {
   return (
     <section className="mt-16" data-testid="agency-packages">
       <h2 className="text-[11px] uppercase tracking-[0.35em] text-zinc-400">Fixed packages</h2>
-      <input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="Organisation name (for the invoice)" className={`${inp} max-w-md mt-4`} data-testid="agency-package-org" />
+      {packages.some((p) => p.price_usd) && <input value={org} onChange={(e) => setOrg(e.target.value)} placeholder="Organisation name (for the invoice)" className={`${inp} max-w-md mt-4`} data-testid="agency-package-org" />}
       <div className="grid md:grid-cols-3 gap-4 mt-4">
         {packages.map((p) => (
           <div key={p.package_id} className="border border-white/15 p-6 flex flex-col" data-testid={`agency-package-${p.package_id}`}>
             <h3 className="text-lg font-semibold">{p.name}</h3>
             <p className="text-sm text-zinc-400 mt-2 flex-1">{p.summary}</p>
             <p className="font-mono text-2xl mt-4" data-testid={`agency-package-price-${p.package_id}`}>{p.price_usd ? `$${p.price_usd.toLocaleString('en-US')}` : 'Pricing on request'}</p>
-            <button type="button" disabled={!p.price_usd || !!busy} onClick={() => buy(p)} data-testid={`agency-package-buy-${p.package_id}`}
+            <button type="button" disabled={!!busy} onClick={() => (p.price_usd ? buy(p) : document.querySelector('[data-testid="agency-enquiry"]')?.scrollIntoView({ behavior: 'smooth' }))} data-testid={`agency-package-buy-${p.package_id}`}
               className="mt-4 bg-white text-black h-11 text-[11px] uppercase tracking-[0.25em] font-semibold disabled:opacity-30 flex items-center justify-center gap-2">
               {busy === p.package_id && <Loader2 className="w-4 h-4 animate-spin" />}{p.price_usd ? 'Buy package' : 'Enquire below'}
             </button>

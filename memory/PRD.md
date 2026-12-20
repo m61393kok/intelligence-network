@@ -352,3 +352,7 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Weekly champion: cron crypto-champion Sun 23:50 UTC -> crypto_winners; /api/crypto/badges/me, /api/crypto/champions; badge on dashboard CoinStrip + leaderboard; crypto briefing shouts out champion within 7 days
 - KushKanda countdown on homepage (components/crypto/Widgets.jsx), admin sets launch date PUT /api/crypto/kushkanda/admin/launch-date (no date set yet -> "Launch date to be announced")
 - Dashboard CoinStrip (watched coins from crypto alerts) beside starred countries
+
+## 2026-12-20 Services: AI Automation Agency + Commodity Brokerage
+- backend/services.py: /api/agency (services, packages from app_settings agency_packages; default 3 packages with price null = "Pricing on request"), PUT /api/agency/admin/packages, POST /api/agency/enquiry (public, honeypot, 5/hour/IP throttle, emails owner), POST /api/agency/checkout (Stripe kind agency_package, only priced packages), status + webhook, GET /api/agency/admin; /api/commodities (Energy/Metals/Agriculture catalog, incoterms), POST /api/commodities/rfq (public), /rfq/mine, admin list + status
+- Frontend public pages /services/ai-agency (pages/AiAgency.jsx), /services/commodities (pages/Commodities.jsx), components/svc/Shell.jsx; Services dropdown in top nav

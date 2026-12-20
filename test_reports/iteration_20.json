@@ -1,0 +1,41 @@
+{
+  "summary": "Tested the AI Automation Agency and Commodity Brokerage features end to end, backend and UI. Backend: 20/20 pytest tests pass (tests/test_services_agency_commodities.py). UI: every requested flow works. The 'Services' dropdown (services-menu-business) on the home page lists both items, they open /services/ai-agency and /services/commodities with no login, and the mobile menu has both too. Agency page: 6 service tiles; 3 packages show 'Pricing on request' with a disabled button. A signed-out visitor sent the enquiry (government type, 2 service picks); a message under 20 characters is blocked, and the thank-you box appears. Admin: set Starter to 1500 and saved. The card then showed $1,500 with Buy enabled, while the other packages stayed on request. Changing an enquiry's status to 'matching' was still set after a reload. A signed-out Buy goes to Google login. A signed-in Buy with no organisation shows the 'Add your organisation name first' toast. With an organisation, Stripe TEST checkout opened for $1,500.00 and I paid with 4242. It returned to ?order_session=..., showed the success toast and removed the query from the URL. The order is 'paid' in the DB and the admin list shows 'PAID · AI Readiness Audit · TEST_UI Buyer Org · $1500'. Commodities: 3 groups. A signed-out RFQ showed rfq-sent with its id; a signed-in free user's RFQ appears in rfq-mine; the admin status change to 'quoted' was still set after a reload. API checks: invalid email, short message, honeypot, invalid commodity and quantity 0 return 422. The 6th enquiry from one IP returns 429. Non-admins get 403 and anonymous users 401 on all admin endpoints. Unpriced checkout returns 400, unknown package 404, and another user's order status 404. Package prices are reset to null and all test data is removed.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/agency/enquiry, POST /api/commodities/rfq (_throttle)", "issue": "The rate limit keys on the FIRST X-Forwarded-For entry, and the client can set that header. I confirmed it: a request with a made-up X-Forwarded-For was stored under that IP in lead_throttle. Any spammer can get past the 5-per-hour limit by changing the header on each request. Use the last proxy-added hop (or the entry the ingress appends, e.g. split(',')[-1]) instead, or add an email-based limit too."},
+      {"endpoint": "lead_throttle collection", "issue": "There is no TTL index, so the collection grows forever. Add a TTL index (store 'at' as a datetime) or clean it up regularly."},
+      {"endpoint": "POST /api/agency/checkout", "issue": "origin_url is not validated and goes straight into Stripe success_url/cancel_url, so an attacker can send the buyer back to their own domain after payment (open redirect). Use public_base(request) or check the URL against an allowlist."},
+      {"endpoint": "POST /api/agency/admin/enquiries/{id}", "issue": "Enquiries reuse the RFQ status list (new/matching/quoted/closed). 'matching' makes little sense for agency enquiries; consider new/contacted/proposal/won/lost."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AiAgency order_session effect", "issue": "The success toast shows twice on return from Stripe. Cause: React.StrictMode runs the effect twice in dev (production would show it once). Give the toast an id, e.g. toast.success(msg, {id: sid}), or use a ref guard.", "selector": "[data-sonner-toast]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Services Shell header (/services/*)", "issues": ["The header has no sign-in or 'Get started' button, so signed-out visitors on these pages have no visible way to log in. They only reach login by clicking Buy.", "On mobile (390px) the hamburger sits left of the right edge (justify-between with an empty trailing <span/>), so it is not right-aligned."]},
+      {"screen": "AI Agency packages", "issues": ["For unpriced packages the button reads 'Enquire below' but is disabled, so clicking it does nothing. Better to keep it enabled and scroll to #agency-enquiry.", "The 'Organisation name (for the invoice)' box sits above all the cards even when no package can be bought. Hide it when no package has a price."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_services_agency_commodities.py", "/app/test_reports/pytest/pytest_services.xml"],
+  "action_items": [
+    "Make _throttle resistant to X-Forwarded-For spoofing (use the trusted last hop) and add a TTL index on lead_throttle",
+    "Check or replace origin_url in /api/agency/checkout (use the server-side public base URL)",
+    "Stop the duplicate success toast (toast id = session id)",
+    "Optional UX: add a sign-in button to the Services Shell header; make 'Enquire below' scroll to the form; right-align the mobile menu toggle"
+  ],
+  "critical_code_review_comments": [
+    "services.py _throttle: x-forwarded-for[0] is set by the client, so the limit can be bypassed",
+    "services.py agency_checkout: origin_url is not checked (open redirect after payment)",
+    "confirm_agency_order uses an atomic find_one_and_update, so the owner alert is sent once. Good.",
+    "Admin component in AiAgency keeps its own pk state and does not re-sync after reload(). This is fine now but could go stale if packages change elsewhere."
+  ],
+  "updated_files": ["/app/backend/tests/test_services_agency_commodities.py"],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None kept. All test enquiries, RFQs, agency_orders and lead_throttle rows I created were deleted by id. Pre-existing rfq_fa558e1453 and its lead_throttle row (06:04:51) were left alone. Package prices are reset to null.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: cd /app/backend && REACT_APP_BACKEND_URL=<url> python -m pytest tests/test_services_agency_commodities.py -v -p no:xdist. Run it serially: teardown resets package prices. The tests use a made-up X-Forwarded-For per request to avoid the 429, which only works because of the spoofing issue. Once that is fixed, the throttle test and repeated runs need their own lead_throttle cleanup. Teardown deletes the created ids and throttle IPs through mongosh. Stripe checkout at 1920x1080 for this page: mouse.click(1062,301) selects Card; fill by placeholder across frames ('Card number','MM / YY','Security code','First and last name','ZIP'); mouse.click(1062,623) unchecks 'Save my information'; mouse.click(1229,921) clicks Pay."
+}
