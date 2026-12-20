@@ -366,3 +366,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - /services/directory; backend/directory.py; plans listing $199 / featured $499 / premier "Site banner" $999 per 30 days (one-time Stripe, kind dir_listing, renew extends)
 - Admin approves; reject auto-refunds. Premier = banner + sponsor mention in 8:30 briefing (next_sponsor rotation)
 - Tested iteration_21 (19/19 backend, frontend pass)
+
+## 2026-12-20 Directory upgrades
+- Country pages: CountryProviders (GET /api/directory?country=), country field suggests GM roster names
+- Stats: POST /api/directory/track (view/website/email/phone, deduped per IP/day via directory_seen TTL); shown in Your ads
+- Emails: approve/reject/expiry (cron directory-reminders 10:00 NY, 3 days before end, once per term)
+- Tested iteration_22 (16/16 backend)

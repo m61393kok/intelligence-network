@@ -17,6 +17,8 @@ export default function Directory() {
   const load = useCallback(() => call(`/directory?${new URLSearchParams({ ...(cat && { category: cat }), ...(q && { q }) })}`).then(setD).catch(() => {}), [cat, q]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
   useEffect(() => { if (d) track('view', d.items.map((l) => l.listing_id)); }, [d]);
+  const loaded = !!d;
+  useEffect(() => { if (loaded && window.location.hash) setTimeout(() => document.getElementById(window.location.hash.slice(1))?.scrollIntoView({ behavior: 'smooth' }), 50); }, [loaded]);
   useEffect(() => {
     const sid = params.get('listing_session');
     if (!sid) return;

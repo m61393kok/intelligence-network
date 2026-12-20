@@ -37,6 +37,8 @@ const BLANK = { name: '', category: '', tagline: '', description: '', website: '
 export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login }) => {
   const [f, setF] = useState({ ...BLANK, category: categories[0] });
   const [busy, setBusy] = useState(false);
+  const [names, setNames] = useState([]);
+  useEffect(() => { call('/gm/search-index').then((d) => setNames(d.countries.map((c) => c.name))).catch(() => {}); }, []);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
@@ -65,7 +67,7 @@ export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login })
       <Field label="Website (optional)"><input type="url" value={f.website} onChange={set('website')} placeholder="https://" className={inp} data-testid="directory-website" /></Field>
       <Field label="Phone (optional)"><input value={f.phone} onChange={set('phone')} className={inp} data-testid="directory-phone" /></Field>
       <Field label="City (optional)"><input value={f.city} onChange={set('city')} className={inp} data-testid="directory-city" /></Field>
-      <Field label="Country"><input required minLength={2} value={f.country} onChange={set('country')} className={inp} data-testid="directory-country" /></Field>
+      <Field label="Country"><input required minLength={2} list="directory-country-list" value={f.country} onChange={set('country')} placeholder="Pick from the list to appear on its country page" className={inp} data-testid="directory-country" /><datalist id="directory-country-list">{names.map((n) => <option key={n} value={n} />)}</datalist></Field>
       <p className="sm:col-span-2 text-xs text-zinc-500">Every ad is reviewed before it goes live. If we can't approve it, your payment is refunded in full.</p>
       <button type="submit" disabled={busy} className="bg-white text-black h-12 px-8 text-[11px] uppercase tracking-[0.3em] font-semibold sm:w-fit flex items-center gap-2" data-testid="directory-submit">
         {busy && <Loader2 className="w-4 h-4 animate-spin" />}{user ? 'Continue to payment' : 'Sign in to advertise'}

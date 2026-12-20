@@ -1,0 +1,38 @@
+{
+  "summary": "Tested three directory features: providers on country pages, ad click stats, and advertiser emails. Backend: 16/16 pytest tests passed. Covered: country filter (case-insensitive, tolerates whitespace, exact name only, live and unexpired ads only, safe against regex input, no private fields in the public response); tracking (all 4 events counted, deduped per IP+listing+event+day, view accepts several ids, clicks count only the first id, ads that are not live are not counted, input checks return 422); /directory/mine returns stats; admin approve/reject still work, and a missing owner_email or a failed email does not break the request; cron returns 401 without the secret or with a wrong one and {accepted:true} with it; reminders reach only ads ending within 3 days; reminded_for is set only when the send succeeds (pl_smoke send failed with undeliverable_recipient and reminded_for stayed unset). Frontend: /global-markets/kenya shows gm-providers 'Service providers in Kenya' with 2 cards. /global-markets/chad shows the gm-providers-empty text, and gm-providers-advertise goes to /services/directory#advertise. Clicking website, email and phone each sends a track call. 'Your ads' showed '1 views · 1 website clicks · 1 email clicks · 1 calls' after the clicks.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/directory/track", "issue": "A dedupe record goes into directory_seen before checking that the listing exists or is live, so any id string writes a record (the TTL clears them after 2 days). listing_ids items have no length limit."},
+      {"endpoint": "mailer / _notify", "issue": "The Emergent email provider blocks only some example.com addresses: smoke@example.com was rejected as undeliverable_recipient, but test_pl_TEST…@example.com addresses were accepted. So the approve, reject and reminder emails in tests really went out to example.com. Expected, but worth knowing."},
+      {"endpoint": "GET /api/directory?country=", "issue": "Matching is by exact name. Ads typed as 'USA', 'Ivory Coast' or 'DRC' will never show on the 'United States', 'Côte d'Ivoire' or 'Congo, Dem. Rep.' pages. Consider making the advertiser pick the country from the GM country list (or storing an ISO code)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Directory page #advertise anchor", "issue": "/services/directory#advertise (the gm-providers-advertise link and deep links) stays at the top of the page (scrollY=0). The section only renders after data loads, so the browser's hash scroll misses it. Fix: after data loads, scroll to the hash with document.getElementById(location.hash.slice(1))?.scrollIntoView().", "selector": "[data-testid=gm-providers-advertise]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Your ads stats", "issues": ["No singular forms: shows '1 views', '1 website clicks', '1 calls'"]},
+      {"screen": "Directory Card", "issue_note": "", "issues": ["The phone link has no data-testid (website and email have one)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_directory_country_stats_emails.py", "/app/test_reports/pytest/pytest_directory_it22.xml"],
+  "action_items": [
+    "Scroll to #advertise after the directory data loads (the link from country pages currently lands at the top)",
+    "Use singular forms in the stats line (1 view, 1 call)",
+    "Optional: limit country to the GM country list so ads match country pages; add data-testid to the phone link"
+  ],
+  "critical_code_review_comments": [
+    "The view track fires twice per page load (React StrictMode or a re-render). Server dedupe handles it, but it doubles requests.",
+    "send_expiry_reminders sends emails one by one (30s timeout each) inside an untracked asyncio.create_task. Fine at current volume.",
+    "The IP for dedupe is the last X-Forwarded-For hop. Correct behind the ingress, but users behind one NAT IP are counted once per day."
+  ],
+  "updated_files": ["/app/backend/tests/test_directory_country_stats_emails.py"],
+  "success_rate": {"backend": "100%", "frontend": "90% (hash scroll issue)"},
+  "seed_data_creation": "TEST listings (pl_TEST*) and pl_TESTui01 were inserted into Mongo and then deleted. pl_smoke was deleted as instructed. directory_listings is now empty.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use test_directory_country_stats_emails.py for regression. It seeds listings straight into Mongo, owned by test-pay-user, with example.com owner emails. The Kenya GM route is /global-markets/kenya (ProtectedRoute, so use cookie session_token=test_pay_token)."
+}
