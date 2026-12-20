@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown, Menu, X, Radio, ListMusic, Crown, Send, Store, LineChart, Globe2, MapPin, ArrowLeftRight,
-  Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search, Bitcoin,
+  Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search, Bitcoin, Bot,
 } from 'lucide-react';
 import { useAuth } from '../App';
 import { MenuSearch } from './nav/MenuSearch';
@@ -31,6 +31,10 @@ export const SERVICE_GROUPS = [
     { path: '/crypto#kushkanda', label: 'KushKanda', desc: 'Coming soon · join the waitlist', icon: Crown, member: true },
     { path: '/crypto#promote', label: 'Promote a Project', desc: 'Sponsored listings', icon: Send, member: true },
     { path: '/crypto#press', label: 'Press Releases', desc: 'AI-written, editor approved', icon: FileText, member: true },
+  ] },
+  { id: 'business', label: 'Services', items: [
+    { path: '/services/ai-agency', label: 'AI Automation Agency', desc: 'Chatbots, workflows, documents, AI call centres', icon: Bot },
+    { path: '/services/commodities', label: 'Commodity Brokerage', desc: 'Energy, metals & agriculture RFQ desk', icon: Globe2 },
   ] },
   { id: 'network', label: 'Network', items: [
     { path: '/showcase', label: 'Showcase', desc: 'Companies featured on air', icon: Store },
