@@ -372,3 +372,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Stats: POST /api/directory/track (view/website/email/phone, deduped per IP/day via directory_seen TTL); shown in Your ads
 - Emails: approve/reject/expiry (cron directory-reminders 10:00 NY, 3 days before end, once per term)
 - Tested iteration_22 (16/16 backend)
+
+## 2026-12-20 Directory: required country, multi-country, monthly report, sponsor proof
+- Home country must be GM roster name or "Other (outside Global Markets)"; serves[] up to 15 (PUT /api/directory/mine/{id}/countries)
+- Monthly report cron directory-monthly (1st, 09:00 NY) using monthly.<YYYY-MM> counters
+- Episodes store sponsor_id when script contains the sponsor read; /directory/mine returns mentions with audio
+- Tested iteration_23 (17/17 new + 35 regression). Not yet redeployed.

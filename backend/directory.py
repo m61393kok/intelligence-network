@@ -35,7 +35,7 @@ MAX_SERVES = 15
 OTHER_COUNTRY = "Other (outside Global Markets)"
 
 
-async def _canon(home: str, serves: list) -> tuple:
+async def _canon(home: str, serves: list, legacy_home: bool = False) -> tuple:
     roster = {d["name"].lower(): d["name"] for d in await db.gm_countries.find({}, {"_id": 0, "name": 1}).to_list(400)}
     def one(v, allow_other=False):
         if allow_other and v == OTHER_COUNTRY:
@@ -44,7 +44,7 @@ async def _canon(home: str, serves: list) -> tuple:
         if not name:
             raise HTTPException(422, f"Pick a country from the list: {(v or '')[:40]}")
         return name
-    h_ = one(home, True)
+    h_ = roster.get((home or "").strip().lower(), home) if legacy_home else one(home, True)
     return h_, [c for c in dict.fromkeys(one(c) for c in serves) if c != h_]
 
 
@@ -163,7 +163,7 @@ async def set_serves(listing_id: str, req: Serves, user: User = Depends(require_
     rec = await db.directory_listings.find_one({"listing_id": listing_id, "user_id": user.user_id, "status": {"$ne": "pending_payment"}})
     if not rec:
         raise HTTPException(404, "Ad not found")
-    _, serves = await _canon(rec["country"], req.serves)
+    _, serves = await _canon(rec["country"], req.serves, legacy_home=True)
     await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {"serves": serves}})
     return {"serves": serves}
 
@@ -287,6 +287,8 @@ async def send_monthly_reports() -> int:
     sent = 0
     async for rec in db.directory_listings.find({"status": {"$in": ["live", "expired"]}, "report_sent_for": {"$ne": month}}, {"_id": 0}):
         m = (rec.get("monthly") or {}).get(month) or {}
+        if rec.get("approved_at", "") >= now.replace(day=1, hour=0, minute=0, second=0, microsecond=0).isoformat():
+            continue
         if not m and rec["status"] == "expired":
             continue
         rows = "".join(f'<tr><td style="padding:4px 16px 4px 0;color:#888">{k}</td><td style="color:#fff;font-weight:bold">{m.get(e, 0):,}</td></tr>'

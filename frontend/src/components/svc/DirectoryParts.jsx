@@ -8,7 +8,7 @@ import { ServesPicker } from './CountryPicker';
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const useCountryNames = () => {
   const [names, setNames] = useState([]);
-  useEffect(() => { call('/gm/search-index').then((d) => setNames(d.countries.map((c) => c.name))).catch(() => {}); }, []);
+  useEffect(() => { call('/gm/search-index').then((d) => setNames(d.countries.map((c) => c.name).sort((a, b) => a.localeCompare(b)))).catch(() => {}); }, []);
   return names;
 };
 

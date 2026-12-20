@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="2" skipped="0" tests="17" time="5.767" timestamp="2026-12-20T07:28:41.037073+00:00" hostname="agent-env-24903193-0b3c-4ec4-8e04-6667d092ffe5"><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_lowercase_country_canonicalised_and_serves_cleaned" time="0.551" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_other_country_exact" time="0.480" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_other_country_lowercase_rejected" time="0.141" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_invalid_country" time="0.130" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_invalid_serves_entry" time="0.134" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_other_not_allowed_in_serves" time="0.787" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_serves_max_15" time="0.950" /><testcase classname="tests.test_directory_multicountry_reports.TestCheckout" name="test_requires_auth" time="0.143" /><testcase classname="tests.test_directory_multicountry_reports.TestPublicCountry" name="test_match_home_or_serves_and_no_private" time="0.127" /><testcase classname="tests.test_directory_multicountry_reports.TestServesEdit" name="test_owner_updates" time="0.153" /><testcase classname="tests.test_directory_multicountry_reports.TestServesEdit" name="test_invalid_and_too_many" time="0.268" /><testcase classname="tests.test_directory_multicountry_reports.TestServesEdit" name="test_non_owner_and_pending_payment_404" time="0.527" /><testcase classname="tests.test_directory_multicountry_reports.TestMentions" name="test_premier_mentions" time="0.131" /><testcase classname="tests.test_directory_multicountry_reports.TestTrackMonthly" name="test_monthly_increment" time="0.131" /><testcase classname="tests.test_directory_multicountry_reports.TestMonthlyReports" name="test_cron_auth" time="0.273" /><testcase classname="tests.test_directory_multicountry_reports.TestMonthlyReports" name="test_report_logic" time="0.584"><failure message="AssertionError: assert {'pl_TEST12ca...0ed8934', ...} == {'pl_TEST12ca...TEST78c8869d'}&#10;  &#10;  Extra items in the left set:&#10;  'pl_TESTdc8bc70e'&#10;  'pl_TESTd9b9ca34'&#10;  'pl_TESTe24c6709'&#10;  'pl_TESTd72dfb95'&#10;  'pl_TESTb0ed8934'...&#10;  &#10;  ...Full output truncated (20 lines hidden), use '-vv' to show">tests/test_directory_multicountry_reports.py:236: in test_report_logic
+    assert set(sent) &amp; set(CREATED) == {live, exp_stats, live_zero}
+E   AssertionError: assert {'pl_TEST12ca...0ed8934', ...} == {'pl_TEST12ca...TEST78c8869d'}
+E     
+E     Extra items in the left set:
+E     'pl_TESTdc8bc70e'
+E     'pl_TESTd9b9ca34'
+E     'pl_TESTe24c6709'
+E     'pl_TESTd72dfb95'
+E     'pl_TESTb0ed8934'...
+E     
+E     ...Full output truncated (20 lines hidden), use '-vv' to show</failure></testcase><testcase classname="tests.test_directory_multicountry_reports.TestMonthlyReports" name="test_failed_send_does_not_mark" time="0.003"><failure message="RuntimeError: Event loop is closed">tests/test_directory_multicountry_reports.py:249: in test_failed_send_does_not_mark
+    _run_reports("fail")
+tests/test_directory_multicountry_reports.py:219: in _run_reports
+    asyncio.run(go())
+/usr/local/lib/python3.11/asyncio/runners.py:190: in run
+    return runner.run(main)
+           ^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/asyncio/runners.py:118: in run
+    return self._loop.run_until_complete(task)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/asyncio/base_events.py:654: in run_until_complete
+    return future.result()
+           ^^^^^^^^^^^^^^^
+tests/test_directory_multicountry_reports.py:216: in go
+    return await directory.send_monthly_reports()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+directory.py:283: in send_monthly_reports
+    await _expire()
+directory.py:142: in _expire
+    await db.directory_listings.update_many({"status": "live", "live_until": {"$lte": _now().isoformat()}}, {"$set": {"status": "expired"}})
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/root/.venv/lib/python3.11/site-packages/motor/metaprogramming.py:74: in method
+    return framework.run_on_executor(
+/root/.venv/lib/python3.11/site-packages/motor/frameworks/asyncio/__init__.py:85: in run_on_executor
+    return loop.run_in_executor(_EXECUTOR, functools.partial(fn, *args, **kwargs))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+/usr/local/lib/python3.11/asyncio/base_events.py:817: in run_in_executor
+    self._check_closed()
+/usr/local/lib/python3.11/asyncio/base_events.py:520: in _check_closed
+    raise RuntimeError('Event loop is closed')
+E   RuntimeError: Event loop is closed</failure></testcase></testsuite></testsuites>

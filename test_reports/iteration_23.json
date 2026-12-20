@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the 4 directory features: required country, multi-country ads, owner countries editor, sponsor audio proof and monthly report emails. Backend: 17/17 new pytest tests passed (test_directory_multicountry_reports.py). The earlier directory suites also pass (35/35 in test_directory_country_stats_emails.py and test_directory_ads.py). Checkout: 'kenya' is saved as 'Kenya'. Serves are deduped, put in canonical form (UN names such as 'United Republic of Tanzania' and 'Côte d’Ivoire' work), and the home country is dropped from them. Exact 'Other (outside Global Markets)' is accepted. Its lowercase form, 'Atlantis', 'Narnia' in serves, and 'Other' in serves all return 422 'Pick a country from the list'. More than 15 serves returns 422; exactly 15 is accepted. Without auth the result is 401. GET /directory?country=uganda returns ads whose home country or serves match, and only live ones. other_country and max_serves are present, and monthly, report_sent_for and stats are not exposed. PUT /mine/{id}/countries: owner update works and is saved. Non-owner, admin and pending_payment get 404, no auth gets 401, invalid or too many countries get 422. /mine: a premier ad gets mentions only from episodes that are in the feed with audio ready (not from not-in-feed, processing, or another ad's episodes). A featured ad gets mentions []. Track increments monthly.<YYYY-MM>.<event>. send_monthly_reports() was run in-process with _notify patched so it only touches TEST listings. Live and expired-with-stats ads get the report; expired-with-no-stats and already-reported ads are skipped. The subject has the month label. The body shows the view and click counts and 'Sponsor mentions in the morning briefing: 1' for premier. report_sent_for is set, a second run sends nothing, and a failed send leaves report_sent_for unset. The cron returns 401 without the secret or with a wrong one. Code review of run_briefing: sponsor_id is set only when the script has 'supported by' and the sponsor name, and mark_sponsor_read runs only after the in_feed/published update. Correct. Frontend: all checks passed. Home country is a required select (190 roster names plus Other), and the browser blocks submit when it is empty. The serves picker adds chips (directory-serves-chip-<slug>), removing a chip works, the home country is excluded, and switching the home country removes a matching chip. Cards show 'Also serves: …'. A real submit with Other plus Kenya went to Stripe Checkout, and the database had the right country and serves. In 'Your ads', the countries editor adds countries and saves ('Countries updated' toast, still there after reload), and the public card updates. The premier mentions list shows the episode with an <audio> pointing at /api/media/episodes/<id>.mp3. A premier ad with no mentions shows the empty explanation, and a featured ad has no mentions block. /global-markets/uganda shows the Kenya-based ads that serve Uganda and not the Nigeria ad.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/directory/mine/{id}/countries", "issue": "It runs _canon(rec['country']) on the stored home country. Older listings created before country was required (free-text, e.g. 'USA' or 'Kenya Republic') get 422 'Pick a country from the list: USA'. Those owners can never edit their served countries. Fix: if the stored home country is not on the roster, map it to OTHER_COUNTRY or skip home validation."},
+      {"endpoint": "directory.send_monthly_reports", "issue": "1) It reports zero stats for 'last month' to live ads that were not live last month (e.g. approved just before the cron on the 1st). 2) Older listings that have lifetime stats but no monthly bucket get an all-zero report. 3) The month bucket uses UTC while labels and the cron use New York time. Consider skipping when approved_at is after the end of last month."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/services/directory form", "issues": ["The country options are in byte order, not locale order: 'Åland Islands' is at the very end. Sort with localeCompare.", "Mention rows show the raw ISO date (2026-11-20). A formatted date would read better."]},
+      {"screen": "Global Markets country page / cards", "issues": ["On /global-markets/uganda, a card for a Kenya firm says 'Also serves: Uganda, Rwanda', which repeats the page country. Consider a label like 'Based in Kenya · serves Uganda'.", "Premier ads show a 'Featured' badge on cards (existing behaviour, plan !== 'listing')."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_directory_multicountry_reports.py", "/app/test_reports/pytest/pytest_iter23.xml"],
+  "action_items": [
+    "Optional: let PUT /directory/mine/{id}/countries work for older listings whose home country is not on the roster",
+    "Optional: skip monthly reports for ads that were not live during the reported month",
+    "Optional: sort country options with localeCompare"
+  ],
+  "critical_code_review_comments": [
+    "run_briefing sponsor logic is correct: sponsor_id only when the mention is actually in the script, and mark_sponsor_read only after publish. If the LLM leaves the mention out, last_read_at is unchanged, so the same sponsor comes first next time (fair).",
+    "In the monthly report, the premier mentions count matches on briefing_date with a regex and in_feed only, not audio_status. That is fine because in_feed implies ready.",
+    "No _id leaks, and the private projection includes monthly and report_sent_for."
+  ],
+  "updated_files": ["/app/backend/tests/test_directory_multicountry_reports.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "TEST listings (pl_TEST*, pl_TESTui_*) and fake episodes (TEST_ep_*) were inserted directly into Mongo, owned by test-pay-user with @example.com emails. All of them were deleted, together with the pending_payment listings and payments created by checkout tests and the UI submit. Leftover count checked: 0.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Regression file: test_directory_multicountry_reports.py. Run with -p no:xdist. It imports backend directory/server in-process to call send_monthly_reports on a module-level event loop, with _notify patched so it never touches non-TEST listings. Do not call POST /api/cron/directory-monthly with the secret while real listings exist: it emails real advertisers. GM pages need the cookie session_token=test_pay_token.",
+  "rca of the issue": ""
+}
