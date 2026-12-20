@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the Professional Services directory (paid ads) end to end. Backend: 19/19 pytest pass, covering the public directory (plans 199/499/999 for 30 days, 7 categories, only live and unexpired listings, sorted premier>featured>listing, banners show premier only, no private fields leaked, category and q filters), checkout (auth, validation, pending_payment listing plus a Stripe sandbox URL), status (owner only, 404 otherwise), admin (401/403, revenue and pending counts, approve sets live with +30 days and makes it public, reject without a paid payment, reject with a paid but fake payment_intent returns 400 and stays pending_review), mine (pending_payment hidden, auto-expire) and renew (live/expired only, owner only). Frontend: hero, the Advertise CTA scroll, banners, Featured badges, category filter, search, empty state, plan selection, signed-out submit going to Emergent auth, signed-in checkout and renew redirects to checkout.stripe.com, the Your ads status labels, admin approve/reject with the list refreshing, the admin panel hidden for non-admins, and the Services > Professional Services nav link all work. Fixed one bug: the post-login redirect was lost on signed-out submit.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "confirm_payment (renew)", "issue": "If a renewal is paid when the listing is no longer live/expired (e.g. rejected in the meantime), the payment is marked paid but nothing is applied and nothing is refunded."},
+      {"endpoint": "POST /api/directory/admin/{id} reject", "issue": "Only stripe InvalidRequestError is caught. Other Stripe errors (auth, network) cause a 500. A listing in pending_review without paid_session would raise a KeyError."},
+      {"endpoint": "POST /api/directory/checkout", "issue": "The listing is inserted before the Stripe session is created, so a Stripe failure leaves orphan pending_payment listings and returns a 500."},
+      {"endpoint": "directory.next_sponsor", "issue": "Code review: rotation via last_read_at ascending (missing values sort first) is correct, but the read is counted before LLM generation, so a failed briefing still counts as a read. asyncio.create_task in confirm_payment keeps no reference."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "AdvertiseForm signed-out submit", "issue": "It set post_login_redirect and then called login() with no argument, and login() removes that key, so users landed on /dashboard instead of the directory. FIXED: now calls login('/services/directory').", "selector": "[data-testid=directory-submit]", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Admin reject", "issue": "The toast always says 'Rejected and refunded' and Your ads always shows 'Not approved · refunded', even when the API returns refunded:false (no paid payment).", "affected_selectors": ["[data-testid^=directory-reject-]", "[data-testid^=directory-mine-status-]"]}
+    ],
+    "design_issues": [
+      {"screen": "Directory", "issues": ["The admin panel shows no review-note input on reject (the API supports note). The Category select uses the native browser select rather than a shadcn Select (minor, but consistent with the other svc pages)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_directory_ads.py", "/app/backend/tests/ui_seed_directory.py", "/app/test_reports/pytest/directory_results.xml"],
+  "action_items": [
+    "Use r.refunded in the reject toast, and show 'Not approved' vs 'refunded' based on payment status",
+    "Catch generic stripe.error.StripeError in reject, renew and checkout; avoid orphan listings when Stripe session creation fails",
+    "Refund (or flag to admin) a paid renewal whose listing is no longer live/expired"
+  ],
+  "critical_code_review_comments": ["See backend minor issues. No ObjectId leaks; PRIVATE projection works; website pattern blocks javascript: URLs."],
+  "updated_files": ["/app/frontend/src/components/svc/DirectoryParts.jsx", "/app/backend/tests/test_directory_ads.py", "/app/backend/tests/ui_seed_directory.py"],
+  "success_rate": {"backend": "100%", "frontend": "100% (after 1 fix)"},
+  "seed_data_creation": "Temporary TEST_ listings and payments were inserted directly in Mongo and all were deleted afterwards (directory_listings and directory_payments are now empty, as they were before).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Simulate paid and approved states by inserting into test_database.directory_listings/directory_payments (see ui_seed_directory.py seed|clean). Rejecting with a fake payment_intent returns 400 by design (Stripe refund fails). Briefing generation was not run, so sponsor injection was code-reviewed only."
+}

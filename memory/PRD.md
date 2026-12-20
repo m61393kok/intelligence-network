@@ -361,3 +361,8 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Default agency package prices $2,500 / $7,500 / $15,000 (services.DEFAULT_PACKAGES; admin override in app_settings)
 - Case studies: GET /api/agency/case-studies, admin POST/DELETE (soft); section hidden until first real one
 - GET /api/commodities/prices: Yahoo Finance front-month futures GC, CL, BZ, HG, CC, KC (delayed, 120s cache) shown above RFQ form
+
+## 2026-12-20 Professional Services directory (paid ads)
+- /services/directory; backend/directory.py; plans listing $199 / featured $499 / premier "Site banner" $999 per 30 days (one-time Stripe, kind dir_listing, renew extends)
+- Admin approves; reject auto-refunds. Premier = banner + sponsor mention in 8:30 briefing (next_sponsor rotation)
+- Tested iteration_21 (19/19 backend, frontend pass)

@@ -38,7 +38,7 @@ export const AdvertiseForm = ({ plans, categories, plan, setPlan, user, login })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
-    if (!user) { sessionStorage.setItem('post_login_redirect', '/services/directory'); login(); return; }
+    if (!user) { login('/services/directory'); return; }
     setBusy(true);
     try { const d = await call('/directory/checkout', 'POST', { ...f, plan }); window.location.href = d.checkout_url; }
     catch (err) { toast.error(err.message); setBusy(false); }
@@ -84,7 +84,7 @@ export const MyListings = () => {
       <h2 className="text-[11px] uppercase tracking-[0.35em] text-zinc-400">Your ads</h2>
       <div className="mt-4 space-y-2">{items.map((l) => (
         <div key={l.listing_id} className="border border-white/15 p-4 flex flex-wrap gap-3 items-center justify-between text-sm" data-testid={`directory-mine-${l.listing_id}`}>
-          <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}</span>
+          <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{l.status === 'rejected' && !l.refunded ? 'Not approved' : STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}</span>
           {['live', 'expired'].includes(l.status) && <button type="button" onClick={() => renew(l.listing_id)} className="border border-white px-4 h-9 text-[11px] uppercase tracking-[0.2em]" data-testid={`directory-renew-${l.listing_id}`}>Renew 30 days</button>}
         </div>))}
       </div>
@@ -96,7 +96,7 @@ export const DirectoryAdmin = ({ reload }) => {
   const [d, setD] = useState(null);
   const load = useCallback(() => call('/directory/admin').then(setD).catch(() => {}), []);
   useEffect(() => { load(); }, [load]);
-  const review = (id, decision) => call(`/directory/admin/${id}`, 'POST', { decision }).then((r) => { toast.success(r.status === 'live' ? 'Approved — now live' : 'Rejected and refunded'); load(); reload(); }).catch((e) => toast.error(e.message));
+  const review = (id, decision) => call(`/directory/admin/${id}`, 'POST', { decision }).then((r) => { toast.success(r.status === 'live' ? 'Approved — now live' : r.refunded ? 'Rejected and refunded' : 'Rejected'); load(); reload(); }).catch((e) => toast.error(e.message));
   if (!d) return null;
   return (
     <section className="mt-16 border border-white/30 p-6" data-testid="directory-admin">

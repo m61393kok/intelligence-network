@@ -145,15 +145,17 @@ async def review_listing(listing_id: str, req: Review, user: User = Depends(requ
         await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {
             "status": "live", "approved_at": now.isoformat(), "live_until": (now + timedelta(days=TERM_DAYS)).isoformat(), "reviewed_by": user.email}})
         return {"ok": True, "status": "live"}
-    pay = await db.directory_payments.find_one({"session_id": rec["paid_session"], "status": "paid"})
+    pay = await db.directory_payments.find_one({"session_id": rec.get("paid_session"), "status": "paid"}) if rec.get("paid_session") else None
     if pay:
         try:
             await asyncio.to_thread(lambda: stripe.Refund.create(payment_intent=pay["payment_intent"], idempotency_key=f"dir-refund-{pay['session_id']}"))
         except stripe.error.InvalidRequestError as e:
             if "already been refunded" not in str(e).lower():
                 raise HTTPException(400, e.user_message or "Stripe could not refund this payment")
+        except stripe.error.StripeError as e:
+            raise HTTPException(502, e.user_message or "Stripe is unavailable — nothing was changed, try again")
         await db.directory_payments.update_one({"session_id": pay["session_id"]}, {"$set": {"status": "refunded", "refunded_at": _now().isoformat()}})
-    await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {"status": "rejected", "review_note": req.note, "reviewed_by": user.email}})
+    await db.directory_listings.update_one({"listing_id": listing_id}, {"$set": {"status": "rejected", "review_note": req.note, "refunded": bool(pay), "reviewed_by": user.email}})
     return {"ok": True, "status": "rejected", "refunded": bool(pay)}
 
 
