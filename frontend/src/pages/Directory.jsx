@@ -23,7 +23,7 @@ export default function Directory() {
     const sid = params.get('listing_session');
     if (!sid) return;
     call(`/directory/status/${sid}`).then((r) => {
-      toast.success(r.status === 'paid' ? (r.purpose === 'renew' ? 'Renewed — 30 more days added' : 'Payment received — your ad goes live once we approve it') : 'Payment processing', { id: sid });
+      toast.success(r.status === 'paid' ? (r.purpose === 'upgrade' ? 'Upgraded to Featured — 30 more days added' : r.purpose === 'renew' ? 'Renewed — 30 more days added' : 'Payment received — your ad goes live once we approve it') : 'Payment processing', { id: sid });
       setParams({}, { replace: true });
     }).catch(() => {});
   }, [params, setParams]);

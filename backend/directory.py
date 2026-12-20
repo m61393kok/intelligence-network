@@ -24,7 +24,7 @@ PLANS = {
     "premier": {"name": "Site banner", "amount": 99900, "rank": 3, "perks": ["Everything in Featured listing", "Banner at the top of the directory", "Sponsor mention by Alex & Sophie in the morning briefing"]},
 }
 TERM_DAYS = 30
-PRIVATE = {"_id": 0, "user_id": 0, "owner_email": 0, "review_note": 0, "stats": 0, "monthly": 0, "report_sent_for": 0, "reads": 0, "last_read_at": 0, "reminded_for": 0}
+PRIVATE = {"_id": 0, "user_id": 0, "owner_email": 0, "review_note": 0, "stats": 0, "monthly": 0, "report_sent_for": 0, "lead_email": 0, "reads": 0, "last_read_at": 0, "reminded_for": 0}
 
 
 def _now() -> datetime:
@@ -97,10 +97,9 @@ async def directory(category: Optional[str] = None, q: Optional[str] = None, cou
         query["$or"] = [{"country": rx}, {"serves": rx}]
     if category in CATEGORIES:
         query["category"] = category
-    items = await db.directory_listings.find(query, {k: v for k, v in PRIVATE.items() if k != "monthly"}).to_list(500)
+    items = await db.directory_listings.find(query, PRIVATE).to_list(500)
     top = _top_ids(await db.directory_listings.find({"status": "live", "live_until": {"$gt": _now().isoformat()}}, {"_id": 0, "listing_id": 1, "monthly": 1}).to_list(1000))
     for i in items:
-        i.pop("monthly", None)
         i["most_contacted"] = i["listing_id"] in top
     if q:
         ql = q.lower().strip()
@@ -140,6 +139,27 @@ async def directory_renew(listing_id: str, request: Request, user: User = Depend
     return await _session(request, user, listing_id, rec["plan"], "renew")
 
 
+@api_router.post("/directory/upgrade/{listing_id}")
+async def directory_upgrade(listing_id: str, request: Request, user: User = Depends(require_auth)):
+    rec = await db.directory_listings.find_one({"listing_id": listing_id, "user_id": user.user_id, "plan": "listing", "status": "live"})
+    if not rec:
+        raise HTTPException(404, "Only live Directory listings can be upgraded")
+    return await _session(request, user, listing_id, "featured", "upgrade")
+
+
+class LeadRouting(BaseModel):
+    lead_email: Optional[str] = Field(None, pattern=EMAIL_RE, max_length=120)
+
+
+@api_router.put("/directory/mine/{listing_id}/leads")
+async def set_lead_email(listing_id: str, req: LeadRouting, user: User = Depends(require_auth)):
+    res = await db.directory_listings.update_one({"listing_id": listing_id, "user_id": user.user_id, "status": {"$ne": "pending_payment"}},
+                                                 {"$set": {"lead_email": req.lead_email}})
+    if not res.matched_count:
+        raise HTTPException(404, "Ad not found")
+    return {"lead_email": req.lead_email}
+
+
 async def confirm_payment(session_id: str) -> Optional[dict]:
     s = await asyncio.to_thread(stripe.checkout.Session.retrieve, session_id)
     if s.payment_status != "paid":
@@ -148,16 +168,17 @@ async def confirm_payment(session_id: str) -> Optional[dict]:
                                                           {"$set": {"status": "paid", "paid_at": _now().isoformat(), "payment_intent": s.payment_intent}})
     if pay:
         lst = await db.directory_listings.find_one({"listing_id": pay["listing_id"]}, {"_id": 0})
-        if pay["purpose"] == "renew" and lst["status"] in ("live", "expired"):
+        if pay["purpose"] in ("renew", "upgrade") and lst["status"] in ("live", "expired"):
             start = max(_now(), datetime.fromisoformat(lst["live_until"]))
-            await db.directory_listings.update_one({"listing_id": lst["listing_id"]}, {"$set": {"status": "live", "live_until": (start + timedelta(days=TERM_DAYS)).isoformat()}})
+            await db.directory_listings.update_one({"listing_id": lst["listing_id"]}, {"$set": {
+                "status": "live", "plan": pay["plan"], "live_until": (start + timedelta(days=TERM_DAYS)).isoformat()}})
         else:
             await db.directory_listings.update_one({"listing_id": lst["listing_id"], "status": "pending_payment"},
                                                    {"$set": {"status": "pending_review", "paid_session": session_id}})
         asyncio.create_task(_alert_owner(f"Directory {pay['purpose']} paid — {lst['name']} ({PLANS[pay['plan']]['name']})",
                                          {"Listing": lst["name"], "Plan": PLANS[pay["plan"]]["name"], "Amount": f"${pay['amount']:,.2f}",
                                           "Category": lst["category"], "Email": lst["owner_email"],
-                                          "Next step": "Approve it in the admin panel on /services/directory" if pay["purpose"] == "new" else "Renewal applied automatically"}))
+                                          "Next step": "Approve it in the admin panel on /services/directory" if pay["purpose"] == "new" else f"{pay['purpose'].title()} applied automatically"}))
     return await db.directory_payments.find_one({"session_id": session_id}, {"_id": 0})
 
 
@@ -184,6 +205,9 @@ async def my_listings(user: User = Depends(require_auth)):
     for i in items:
         i["mentions"] = [e for e in eps if e["sponsor_id"] == i["listing_id"]]
         i["leads"] = [x for x in leads if x["listing_id"] == i["listing_id"]][:20]
+        st = i.get("stats") or {}
+        clicks = sum(st.get(k, 0) for k in ("website", "email", "phone", "lead"))
+        i["upgrade_hint"] = i["plan"] == "listing" and i["status"] == "live" and st.get("view", 0) >= 50 and clicks / st["view"] < 0.02
     return {"items": items, "other_country": OTHER_COUNTRY, "max_serves": MAX_SERVES}
 
 
@@ -318,9 +342,19 @@ async def send_lead(listing_id: str, req: Lead, request: Request):
                         '<p style="color:#888;font-size:12px">Reply to this email to answer them directly. Wall Street Terminal does not vet enquirers.</p>',
                         "", "Open your ads", "advertise in the Professional Services directory", path="/services/directory")
     try:
-        await mailer.send_email(to=rec["email"], subject=f"Quote request from {req.name}"[:150], html=html, reply_to=req.email)
+        await mailer.send_email(to=rec.get("lead_email") or rec["email"], subject=f"Quote request from {req.name}"[:150], html=html, reply_to=req.email)
     except Exception as e:
         logger.warning(f"Lead email not sent for {listing_id}: {e}")
+    copy = _email_shell("PROFESSIONAL SERVICES", f"Your quote request reached {rec['name']}",
+                        f'<p style="color:#ccc">Hi {h(req.name)}, we passed your request to <b>{h(rec["name"])}</b> ({h(rec["category"])}). '
+                        'They will reply to you directly at this email address.</p><p style="font-size:11px;letter-spacing:2px;color:#888;margin:20px 0 8px">YOUR MESSAGE</p>'
+                        f'<p style="color:#ddd;white-space:pre-wrap;border-left:2px solid #444;padding-left:12px">{h(req.message)}</p>'
+                        '<p style="color:#888;font-size:12px">Wall Street Terminal lists independent providers and does not vet or guarantee their services.</p>',
+                        "", "Browse more providers", "sent a quote request on Wall Street Terminal", path="/services/directory")
+    try:
+        await mailer.send_email(to=req.email, subject=f"We sent your request to {rec['name']}"[:150], html=copy, reply_to=rec["email"])
+    except Exception as e:
+        logger.warning(f"Lead confirmation not sent for {listing_id}: {e}")
     return {"ok": True}
 
 

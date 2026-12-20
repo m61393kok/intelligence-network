@@ -7,6 +7,7 @@ import { LineChart, Line, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
 import DashboardLayout from '../components/layout/DashboardLayout';
 import { BusinessSection } from '../components/gm/Business';
 import { CountryProviders } from '../components/svc/CountryProviders';
+import { CountrySponsors } from '../components/svc/CountrySponsors';
 import { call, Status, Gap, Source, fmtNum } from '../components/gm/common';
 
 const Section = ({ title, id, children, gaps = [] }) => (
@@ -114,6 +115,7 @@ export default function CountryProfile() {
               <div className="flex flex-wrap gap-2 mt-4" data-testid="gm-coverage">{Object.entries(d.coverage).map(([k, s]) => <span key={k} className="flex items-center gap-1 text-[10px] font-mono uppercase text-zinc-500">{k.replace('_', ' ')}<Status s={s} /></span>)}</div>
               <p className="text-xs text-zinc-500 mt-3">{d.payment_note}</p>
             </div>
+            <CountrySponsors country={d.country.name} />
             <Equities s={d.sections.equities} />
             <Section title="Company data" id="company" gaps={d.sections.company_data.gaps} />
             <Section title="Government & corporate debt" id="debt" gaps={d.sections.debt.gaps} />

@@ -113,6 +113,35 @@ const Mentions = ({ l }) => (
   </div>
 );
 
+const LeadRouting = ({ l }) => {
+  const [mode, setMode] = useState(l.lead_email ? 'private' : 'public');
+  const [email, setEmail] = useState(l.lead_email || '');
+  const save = () => call(`/directory/mine/${l.listing_id}/leads`, 'PUT', { lead_email: mode === 'private' ? email : null }).then(() => toast.success('Quote request delivery saved')).catch((e) => toast.error(e.message));
+  return (
+    <div className="w-full mt-2" data-testid={`directory-leadroute-${l.listing_id}`}>
+      <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Send quote requests to</p>
+      <div className="flex flex-wrap gap-2 items-center">
+        {[['public', `Public email (${l.email})`], ['private', 'A private inbox']].map(([k, t]) => (
+          <button key={k} type="button" onClick={() => setMode(k)} className={`px-3 h-9 text-xs border ${mode === k ? 'bg-white text-black' : 'border-white/20'}`} data-testid={`directory-leadroute-${k}-${l.listing_id}`}>{t}</button>))}
+        {mode === 'private' && <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="leads@yourfirm.com (never shown publicly)" className={`${inp} h-9 max-w-xs`} data-testid={`directory-leadroute-email-${l.listing_id}`} />}
+        <button type="button" onClick={save} className="border border-white/40 px-4 h-9 text-[11px] uppercase tracking-[0.2em]" data-testid={`directory-leadroute-save-${l.listing_id}`}>Save</button>
+      </div>
+    </div>
+  );
+};
+
+const UpgradeHint = ({ l }) => {
+  const st = l.stats || {};
+  const clicks = ['website', 'email', 'phone', 'lead'].reduce((a, k) => a + (st[k] || 0), 0);
+  const go = () => call(`/directory/upgrade/${l.listing_id}`, 'POST').then((d) => { window.location.href = d.checkout_url; }).catch((e) => toast.error(e.message));
+  return (
+    <div className="w-full mt-2 border border-white p-4 flex flex-wrap gap-3 items-center justify-between" data-testid={`directory-upgrade-hint-${l.listing_id}`}>
+      <p className="text-xs text-zinc-300 max-w-xl">{st.view} people saw your listing but only {clicks} got in touch. Featured listings sit above standard ones with a badge — upgrade for $499 and get 30 extra days on top of your remaining time.</p>
+      <button type="button" onClick={go} className="bg-white text-black px-4 h-9 text-[11px] uppercase tracking-[0.2em] font-semibold" data-testid={`directory-upgrade-${l.listing_id}`}>Upgrade to Featured</button>
+    </div>
+  );
+};
+
 export const MyListings = () => {
   const [items, setItems] = useState([]);
   const [max, setMax] = useState(15);
@@ -128,6 +157,8 @@ export const MyListings = () => {
         <div key={l.listing_id} className="border border-white/15 p-4 flex flex-wrap gap-3 items-center justify-between text-sm" data-testid={`directory-mine-${l.listing_id}`}>
           <span>{l.name} · {l.plan} · <span className="text-zinc-400" data-testid={`directory-mine-status-${l.listing_id}`}>{l.status === 'rejected' && !l.refunded ? 'Not approved' : STATUS[l.status] || l.status}</span>{l.live_until && l.status === 'live' ? ` until ${new Date(l.live_until).toLocaleDateString()}` : ''}
             {['live', 'expired'].includes(l.status) && <span className="block font-mono text-xs text-zinc-500 mt-1" data-testid={`directory-stats-${l.listing_id}`}>{[['view', 'view', 'views'], ['website', 'website click', 'website clicks'], ['email', 'email click', 'email clicks'], ['phone', 'call', 'calls'], ['lead', 'quote request', 'quote requests']].map(([k, one, many]) => `${l.stats?.[k] || 0} ${(l.stats?.[k] || 0) === 1 ? one : many}`).join(' · ')}</span>}</span>
+          {l.upgrade_hint && <UpgradeHint l={l} />}
+          {['live', 'expired', 'pending_review'].includes(l.status) && <LeadRouting l={l} />}
           {!!l.leads?.length && <div className="w-full mt-2" data-testid={`directory-leads-${l.listing_id}`}><p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Recent quote requests</p>
             {l.leads.map((x) => <div key={x.lead_id} className="border-t border-white/10 py-1.5 text-xs"><a href={`mailto:${x.email}`} className="underline">{x.name}{x.company ? ` · ${x.company}` : ''}</a> <span className="text-zinc-500">{new Date(x.created_at).toLocaleDateString()}</span><p className="text-zinc-400 whitespace-pre-wrap">{x.message}</p></div>)}</div>}
           {l.plan === 'premier' && ['live', 'expired'].includes(l.status) && <Mentions l={l} />}

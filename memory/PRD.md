@@ -384,3 +384,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - POST /api/directory/{id}/enquiry -> db.directory_leads + email to firm (reply_to enquirer)
 - most_contacted = top 3 by last month clicks+leads
 - Tested iteration_24
+
+## 2026-12-20 Quote auto-reply, lead routing, regional banners, upgrade prompt
+- Enquirer gets confirmation copy; PUT /api/directory/mine/{id}/leads (private lead_email, hidden publicly)
+- CountrySponsors: premier banners on top of GM country pages they serve
+- upgrade_hint (plan listing, >=50 views, <2% contact rate) -> POST /api/directory/upgrade/{id} ($499, plan->featured, +30 days)
+- Self-tested (curl + screenshots). Not yet redeployed.
