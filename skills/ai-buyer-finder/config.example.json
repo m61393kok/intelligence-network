@@ -1,0 +1,17 @@
+{
+  "name": "AI Agency — government & SMB buyers",
+  "company_name": "Wall Street Terminal AI Automation Agency",
+  "website": "https://wallstreetterminal.tv/services/ai-agency",
+  "products": "AI chatbots and assistants, workflow automation, document processing, AI call centres, data & analytics, custom AI agents",
+  "keywords": ["AI chatbot", "workflow automation", "document processing", "AI call centre", "AI agent"],
+  "target_customers": "Mid-size businesses and government agencies",
+  "industries": ["Government", "Financial services", "Healthcare", "Logistics"],
+  "countries": ["United States", "United Kingdom", "Kenya", "Nigeria"],
+  "min_value_usd": 10000,
+  "platforms": ["web", "ted", "contracts_finder", "sam_gov", "reddit", "x", "youtube"],
+  "leads_per_run": 25,
+  "frequency": "daily",
+  "languages": ["English", "French"],
+  "alert_min_score": 85,
+  "active": true
+}

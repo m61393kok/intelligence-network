@@ -2,6 +2,7 @@ import { KushKandaCountdown } from '../components/crypto/Widgets';
 import { SocialLinks } from '../components/SocialLinks';
 import { LatestYouTube } from '../components/LatestYouTube';
 import { FollowerStrip } from '../components/FollowerStrip';
+import { MilestoneBanner } from '../components/MilestoneBanner';
 import { ServicesNav } from '../components/ServicesNav';
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
@@ -121,7 +122,7 @@ const Landing = () => {
           <FoundingCountdown compact onClaim={user ? () => (window.location.href = '/membership') : login} />
         </div>
         <MarketTicker />
-        <div className="-mx-6 -mb-4 mt-0"><BreakingBanner /></div>
+        <div className="-mx-6 -mb-4 mt-0"><BreakingBanner /><MilestoneBanner /></div>
       </nav>
 
       {/* Hero Section */}

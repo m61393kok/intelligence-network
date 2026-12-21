@@ -177,6 +177,7 @@ const Crypto = React.lazy(() => import('./pages/Crypto'));
 const CoinDetail = React.lazy(() => import('./pages/CoinDetail'));
 const AiAgency = React.lazy(() => import('./pages/AiAgency'));
 const Directory = React.lazy(() => import('./pages/Directory'));
+const BuyerFinder = React.lazy(() => import('./pages/BuyerFinder'));
 const Commodities = React.lazy(() => import('./pages/Commodities'));
 const EpisodePage = React.lazy(() => import('./pages/EpisodePage'));
 const EpisodesArchive = React.lazy(() => import('./pages/EpisodesArchive'));
@@ -224,6 +225,7 @@ const AppRouter = () => {
         <Route path="/crypto" element={<ProtectedRoute><Crypto /></ProtectedRoute>} />
         <Route path="/services/ai-agency" element={<AiAgency />} />
         <Route path="/services/directory" element={<Directory />} />
+        <Route path="/services/buyer-finder" element={<ProtectedRoute><BuyerFinder /></ProtectedRoute>} />
         <Route path="/services/commodities" element={<Commodities />} />
         <Route path="/crypto/coin/:id" element={<ProtectedRoute><CoinDetail /></ProtectedRoute>} />
         <Route path="/membership" element={<ProtectedRoute><Membership /></ProtectedRoute>} />

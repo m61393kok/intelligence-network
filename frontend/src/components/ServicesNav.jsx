@@ -38,6 +38,7 @@ export const SERVICE_GROUPS = [
     { path: '/services/ai-agency', label: 'AI Automation Agency', desc: 'Chatbots, workflows, documents, AI call centres', icon: Bot },
     { path: '/services/commodities', label: 'Commodity Brokerage', desc: 'Energy, metals & agriculture RFQ desk', icon: Globe2 },
     { path: '/services/directory', label: 'Professional Services', desc: 'Directory of advisers · advertise here', icon: Briefcase },
+    { path: '/services/buyer-finder', label: 'AI Buyer Finder', desc: 'Find and score real buying requests', icon: Search, admin: true },
   ] },
   { id: 'network', label: 'Network', items: [
     { path: '/showcase', label: 'Showcase', desc: 'Companies featured on air', icon: Store },
@@ -93,7 +94,7 @@ export const ServicesNav = () => {
   const go = useGo(close);
   const navigate = useNavigate();
   const openPath = (path) => { close(); navigate(path); };
-  const groups = SERVICE_GROUPS.filter((g) => !g.admin || user?.is_admin);
+  const groups = SERVICE_GROUPS.filter((g) => !g.admin || user?.is_admin).map((g) => ({ ...g, items: g.items.filter((it) => !it.admin || user?.is_admin) }));
 
   useEffect(() => {
     const onDown = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(null); };

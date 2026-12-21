@@ -21,14 +21,15 @@ const shareInstagram = async (title, url) => {
 };
 
 const shareStory = async (title, id) => {
-  const src = `${API}/public/episodes/${id}/story.png`;
   try {
-    const blob = await (await fetch(src)).blob();
+    const blob = await (await fetch(`${API}/public/episodes/${id}/story.png?track=true`)).blob();
     const file = new File([blob], `wst-story-${id.slice(0, 8)}.png`, { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
-  } catch (e) { if (e.name === 'AbortError') return; }
-  window.location.href = `${src}?download=true`;
-  toast.success('Story card downloaded', { description: 'Open Instagram, add it to your story and tag @wallstreetterminal.' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: file.name });
+    a.click();
+    URL.revokeObjectURL(a.href);
+    toast.success('Story card downloaded', { description: 'Open Instagram, add it to your story and tag @wallstreetterminal.' });
+  } catch (e) { if (e.name !== 'AbortError') toast.error('Could not make the story card'); }
 };
 
 const ShareBar = ({ title, id }) => {

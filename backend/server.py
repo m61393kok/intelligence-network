@@ -1355,6 +1355,9 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
                 sponsor = await directory.next_sponsor()
             except Exception as e:
                 logger.warning(f"Sponsor lookup failed: {e}")
+        milestone = None
+        if slot == "briefing-0830":
+            milestone = await social.pending_milestone()
         context = (f"Date: {ny_now:%A, %B %d, %Y}, {ny_now:%I:%M %p} New York time.\n"
                    f"Index ETFs at last close: {'; '.join(fmt(q) for q in idx)}\n"
                    f"Biggest movers last session: {'; '.join(fmt(q) for q in priced[:4])} | laggards: {'; '.join(fmt(q) for q in priced[-3:])}\n"
@@ -1374,6 +1377,8 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
                     + (f"Include one brief, clearly labelled sponsor mention (start with 'This briefing is supported by'): {sponsor['name']}, "
                        f"{sponsor['category']} — \"{sponsor['tagline']}\". Say listeners can find them in the Professional Services directory "
                        "on Wall Street Terminal. Keep it to two lines, no claims beyond that tagline. " if sponsor else "")
+                    + (f"Add one short, warm line where Sophie thanks listeners because Wall Street Terminal just passed {milestone:,} followers "
+                       "across YouTube, X and Instagram. " if milestone else "")
                     + 
                     'Return ONLY JSON: {"title": "punchy headline about the top story, max 10 words, no show name or date", '
                     '"summary": "one-sentence summary", "script": "..."}')
@@ -1394,8 +1399,8 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
             "in_feed": True, "feed_published_at": now, "status": "published", "publish_platforms": ["Spotify", "Apple Podcasts"]}})
         if ep.get("sponsor_id"):
             await directory.mark_sponsor_read(ep["sponsor_id"])
-        import social
-        asyncio.create_task(social.auto_post(ep["episode_id"]))
+        if milestone and "followers" in data["script"].lower():
+            await social.mark_milestone_mentioned(milestone, ep["episode_id"])
         await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
             "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
             "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})
@@ -1408,6 +1413,7 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
     if slot == "briefing-0830" and not run_key.startswith("manual-") and base_url:
         await _send_briefing_emails(ep, data.get("summary", ""), heads, base_url)
     await make_briefing_clip(ep["episode_id"])
+    await social.auto_post(ep["episode_id"])
 
 def _slot_for_now(schedule_id: Optional[str]) -> str:
     if schedule_id in BRIEFING_SLOTS:
@@ -2008,8 +2014,6 @@ async def run_weekly_wrap(run_key: str):
         await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
             "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
             "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})
-        import social
-        asyncio.create_task(social.auto_post(ep["episode_id"]))
         if questions:
             await db.listener_questions.update_many({"question_id": {"$in": [q["question_id"] for q in questions]}},
                 {"$set": {"status": "answered", "episode_id": ep["episode_id"], "episode_title": ep["title"], "answered_at": now}})
@@ -2019,6 +2023,7 @@ async def run_weekly_wrap(run_key: str):
         await _finish_run(run_key, "failed", error=str(e)[:300])
         return
     await make_briefing_clip(ep["episode_id"])
+    await social.auto_post(ep["episode_id"])
 
 @api_router.post("/cron/weekly-wrap")
 async def cron_weekly_wrap(request: Request, background_tasks: BackgroundTasks):
@@ -2154,6 +2159,7 @@ import crypto  # noqa: E402,F401
 import services  # noqa: E402,F401
 import directory  # noqa: E402,F401
 import social  # noqa: E402,F401
+import buyer_finder  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

@@ -396,3 +396,13 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Episode share: X intent via, Instagram share, story card PNG GET /api/public/episodes/{id}/story.png
 - GET /api/public/youtube/latest (RSS) homepage section
 - social.py: X OAuth2 PKCE (X_CLIENT_ID/X_CLIENT_SECRET), auto-post on briefing/weekly wrap publish, /x/post/{id}, one-tap intent fallback; follower counter (admin X/IG, YouTube auto via OAuth)
+
+## 2026-12-21 Social automation v2
+- X: clip attached (ffmpeg 720x1280, v2 chunked upload, scope media; reconnect needed for old tokens); auto_post runs after clip generation
+- Instagram: INSTAGRAM_ACCESS_TOKEN (Instagram Login long-lived), story card JPEG posted as STORIES, follower count auto, weekly token refresh
+- Weekly social recap cron social-weekly Mon 9am NY -> ADMIN_EMAILS; story downloads tracked in social_stats; follower_history snapshots
+- Milestones (1k..10M) -> homepage MilestoneBanner 7 days + one-line thanks in 8:30 briefing
+
+## 2026-12-21 AI Buyer Finder
+- backend/buyer_finder (core/sources/service), page /services/buyer-finder (admin), skill package /app/skills/ai-buyer-finder (SKILL.md, CLI, docs), cron buyer-finder hourly
+- Working sources: web (Claude search + live URL check), TED, Contracts Finder; need creds: SAM_GOV_API_KEY, Reddit (+approval), X connect, YouTube connect/API key
