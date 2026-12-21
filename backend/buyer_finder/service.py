@@ -280,8 +280,11 @@ async def bf_manual(req: ManualLinks, user: User = Depends(require_admin)):
     if len(text) < 15:
         try:
             async with httpx.AsyncClient(timeout=15, follow_redirects=True, headers={"User-Agent": UA}) as c:
-                html = (await c.get(req.url)).text
-            m = re.search(r'<meta[^>]+(?:property|name)="(?:og:description|description)"[^>]+content="([^"]{15,})"', html)
+                r = await c.get(req.url)
+            final = str(r.url).lower()
+            walled = (r.status_code >= 300 or httpx.URL(req.url).host.removeprefix("www.") != r.url.host.removeprefix("www.")
+                      or any(w in final for w in ("/signup", "/login", "/authwall", "/checkpoint", "/accounts/login", "join?", "login?")))
+            m = None if walled else re.search(r'<meta[^>]+(?:property|name)="(?:og:description|description)"[^>]+content="([^"]{15,})"', r.text)
             text = m.group(1) if m else ""
         except httpx.HTTPError:
             text = ""
@@ -359,7 +362,8 @@ async def bf_outreach(lead_id: str, user: User = Depends(require_admin)):
               "\"social_reply\" (public reply under 280 characters, helpful, not salesy), \"follow_up\" (90-120 words, for 4-5 days later), "
               "\"proposal\" (5-8 bullet lines: their need, proposed solution, deliverables, timeline, next step)}")
     data = _parse_llm_json(await _llm(WRITER, prompt))
-    out = {k: str(data.get(k) or "") for k in ("email_subject", "email", "linkedin", "social_reply", "follow_up", "proposal")}
+    as_text = lambda v: "\n".join(f"- {x}" for x in v) if isinstance(v, list) else str(v or "")  # noqa: E731
+    out = {k: as_text(data.get(k)) for k in ("email_subject", "email", "linkedin", "social_reply", "follow_up", "proposal")}
     out.update(generated_at=_now().isoformat(), approved_at=None)
     await db.bf_leads.update_one({"lead_id": lead_id}, {"$set": {"outreach": out}})
     return out

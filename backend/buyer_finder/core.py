@@ -82,12 +82,15 @@ def sanitize(analysis: dict, post: dict) -> dict:
     source = _norm(" ".join(str(x) for x in (post.get("title"), post.get("text"), post.get("author"), post.get("author_bio"),
                                                 *(post.get("extra") or {}).values()) if x))
     a = dict(analysis)
-    evidence = (a.get("evidence") or "").strip()
+    evidence = str(a.get("evidence") or "").strip()
     a["evidence_verified"] = bool(evidence) and _norm(evidence)[:120] in source
     if not a["evidence_verified"]:
         a["intent"] = min(clamp(a.get("intent"), 35), 10)
+    for k in ("evidence", "budget_text", "requested", "approach", "country", "city", "industry", "urgency_label", "language", "username"):
+        if a.get(k) is not None and not isinstance(a[k], str):
+            a[k] = str(a[k])
     for field in ("contact_email", "website", "company", "full_name", "position", "phone"):
-        val = (a.get(field) or "").strip()
+        val = str(a.get(field) or "").strip()
         if not val:
             a[field] = None
             continue

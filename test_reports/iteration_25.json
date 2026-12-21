@@ -1,0 +1,47 @@
+{
+  "summary": "AI Buyer Finder tested end-to-end (backend + frontend). Ran 2 real TED/Contracts Finder runs on a TEST profile, plus 2 manual-post runs, and 1 outreach generation. Sources, profile CRUD and validation, the 409 for a run already in progress, run stats, dedupe, filters, PATCH, stats, outreach generate/approve, all 5 exports, the 401 on cron, non-admin 403, and the UI tabs, drawer, setup, sources and admin gating all work. Unit tests: 6/6 pass. Found 2 functional bugs: (1) a LinkedIn link with no pasted text is accepted (200), because LinkedIn redirects to its signup page and the page's generic meta description ('500 million+ members | Manage your professional identity...') is treated as the post text; (2) the 'proposal' outreach draft shows a Python list as text (\"['Need: ...', 'Proposed solution: ...']\") because the LLM returns a list and str() is applied to it.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/buyer-finder/manual", "issue": "A LinkedIn URL with empty text returns 200 instead of 422. httpx follows the redirect to linkedin.com/signup/cold-join, the og:description regex matches LinkedIn's generic marketing text, and a run is queued that scores that text (found 1, skipped 1). The same is likely for FB/IG login walls. Fix: reject when the final URL host/path is a login/signup/authwall page (r.url contains /signup, /login, /authwall, /checkpoint, or the host changed), or when the description is a known generic one; also require a 2xx status.", "priority": "HIGH"},
+      {"endpoint": "POST /api/buyer-finder/leads/{id}/outreach", "issue": "The proposal field is saved as str(list) and shown in the UI as \"['Need: ...', '...']\". Fix: when data[k] is a list, use '\\n'.join('- '+x) instead of str().", "priority": "MEDIUM"}
+    ],
+    "minor": [
+      {"endpoint": "DELETE /api/buyer-finder/profiles/{id}", "issue": "Soft delete keeps the profile's leads in GET /leads, /stats and /export when no profile_id is given, so global totals include deleted profiles. It also returns ok for ids that don't exist (no 404)."},
+      {"endpoint": "_store value_usd", "issue": "value_usd falls back to profile.min_value_usd when the post has no budget. That inflates 'Open opportunity' with a value that isn't in the source."},
+      {"endpoint": "core.sanitize", "issue": "(a.get(field) or '').strip() crashes if the LLM returns a non-string (e.g. phone as int). The exception aborts analysis for the whole run (caught as errors.analysis). Coerce with str()."},
+      {"endpoint": "PATCH /api/buyer-finder/leads/{id}", "issue": "None values are dropped, so follow_up_at and value_usd cannot be cleared."},
+      {"endpoint": "run_profile analysis", "issue": "LLM classification varies between runs: the same 13 tender posts gave 6 buyers in run 1 and 5 in run 2 (1 lead not re-seen). This is expected nondeterminism; consider temperature 0."},
+      {"endpoint": "POST /api/buyer-finder/manual", "issue": "Server-side fetch of any admin-supplied URL (SSRF surface, admin only). Consider blocking private IP ranges."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "LeadDetail Outreach proposal", "issue": "Proposal textarea shows a Python list repr (backend bug above)", "selector": "[data-testid='bf-draft-proposal']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Lead drawer", "issues": ["Lead score row with tier badge and source link scrolls away; works but long. No other contrast or spacing problems. Mobile (390px) has no horizontal overflow."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_buyer_finder_api.py", "/app/backend/tests/test_buyer_finder_core.py", "/app/test_reports/pytest/bf_api.xml"],
+  "action_items": [
+    "Fix /buyer-finder/manual so login-wall/signup redirects (LinkedIn cold-join, FB/IG login) count as unreadable and return 422",
+    "Normalise list/dict outreach fields (especially proposal) to newline text before saving",
+    "Exclude leads of deleted profiles from global leads/stats/export (or cascade-archive them); return 404 when deleting an unknown profile",
+    "Coerce LLM field values to str in sanitize() before .strip()",
+    "Reconsider defaulting value_usd to min_value_usd (it isn't in the source)"
+  ],
+  "critical_code_review_comments": [
+    "service.py: the global _run_lock serialises all runs across profiles; a queued run shows 'running' while it waits, which is acceptable but means a scheduled hourly batch can back up",
+    "service.py bf_outreach: str(data.get(k)) — handle list values",
+    "sources.py WebSource: json.loads failure on malformed LLM output raises and ends up in errors.web with no parse fallback (the analysis step uses _parse_llm_json; reuse it here)",
+    "BuyerFinder.jsx export links depend on the cookie session (confirmed working); Bearer-only API users of the skill use bf.py"
+  ],
+  "updated_files": ["/app/backend/tests/test_buyer_finder_api.py"],
+  "success_rate": {"backend": "93% (14/15 API tests; only test_05a manual login-wall 422 fails) + 6/6 unit", "frontend": "95% (all flows work; proposal draft shows a list repr)"},
+  "seed_data_creation": "Created TEST profiles bfp_b44bdaffec, bfp_355921f2b7, bfp_92e04ccb42 and their 7 leads and 4 runs; all deleted by profile_id after testing. Pre-existing profile bfp_3cd33457c7 and its 2 leads were not touched.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest tests/test_buyer_finder_api.py -s (takes about 4-5 min because of 2 real TED/CF runs). Use -k to skip test_03/test_04 if runs aren't needed; test_99 deletes the TEST profile, and leads/runs must be removed from mongo by profile_id. test_05a is the known LinkedIn login-wall bug. Admin token test_admin_token, non-admin test_pay_token. UI uses the cookie session_token.",
+  "rca of the issue": "Manual post: bf_manual uses httpx follow_redirects=True and regexes og:description on whatever page it lands on. LinkedIn sends anonymous users to /signup/cold-join, whose meta description is 130+ chars, so the >=15 char check passes. Reproduce: POST /api/buyer-finder/manual {platform:linkedin, url:'https://www.linkedin.com/feed/update/urn:li:activity:7000000000000000000/', text:''} returns 200 and queues a run. Fix: check r.url/status and reject auth-wall paths. Proposal: the LLM returns proposal as a JSON array (the prompt asks for '5-8 bullet lines') and the code applies str() to it."
+}

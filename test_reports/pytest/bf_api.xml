@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="5" skipped="0" tests="14" time="146.438" timestamp="2026-12-21T21:38:45.350835+00:00" hostname="agent-env-24903193-0b3c-4ec4-8e04-6667d092ffe5"><testcase classname="tests.test_buyer_finder_api.TestSources" name="test_sources_admin" time="0.233" /><testcase classname="tests.test_buyer_finder_api.TestSources" name="test_sources_nonadmin_403" time="0.869" /><testcase classname="tests.test_buyer_finder_api.TestSources" name="test_cron_requires_secret" time="0.281" /><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_01_profile_validation" time="1.312" /><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_02_create_update_profile" time="0.730" /><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_03_run_and_409" time="65.950" /><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_04_rerun_dedupe" time="74.313" /><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_05_manual_unreadable_422" time="0.551"><failure message="AssertionError: {&quot;run_id&quot;:&quot;bfr_c493135b06&quot;}&#10;assert 200 == 422&#10; +  where 200 = &lt;Response [200]&gt;.status_code">tests/test_buyer_finder_api.py:110: in test_05_manual_unreadable_422
+    assert r.status_code == 422, r.text
+E   AssertionError: {"run_id":"bfr_c493135b06"}
+E   assert 200 == 422
+E    +  where 200 = &lt;Response [200]&gt;.status_code</failure></testcase><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_06_manual_pasted" time="0.137"><failure message="AssertionError: {&quot;detail&quot;:&quot;A search is already running for this profile&quot;}&#10;assert 409 == 200&#10; +  where 409 = &lt;Response [409]&gt;.status_code">tests/test_buyer_finder_api.py:120: in test_06_manual_pasted
+    assert r.status_code == 200, r.text
+E   AssertionError: {"detail":"A search is already running for this profile"}
+E   assert 409 == 200
+E    +  where 409 = &lt;Response [409]&gt;.status_code</failure></testcase><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_07_leads_filters" time="0.267"><failure message="assert 0 &gt;= 1">tests/test_buyer_finder_api.py:139: in test_07_leads_filters
+    assert g(q="dispatch").json()["total"] &gt;= 1
+E   assert 0 &gt;= 1</failure></testcase><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_08_patch_and_stats" time="0.000"><failure message="KeyError: 'lead'">tests/test_buyer_finder_api.py:152: in test_08_patch_and_stats
+    lid, pid = STATE["lead"], STATE["pid"]
+               ^^^^^^^^^^^^^
+E   KeyError: 'lead'</failure></testcase><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_09_outreach" time="0.000"><failure message="KeyError: 'lead'">tests/test_buyer_finder_api.py:170: in test_09_outreach
+    lid = STATE["lead"]
+          ^^^^^^^^^^^^^
+E   KeyError: 'lead'</failure></testcase><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_10_exports" time="1.239" /><testcase classname="tests.test_buyer_finder_api.TestFlow" name="test_99_delete_profile" time="0.429" /></testsuite></testsuites>
