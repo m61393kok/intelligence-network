@@ -75,6 +75,7 @@ export default function Matchmaking() {
   }, [me?.has_access, me?.profile, loadMatches]);
   const tabs = [['discover', 'Discover'], ['matches', `Matches${matches.length ? ` (${matches.length})` : ''}${unread ? ` · ${unread} new` : ''}`], ['profile', 'My profile']];
   if (me?.profile?.role === 'company') tabs.splice(1, 0, ['vault', 'Investor Vault'], ['dealroom', 'Deal Room']);
+  else if (me?.is_admin) tabs.splice(1, 0, ['dealroom', 'Deal Room']);
   if (me?.is_admin) tabs.push(['admin', 'Admin']);
 
   return (
@@ -103,7 +104,7 @@ export default function Matchmaking() {
             {tab === 'discover' && me.profile && <Discover onMatched={loadMatches} />}
             {tab === 'matches' && <Matches matches={matches} slots={slots} reload={loadMatches} />}
             {tab === 'vault' && <VaultMatches />}
-            {tab === 'dealroom' && <DealRoom />}
+            {tab === 'dealroom' && <DealRoom isAdmin={!!me?.is_admin} isCompany={me?.profile?.role === 'company'} />}
             {tab === 'admin' && <><VaultAdmin /><RoadShowAdmin /><SpotlightRevenue /><AdminFeatures /></>}
             {me.profile?.role === 'company' && tab !== 'admin' && <RoadShow />}
           </>

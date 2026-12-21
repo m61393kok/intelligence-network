@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Copy, ExternalLink, Wand2, Check } from 'lucide-react';
 import { call } from '../gm/common';
@@ -39,6 +39,26 @@ const Outreach = ({ lead, onChange }) => {
   );
 };
 
+const Replies = ({ leadId }) => {
+  const [items, setItems] = useState(null);
+  useEffect(() => { call(`/buyer-finder/leads/${leadId}/replies`).then((d) => setItems(d.replies)).catch(() => setItems([])); }, [leadId]);
+  if (!items) return null;
+  return (
+    <div data-testid="bf-replies">
+      <p className="text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-2">Replies from this prospect</p>
+      {!items.length && <p className="text-xs text-zinc-600" data-testid="bf-replies-empty">No replies yet. Replies sent to your connected Gmail or Outlook from this lead's email appear here automatically.</p>}
+      {items.map((r) => (
+        <div key={r.reply_id} className="border border-white/10 p-3 mb-2" data-testid={`bf-reply-${r.reply_id}`}>
+          <p className="text-xs text-zinc-500">{new Date(r.received_at).toLocaleString()} · {r.provider} · {r.subject}</p>
+          {r.summary && <p className="text-sm text-white mt-2" data-testid="bf-reply-summary">{r.summary}{r.sentiment && <span className="text-zinc-500"> · {r.sentiment}</span>}</p>}
+          {r.next_step && <p className="text-xs text-zinc-300 mt-1">Next: {r.next_step}</p>}
+          <details className="mt-2"><summary className="text-xs text-zinc-500 cursor-pointer">Full reply</summary><p className="text-xs text-zinc-300 whitespace-pre-wrap mt-2">{r.body}</p></details>
+        </div>
+      ))}
+    </div>
+  );
+};
+
 export const LeadDetail = ({ lead, onChange }) => {
   const [notes, setNotes] = useState(lead.notes || '');
   const patch = (body) => call(`/buyer-finder/leads/${lead.lead_id}`, 'PATCH', body).then(() => { onChange(); toast.success('Lead updated'); }).catch((e) => toast.error(e.message));
@@ -48,6 +68,9 @@ export const LeadDetail = ({ lead, onChange }) => {
         <span className="text-3xl font-bold" data-testid="bf-detail-score">{lead.score}</span>
         <span className="text-[10px] uppercase tracking-[0.25em] border border-white/30 px-2 py-1">{lead.tier} lead</span>
         <a href={lead.post_url} target="_blank" rel="noreferrer" className="text-xs underline flex items-center gap-1" data-testid="bf-detail-source"><ExternalLink className="w-3 h-3" />Original post</a>
+        {lead.deal_room
+          ? <span className="text-xs text-white flex items-center gap-1" data-testid="bf-in-deal-room"><Check className="w-3 h-3" />In Deal Room · <a href="/match" className="underline">open</a></span>
+          : <button type="button" className={btn} onClick={() => call(`/buyer-finder/leads/${lead.lead_id}/deal-room`, 'POST').then(() => { toast.success('Added to the Deal Room Buyers board'); onChange(); }).catch((e) => toast.error(e.message))} data-testid="bf-send-deal-room">Send to Deal Room</button>}
       </div>
       <p className="font-mono text-[11px] text-zinc-500">Intent {lead.breakdown.intent}/35 · Fit {lead.breakdown.fit}/25 · Urgency {lead.breakdown.urgency}/15 · Authority {lead.breakdown.authority}/15 · Recency {lead.breakdown.recency}/10</p>
       <blockquote className="border-l-2 border-white/40 pl-4 text-sm text-zinc-200" data-testid="bf-detail-evidence">“{lead.evidence || lead.title}”{!lead.evidence_verified && <span className="block text-[11px] text-zinc-500 mt-1">Quote could not be matched word-for-word to the post, so intent was capped.</span>}</blockquote>
@@ -66,6 +89,7 @@ export const LeadDetail = ({ lead, onChange }) => {
       </div>
       <label className="block"><span className="block text-[10px] uppercase tracking-[0.25em] text-zinc-500 mb-1">Notes</span>
         <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (lead.notes || '') && patch({ notes })} className={`${inp} h-auto py-2`} data-testid="bf-detail-notes" /></label>
+      {lead.contact_email && <Replies leadId={lead.lead_id} />}
       <Outreach lead={lead} onChange={onChange} />
     </div>
   );

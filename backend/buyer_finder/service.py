@@ -474,4 +474,50 @@ async def run_due_profiles():
 async def cron_buyer_finder(request: Request, background_tasks: BackgroundTasks):
     _check_cron(request)
     background_tasks.add_task(run_due_profiles)
+    background_tasks.add_task(_sync_mail)
     return {"ok": True}
+
+
+BOARD = ["new", "contacted", "replied", "meeting", "proposal", "won", "lost"]
+
+
+@api_router.post("/buyer-finder/leads/{lead_id}/deal-room")
+async def bf_to_deal_room(lead_id: str, user: User = Depends(require_admin)):
+    res = await db.bf_leads.update_one({"lead_id": lead_id, "status": {"$ne": "archived"}},
+                                       {"$set": {"deal_room": {"added_at": _now().isoformat(), "added_by": user.email}}})
+    if not res.matched_count:
+        raise HTTPException(404, "Lead not found")
+    return {"ok": True}
+
+
+@api_router.delete("/buyer-finder/leads/{lead_id}/deal-room")
+async def bf_from_deal_room(lead_id: str, user: User = Depends(require_admin)):
+    await db.bf_leads.update_one({"lead_id": lead_id}, {"$unset": {"deal_room": ""}})
+    return {"ok": True}
+
+
+@api_router.get("/buyer-finder/deal-room")
+async def bf_deal_room(user: User = Depends(require_admin)):
+    leads = await db.bf_leads.find({"deal_room": {"$exists": True}, "status": {"$ne": "archived"}},
+                                   {"_id": 0, "keys": 0, "text": 0, "outreach": 0}).sort("deal_room.added_at", -1).to_list(500)
+    now = _now().isoformat()
+    for lead in leads:
+        lead["follow_up_due"] = lead.get("follow_up_status") == "scheduled" and (lead.get("follow_up_at") or "9") <= now
+        lead["unread_replies"] = await db.bf_replies.count_documents({"lead_id": lead["lead_id"], "read": False})
+    totals = {s: {"count": 0, "value": 0} for s in BOARD}
+    for lead in leads:
+        t = totals.get(lead["status"])
+        if t:
+            t["count"] += 1
+            t["value"] += lead.get("value_usd") or 0
+    return {"stages": BOARD, "totals": totals, "leads": leads}
+
+
+async def _sync_mail():
+    from .mailbox import sync_replies, ensure_indexes, _mailboxes
+    if _mailboxes():
+        try:
+            await ensure_indexes()
+            await sync_replies()
+        except Exception as e:
+            logger.warning(f"Reply sync failed: {e}")

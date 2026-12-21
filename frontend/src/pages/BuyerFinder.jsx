@@ -33,7 +33,7 @@ const LeadRow = ({ l, onOpen }) => (
       <span className="block text-sm text-white truncate">{l.requested || l.title || 'Buying request'}</span>
       <span className="block text-xs text-zinc-500 truncate">{[l.company || l.full_name || l.author, l.country, l.platform, l.published_at?.slice(0, 10)].filter(Boolean).join(' · ')}</span>
     </span>
-    <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-400">{l.tier} · {l.status}</span>
+    <span className="text-[10px] uppercase tracking-[0.2em] text-zinc-400">{l.reply_count ? `${l.reply_count} repl${l.reply_count > 1 ? 'ies' : 'y'} · ` : ''}{l.tier} · {l.status}</span>
   </button>
 );
 
@@ -48,6 +48,7 @@ export default function BuyerFinder() {
   const [filters, setFilters] = useState({ q: '', tier: '', platform: '', status: '' });
   const [runs, setRuns] = useState([]);
   const [open, setOpen] = useState(null);
+  const [mail, setMail] = useState(null);
   const profile = profiles.find((p) => p.profile_id === pid);
   const running = runs.some((r) => r.status === 'running');
 
@@ -59,14 +60,16 @@ export default function BuyerFinder() {
     call(`/buyer-finder/leads?${qs}`).then(setLeads).catch(() => {});
     call(`/buyer-finder/runs?profile_id=${pid}`).then((d) => setRuns(d.runs)).catch(() => {});
   }, [pid, filters]);
-  useEffect(() => { if (user?.is_admin) { loadProfiles(); call('/buyer-finder/sources').then((d) => setSources(d.sources)).catch(() => {}); } }, [user, loadProfiles]);
+  useEffect(() => { if (user?.is_admin) { call('/buyer-finder/mailbox').then(setMail).catch(() => {}); loadProfiles(); call('/buyer-finder/sources').then((d) => setSources(d.sources)).catch(() => {}); } }, [user, loadProfiles]);
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { const id = new URLSearchParams(window.location.search).get('lead'); if (id && user?.is_admin) call(`/buyer-finder/leads/${id}`).then(setOpen).catch(() => {}); }, [user]);
   useEffect(() => { if (!running) return undefined; const t = setInterval(load, 8000); return () => clearInterval(t); }, [running, load]);
 
   if (!user?.is_admin) return <Shell testid="bf-page"><p className="text-zinc-400" data-testid="bf-admin-only">Buyer Finder is available to Wall Street Terminal admins.</p></Shell>;
   const run = () => call(`/buyer-finder/profiles/${pid}/run`, 'POST').then(() => { toast.success('Search started — this takes a few minutes'); load(); }).catch((e) => toast.error(e.message));
   const openLead = (id) => call(`/buyer-finder/leads/${id}`).then(setOpen).catch((e) => toast.error(e.message));
   const last = runs[0];
+  const syncMail = () => call('/buyer-finder/mailbox/sync', 'POST').then((r) => { toast.success(`${r.new} new repl${r.new === 1 ? 'y' : 'ies'} matched`); call('/buyer-finder/mailbox').then(setMail); load(); }).catch((e) => toast.error(e.message));
 
   return (
     <Shell testid="bf-page">
@@ -78,6 +81,13 @@ export default function BuyerFinder() {
         <button type="button" onClick={run} disabled={!pid || running} className={`${btn} bg-white text-black`} data-testid="bf-run-btn">{running ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}{running ? 'Searching…' : 'Run search now'}</button>
         {pid && ['csv', 'xlsx', 'json', 'hubspot', 'salesforce'].map((f) => <a key={f} href={`${API}/buyer-finder/export?format=${f}&profile_id=${pid}`} className={btn} data-testid={`bf-export-${f}`}><Download className="w-3.5 h-3.5" />{f}</a>)}
       </div>
+      {mail && (
+        <p className="text-xs text-zinc-500 mt-3 flex flex-wrap items-center gap-3" data-testid="bf-mailbox">
+          {mail.connected.length ? `Replies matched from ${mail.connected.join(' & ')}${mail.last_sync_at ? ` · last checked ${new Date(mail.last_sync_at).toLocaleString()}` : ''}` : 'No inbox connected for reply tracking'}
+          {Object.keys(mail.last_errors || {}).length > 0 && <span className="text-zinc-300">· {Object.entries(mail.last_errors).map(([k, v]) => `${k}: ${v}`).join('; ')}</span>}
+          {mail.connected.length > 0 && <button type="button" onClick={syncMail} className="underline text-white" data-testid="bf-mailbox-sync">Check replies now</button>}
+        </p>
+      )}
       {last && <p className="text-xs text-zinc-500 mt-3" data-testid="bf-last-run">Last search {new Date(last.started_at).toLocaleString()} · {last.status}{last.status === 'done' && ` · ${last.found} posts checked, ${last.new} new, ${last.updated} updated, ${last.skipped} not buyers`}{last.errors && Object.keys(last.errors).length > 0 && ` · skipped: ${Object.entries(last.errors).map(([k, v]) => `${k} (${v})`).join('; ')}`}</p>}
       <div className="flex flex-wrap gap-1 mt-10 border-b border-white/10">
         {TABS.map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={`px-4 h-10 text-[11px] uppercase tracking-[0.25em] ${tab === t ? 'border-b-2 border-white text-white' : 'text-zinc-500'}`} data-testid={`bf-tab-${t.replace(/ /g, '-')}`}>{t}</button>)}

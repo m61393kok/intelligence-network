@@ -1,0 +1,208 @@
+"""Match prospects' email replies (Gmail / Outlook via Emergent connectors) to Buyer Finder leads."""
+import asyncio
+import base64
+import logging
+import os
+import re
+import time
+from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr, parsedate_to_datetime
+
+import httpx
+from fastapi import Depends, HTTPException
+from pymongo.errors import DuplicateKeyError
+
+from server import api_router, db, User, require_admin, _parse_llm_json
+
+logger = logging.getLogger(__name__)
+CONNECTORS_BASE = (os.environ.get("INTEGRATION_PROXY_URL") or "").strip() or "https://integrations.emergentagent.com"
+_tokens: dict = {}
+_sync_lock = asyncio.Lock()
+
+
+class ConnectorError(Exception):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+
+
+async def provider_token(connection_id: str, fresh: bool = False) -> str:
+    token, expires = _tokens.get(connection_id, ("", 0.0))
+    if token and not fresh and time.time() < expires - 60:
+        return token
+    async with httpx.AsyncClient(timeout=15) as c:
+        r = await c.post(CONNECTORS_BASE.rstrip("/") + "/connectors/v2/access-token",
+                         headers={"Authorization": f"Bearer {os.environ['EMERGENT_LLM_KEY']}"}, json={"connection_id": connection_id})
+    body = r.json()
+    if r.status_code != 200:
+        raise ConnectorError(body.get("code", "provider_error"), body.get("message", r.text[:200]))
+    try:
+        exp = datetime.fromisoformat(body["expires_at"].replace("Z", "+00:00")).timestamp()
+    except (KeyError, AttributeError, ValueError):
+        exp = time.time() + 300
+    _tokens[connection_id] = (body["access_token"], exp)
+    return body["access_token"]
+
+
+async def call_provider(connection_id: str, method: str, url: str, **kw) -> httpx.Response:
+    for fresh in (False, True):
+        token = await provider_token(connection_id, fresh=fresh)
+        async with httpx.AsyncClient(timeout=30) as c:
+            r = await c.request(method, url, headers={**kw.pop("headers", {}), "Authorization": f"Bearer {token}"}, **kw)
+        if r.status_code != 401:
+            return r
+    return r
+
+
+def _mailboxes() -> dict:
+    return {k: v.strip() for k, v in (("gmail", os.environ.get("GMAIL_CONNECTION_ID", "")), ("outlook", os.environ.get("OUTLOOK_CONNECTION_ID", ""))) if v.strip()}
+
+
+QUOTE_RE = re.compile(r"(\n>|\nOn .{5,200}wrote:|\n-{2,}\s*Original Message|\nFrom: .+\nSent: |\n_{5,})", re.I)
+
+
+def strip_quoted(text: str) -> str:
+    text = (text or "").replace("\r\n", "\n")
+    m = QUOTE_RE.search(text)
+    return (text[:m.start()] if m else text).strip()[:4000]
+
+
+def _b64(s: str) -> str:
+    return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4)).decode("utf-8", "replace")
+
+
+def _gmail_text(payload: dict) -> str:
+    if payload.get("mimeType") == "text/plain" and payload.get("body", {}).get("data"):
+        return _b64(payload["body"]["data"])
+    for part in payload.get("parts", []) or []:
+        t = _gmail_text(part)
+        if t:
+            return t
+    if payload.get("mimeType") == "text/html" and payload.get("body", {}).get("data"):
+        return re.sub(r"<[^>]+>", " ", _b64(payload["body"]["data"]))
+    return ""
+
+
+async def _gmail_fetch(cid: str, emails: list, since: datetime) -> list:
+    out = []
+    base = "https://gmail.googleapis.com/gmail/v1/users/me/messages"
+    for i in range(0, len(emails), 20):
+        q = f"from:({' OR '.join(emails[i:i + 20])}) after:{int(since.timestamp())}"
+        r = await call_provider(cid, "GET", base, params={"q": q, "maxResults": 50})
+        if r.status_code >= 400:
+            raise ConnectorError("provider_error", f"Gmail {r.status_code}: {r.text[:150]}")
+        sem = asyncio.Semaphore(6)
+
+        async def one(mid):
+            async with sem:
+                m = (await call_provider(cid, "GET", f"{base}/{mid}", params={"format": "full"})).json()
+            h = {x["name"].lower(): x["value"] for x in m.get("payload", {}).get("headers", [])}
+            try:
+                at = parsedate_to_datetime(h.get("date")).astimezone(timezone.utc).isoformat()
+            except (TypeError, ValueError):
+                at = datetime.fromtimestamp(int(m.get("internalDate", 0)) / 1000, timezone.utc).isoformat()
+            return {"id": f"gmail:{m['id']}", "from": parseaddr(h.get("from", ""))[1].lower(), "subject": h.get("subject", ""),
+                    "received_at": at, "body": strip_quoted(_gmail_text(m.get("payload", {}))) or m.get("snippet", ""), "thread_id": m.get("threadId")}
+        out += await asyncio.gather(*(one(x["id"]) for x in r.json().get("messages", [])))
+    return out
+
+
+async def _outlook_fetch(cid: str, emails: list, since: datetime) -> list:
+    out = []
+    wanted = set(emails)
+    url = "https://graph.microsoft.com/v1.0/me/messages"
+    params = {"$filter": f"receivedDateTime ge {since.strftime('%Y-%m-%dT%H:%M:%SZ')}", "$orderby": "receivedDateTime desc", "$top": 100,
+              "$select": "id,subject,from,receivedDateTime,body,conversationId"}
+    for _ in range(5):
+        r = await call_provider(cid, "GET", url, params=params, headers={"Prefer": 'outlook.body-content-type="text"'})
+        if r.status_code >= 400:
+            raise ConnectorError("provider_error", f"Outlook {r.status_code}: {r.text[:150]}")
+        d = r.json()
+        for m in d.get("value", []):
+            sender = ((m.get("from") or {}).get("emailAddress") or {}).get("address", "").lower()
+            if sender in wanted:
+                out.append({"id": f"outlook:{m['id']}", "from": sender, "subject": m.get("subject", ""), "received_at": m.get("receivedDateTime"),
+                            "body": strip_quoted((m.get("body") or {}).get("content", "")), "thread_id": m.get("conversationId")})
+        if not d.get("@odata.nextLink"):
+            break
+        url, params = d["@odata.nextLink"], None
+    return out
+
+
+async def _summarize(lead: dict, body: str) -> dict:
+    from .service import _llm
+    try:
+        return _parse_llm_json(await _llm(
+            "You summarise B2B prospect email replies for a salesperson. Be factual; use only what the email says.",
+            f"Prospect request: {lead.get('requested')}\nTheir reply:\n{body[:3000]}\n\n"
+            'Return ONLY JSON: {"summary": one sentence, "sentiment": "positive"|"neutral"|"negative", "next_step": one short sentence}')) or {}
+    except Exception as e:
+        logger.warning(f"Reply summary failed: {e}")
+        return {}
+
+
+async def sync_replies() -> dict:
+    boxes = _mailboxes()
+    if not boxes:
+        return {"checked": [], "new": 0, "errors": {"mailbox": "No Gmail or Outlook connected"}}
+    async with _sync_lock:
+        leads = await db.bf_leads.find({"contact_email": {"$nin": [None, ""]}, "status": {"$ne": "archived"}},
+                                       {"_id": 0, "lead_id": 1, "contact_email": 1, "status": 1, "requested": 1, "found_at": 1}).to_list(2000)
+        by_email = {}
+        for lead in leads:
+            by_email.setdefault(lead["contact_email"].lower(), []).append(lead)
+        state = await db.site_settings.find_one({"name": "bf_mail_sync"}) or {}
+        since = datetime.fromisoformat(state["last_at"]) - timedelta(hours=1) if state.get("last_at") else datetime.now(timezone.utc) - timedelta(days=30)
+        new, errors = 0, {}
+        for provider, cid in boxes.items():
+            if not by_email:
+                break
+            try:
+                msgs = await (_gmail_fetch if provider == "gmail" else _outlook_fetch)(cid, list(by_email), since)
+            except Exception as e:
+                errors[provider] = getattr(e, "code", "") + ": " + str(e)[:150]
+                continue
+            for m in msgs:
+                for lead in by_email.get(m["from"], []):
+                    if m["received_at"] and m["received_at"] < lead["found_at"][:19]:
+                        continue
+                    doc = {"reply_id": f"{m['id']}:{lead['lead_id']}", "lead_id": lead["lead_id"], "provider": provider, "from": m["from"],
+                           "subject": m["subject"], "received_at": m["received_at"], "body": m["body"], "thread_id": m["thread_id"], "read": False}
+                    try:
+                        await db.bf_replies.insert_one(doc)
+                    except DuplicateKeyError:
+                        continue
+                    new += 1
+                    s = await _summarize(lead, m["body"])
+                    await db.bf_replies.update_one({"reply_id": doc["reply_id"]}, {"$set": {k: s.get(k) for k in ("summary", "sentiment", "next_step")}})
+                    await db.bf_leads.update_one({"lead_id": lead["lead_id"]}, {"$set": {"last_reply_at": m["received_at"]}, "$inc": {"reply_count": 1}})
+                    await db.bf_leads.update_one({"lead_id": lead["lead_id"], "status": {"$in": ["new", "contacted"]}}, {"$set": {"status": "replied"}})
+        now = datetime.now(timezone.utc).isoformat()
+        await db.site_settings.update_one({"name": "bf_mail_sync"}, {"$set": {"name": "bf_mail_sync", "last_at": now, "errors": errors, "new": new}}, upsert=True)
+        return {"checked": list(boxes), "new": new, "errors": errors, "at": now}
+
+
+async def ensure_indexes():
+    await db.bf_replies.create_index("reply_id", unique=True)
+    await db.bf_replies.create_index([("lead_id", 1), ("received_at", -1)])
+
+
+@api_router.get("/buyer-finder/mailbox")
+async def bf_mailbox(user: User = Depends(require_admin)):
+    state = await db.site_settings.find_one({"name": "bf_mail_sync"}, {"_id": 0}) or {}
+    return {"connected": list(_mailboxes()), "last_sync_at": state.get("last_at"), "last_errors": state.get("errors") or {}, "last_new": state.get("new", 0)}
+
+
+@api_router.post("/buyer-finder/mailbox/sync")
+async def bf_mailbox_sync(user: User = Depends(require_admin)):
+    if not _mailboxes():
+        raise HTTPException(400, "Connect Gmail or Outlook first")
+    await ensure_indexes()
+    return await sync_replies()
+
+
+@api_router.get("/buyer-finder/leads/{lead_id}/replies")
+async def bf_lead_replies(lead_id: str, user: User = Depends(require_admin)):
+    items = await db.bf_replies.find({"lead_id": lead_id}, {"_id": 0}).sort("received_at", -1).to_list(100)
+    await db.bf_replies.update_many({"lead_id": lead_id, "read": False}, {"$set": {"read": True}})
+    return {"replies": items}
