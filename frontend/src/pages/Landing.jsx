@@ -1,4 +1,5 @@
 import { KushKandaCountdown } from '../components/crypto/Widgets';
+import { SocialLinks } from '../components/SocialLinks';
 import { ServicesNav } from '../components/ServicesNav';
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
@@ -462,7 +463,7 @@ const Landing = () => {
             <span className="font-display text-sm text-zinc-400">WALL STREET TERMINAL</span>
           </div>
           <p className="font-headline text-xs uppercase tracking-[0.25em] text-white" data-testid="footer-tagline">Where High Tech Meets High Touch.</p>
-          <a href="https://www.youtube.com/@WallStreetTerminaltv" target="_blank" rel="noopener noreferrer" className="font-mono text-xs uppercase tracking-[0.2em] text-zinc-400 hover:text-white transition-colors" data-testid="footer-youtube-link">Watch on YouTube</a>
+          <SocialLinks />
           <p className="font-mono text-xs text-zinc-600">© 2026 All rights reserved</p>
         </div>
       </footer>
