@@ -390,3 +390,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - CountrySponsors: premier banners on top of GM country pages they serve
 - upgrade_hint (plan listing, >=50 views, <2% contact rate) -> POST /api/directory/upgrade/{id} ($499, plan->featured, +30 days)
 - Self-tested (curl + screenshots). Not yet redeployed.
+
+## 2026-12-21 Socials
+- SocialLinks (footer, Network menu, mobile menu, email footer), JSON-LD sameAs
+- Episode share: X intent via, Instagram share, story card PNG GET /api/public/episodes/{id}/story.png
+- GET /api/public/youtube/latest (RSS) homepage section
+- social.py: X OAuth2 PKCE (X_CLIENT_ID/X_CLIENT_SECRET), auto-post on briefing/weekly wrap publish, /x/post/{id}, one-tap intent fallback; follower counter (admin X/IG, YouTube auto via OAuth)

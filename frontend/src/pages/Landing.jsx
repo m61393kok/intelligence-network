@@ -1,6 +1,7 @@
 import { KushKandaCountdown } from '../components/crypto/Widgets';
 import { SocialLinks } from '../components/SocialLinks';
 import { LatestYouTube } from '../components/LatestYouTube';
+import { FollowerStrip } from '../components/FollowerStrip';
 import { ServicesNav } from '../components/ServicesNav';
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
@@ -438,6 +439,7 @@ const Landing = () => {
       </section>
 
       <LatestYouTube />
+      <FollowerStrip />
 
       {/* CTA Section */}
       <section className="py-24 px-6 lg:px-12 bg-black border-t border-white/10">

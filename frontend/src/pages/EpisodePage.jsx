@@ -3,7 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { Link2, Mic, Clock, ArrowRight, MessageSquare, Download } from 'lucide-react';
+import { Link2, Mic, Clock, ArrowRight, MessageSquare, Download, ImageDown } from 'lucide-react';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 const FACADE = 'https://static.prod-images.emergentagent.com/jobs/124faf84-b842-4f7b-95ca-fb3a3b8d2989/images/1824e191b7a658d37b966f085be5fc8a2b84c4f60b061ca318938cbcc632adc1.jpeg';
@@ -20,6 +20,17 @@ const shareInstagram = async (title, url) => {
   window.open('https://www.instagram.com/', '_blank', 'noopener');
 };
 
+const shareStory = async (title, id) => {
+  const src = `${API}/public/episodes/${id}/story.png`;
+  try {
+    const blob = await (await fetch(src)).blob();
+    const file = new File([blob], `wst-story-${id.slice(0, 8)}.png`, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  window.location.href = `${src}?download=true`;
+  toast.success('Story card downloaded', { description: 'Open Instagram, add it to your story and tag @wallstreetterminal.' });
+};
+
 const ShareBar = ({ title, id }) => {
   const url = `${API}/share/episode/${id}`;
   const enc = encodeURIComponent;
@@ -29,6 +40,7 @@ const ShareBar = ({ title, id }) => {
       <button className={btn} data-testid="episode-copy-link" onClick={() => { navigator.clipboard?.writeText(url); toast.success('Link copied'); }}><Link2 className="w-3.5 h-3.5" /> Copy link</button>
       <a className={btn} data-testid="episode-share-x" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${enc(title)}&url=${enc(url)}&via=WallSteetTermin`}>Share on X</a>
       <button className={btn} data-testid="episode-share-instagram" onClick={() => shareInstagram(title, url)}>Share to Instagram</button>
+      <button className={btn} data-testid="episode-story-card" onClick={() => shareStory(title, id)}><ImageDown className="w-3.5 h-3.5" /> Instagram story card</button>
       <a className={btn} data-testid="episode-share-linkedin" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`}>LinkedIn</a>
       <a className={btn} data-testid="episode-share-facebook" target="_blank" rel="noreferrer" href={`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`}>Facebook</a>
     </div>

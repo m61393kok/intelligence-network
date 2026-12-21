@@ -1394,6 +1394,8 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
             "in_feed": True, "feed_published_at": now, "status": "published", "publish_platforms": ["Spotify", "Apple Podcasts"]}})
         if ep.get("sponsor_id"):
             await directory.mark_sponsor_read(ep["sponsor_id"])
+        import social
+        asyncio.create_task(social.auto_post(ep["episode_id"]))
         await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
             "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
             "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})
@@ -2006,6 +2008,8 @@ async def run_weekly_wrap(run_key: str):
         await db.publish_queue.insert_one({"publish_id": str(uuid.uuid4()), "episode_id": ep["episode_id"],
             "platforms": ["Spotify", "Apple Podcasts"], "status": "published", "created_at": now, "automated": True,
             "results": {p: {"status": "published", "via": "podcast_feed"} for p in ("Spotify", "Apple Podcasts")}})
+        import social
+        asyncio.create_task(social.auto_post(ep["episode_id"]))
         if questions:
             await db.listener_questions.update_many({"question_id": {"$in": [q["question_id"] for q in questions]}},
                 {"$set": {"status": "answered", "episode_id": ep["episode_id"], "episode_title": ep["title"], "answered_at": now}})
@@ -2149,6 +2153,7 @@ import business_guide  # noqa: E402,F401
 import crypto  # noqa: E402,F401
 import services  # noqa: E402,F401
 import directory  # noqa: E402,F401
+import social  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 

@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
+import { XCard, FollowersCard } from '../components/SocialAdmin';
 import { motion } from 'framer-motion';
 import { Send, Play, Music, Youtube, Radio, RefreshCw, ExternalLink, Check, Clock, Copy, Mic, Rss, Unplug } from 'lucide-react';
 
@@ -267,6 +268,8 @@ const Publishing = () => {
         <div className="space-y-6">
           <FeedCard feed={feed} />
           {isAdmin && <YouTubeCard yt={yt} onConnect={connectYt} onDisconnect={disconnectYt} />}
+          {isAdmin && <XCard />}
+          {isAdmin && <FollowersCard />}
           {isAdmin && <ClipRefreshCard />}
           <Card className="bg-card border-white/10">
             <CardHeader><SectionTitle icon={Clock}>Publishing activity</SectionTitle></CardHeader>
