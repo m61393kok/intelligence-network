@@ -1635,7 +1635,11 @@ def _email_shell(kicker: str, title: str, inner: str, base_url: str, cta: str, w
             f'<h1 style="font-size:22px;margin:0 0 16px;line-height:1.3">{html_escape(title)}</h1>{inner}'
             f'<p style="margin-top:24px"><a href="{html_escape(base_url)}{html_escape(path)}" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">{html_escape(cta)}</a></p>'
             f'<p style="font-size:11px;color:#666;margin-top:24px">Sent by WALL STREET TERMINAL because you {html_escape(why)}. '
-            f'Turn it off any time on the Markets page. Not investment advice.</p></td></tr></table>')
+            f'Turn it off any time on the Markets page. Not investment advice.</p>'
+            '<p style="font-size:11px;color:#888;margin-top:12px">Follow us: '
+            '<a href="https://www.youtube.com/@WallStreetTerminaltv" style="color:#fff">YouTube</a> · '
+            '<a href="https://x.com/WallSteetTermin" style="color:#fff">X</a> · '
+            '<a href="https://www.instagram.com/wallstreetterminal/" style="color:#fff">Instagram</a></p></td></tr></table>')
 
 async def _send_briefing_emails(ep: dict, summary: str, heads: list, base_url: str):
     date = datetime.now(NY).date().isoformat()
@@ -2157,6 +2161,32 @@ async def health():
     return {"status": "healthy", "timestamp": datetime.now(timezone.utc).isoformat()}
 
 # Include the router in the main app
+YT_CHANNEL_ID = "UC1WjbtvMPq9i24CXqPL6tXQ"
+
+
+async def _load_latest_youtube():
+    import xml.etree.ElementTree as ET
+    async with httpx.AsyncClient(timeout=10) as c:
+        r = await c.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={YT_CHANNEL_ID}")
+    if r.status_code != 200:
+        return []
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+    root = ET.fromstring(r.text)
+    return [{"video_id": e.findtext("yt:videoId", namespaces=ns), "title": e.findtext("a:title", namespaces=ns),
+             "published": e.findtext("a:published", namespaces=ns)} for e in root.findall("a:entry", ns)[:3]]
+
+
+@api_router.get("/public/youtube/latest")
+async def youtube_latest():
+    try:
+        videos = await markets.cached("yt_latest", 900, _load_latest_youtube)
+    except Exception as e:
+        logger.warning(f"YouTube feed unavailable: {e}")
+        videos = []
+    return {"channel_url": "https://www.youtube.com/@WallStreetTerminaltv", "videos": videos or []}
+
+
+
 app.include_router(api_router)
 
 app.add_middleware(
@@ -2223,3 +2253,4 @@ async def recover_interrupted_jobs():
 @app.on_event("shutdown")
 async def shutdown_db_client():
     client.close()
+

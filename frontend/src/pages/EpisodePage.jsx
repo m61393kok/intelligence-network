@@ -11,6 +11,15 @@ const KIND = { briefing: 'Market Open Briefing', weekly_wrap: 'Weekly Wrap', sho
 const mins = (s) => (s ? `${Math.max(1, Math.round(s / 60))} min` : '');
 const day = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : '');
 
+const shareInstagram = async (title, url) => {
+  if (navigator.share) {
+    try { await navigator.share({ title, text: `${title} — via @wallstreetterminal`, url }); return; } catch (e) { if (e.name === 'AbortError') return; }
+  }
+  await navigator.clipboard?.writeText(url);
+  toast.success('Link copied — paste it into your Instagram story or bio', { description: 'Tag @wallstreetterminal so we can reshare it.' });
+  window.open('https://www.instagram.com/', '_blank', 'noopener');
+};
+
 const ShareBar = ({ title, id }) => {
   const url = `${API}/share/episode/${id}`;
   const enc = encodeURIComponent;
@@ -18,7 +27,8 @@ const ShareBar = ({ title, id }) => {
   return (
     <div className="flex flex-wrap gap-2" data-testid="episode-share-bar">
       <button className={btn} data-testid="episode-copy-link" onClick={() => { navigator.clipboard?.writeText(url); toast.success('Link copied'); }}><Link2 className="w-3.5 h-3.5" /> Copy link</button>
-      <a className={btn} data-testid="episode-share-x" target="_blank" rel="noreferrer" href={`https://twitter.com/intent/tweet?text=${enc(title)}&url=${enc(url)}`}>Share on X</a>
+      <a className={btn} data-testid="episode-share-x" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${enc(title)}&url=${enc(url)}&via=WallSteetTermin`}>Share on X</a>
+      <button className={btn} data-testid="episode-share-instagram" onClick={() => shareInstagram(title, url)}>Share to Instagram</button>
       <a className={btn} data-testid="episode-share-linkedin" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`}>LinkedIn</a>
       <a className={btn} data-testid="episode-share-facebook" target="_blank" rel="noreferrer" href={`https://www.facebook.com/sharer/sharer.php?u=${enc(url)}`}>Facebook</a>
     </div>

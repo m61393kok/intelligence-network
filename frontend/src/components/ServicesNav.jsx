@@ -9,6 +9,7 @@ import {
 import { useAuth } from '../App';
 import { MenuSearch } from './nav/MenuSearch';
 import { FeaturedEpisode } from './nav/FeaturedEpisode';
+import { SocialLinks } from './SocialLinks';
 
 export const SERVICE_GROUPS = [
   { id: 'podcast', label: 'Podcast', items: [
@@ -121,6 +122,7 @@ export const ServicesNav = () => {
                   <div className={`bg-black/95 backdrop-blur-xl border border-white/15 shadow-2xl ${g.id === 'podcast' ? 'grid grid-cols-[1fr_14rem]' : ''}`}>
                     <div className="py-2">
                       {g.items.map((it) => <Item key={it.path} item={it} onGo={go} active={location.pathname === it.path} locked={it.member && !user} />)}
+                      {g.id === 'network' && <div className="px-3 pt-3 mt-2 border-t border-white/10"><p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-2">Follow us</p><SocialLinks /></div>}
                     </div>
                     {g.id === 'podcast' && <FeaturedEpisode onOpen={openPath} />}
                   </div>
@@ -160,6 +162,7 @@ export const ServicesNav = () => {
                 {g.id === 'podcast' && <div className="border border-white/10 mt-2"><FeaturedEpisode onOpen={openPath} /></div>}
               </div>
             ))}
+            <div className="px-3 pt-2 pb-6" data-testid="services-mobile-socials"><p className="font-mono text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-2">Follow us</p><SocialLinks /></div>
           </motion.div>
         )}
       </AnimatePresence>
