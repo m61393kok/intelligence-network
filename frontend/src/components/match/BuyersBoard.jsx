@@ -7,9 +7,9 @@ const usd = (n) => `$${Number(n || 0).toLocaleString()}`;
 const sel = 'bg-black border border-white/20 h-8 px-2 text-xs w-full';
 
 const Card = ({ l, stages, onMove, onRemove }) => (
-  <div className="border border-white/15 p-3 space-y-2 bg-black" data-testid={`buyers-card-${l.lead_id}`}>
+  <div className="border border-white/15 p-2.5 space-y-2 bg-black min-w-0" data-testid={`buyers-card-${l.lead_id}`}>
     <div className="flex items-start justify-between gap-2">
-      <p className="text-sm text-white leading-snug">{l.company || l.full_name || l.author || 'Buyer'}</p>
+      <p className="text-sm text-white leading-snug break-words min-w-0">{l.company || l.full_name || l.author || 'Buyer'}</p>
       <span className={`text-xs font-bold px-1.5 ${l.tier === 'hot' ? 'bg-white text-black' : 'border border-white/30'}`}>{l.score}</span>
     </div>
     <p className="text-xs text-zinc-400 line-clamp-2">{l.requested}</p>
@@ -37,12 +37,12 @@ export const BuyersBoard = () => {
     <div data-testid="buyers-board">
       <p className="text-sm text-zinc-400 mb-6">Buyer leads you sent from the AI Buyer Finder. Move them through your sales stages; follow-ups and new replies show on each card.</p>
       {!d.leads.length && <p className="text-zinc-500" data-testid="buyers-empty">No buyers yet — open a lead in the AI Buyer Finder and click “Send to Deal Room”.</p>}
-      <div className="grid gap-3 overflow-x-auto pb-4" style={{ gridTemplateColumns: `repeat(${d.stages.length}, minmax(13rem, 1fr))` }}>
+      <div className="grid grid-flow-col auto-cols-[13rem] lg:grid-flow-row lg:grid-cols-7 gap-2 overflow-x-auto lg:overflow-visible pb-4">
         {d.stages.map((s) => (
-          <div key={s} className="space-y-3" data-testid={`buyers-col-${s}`}>
+          <div key={s} className="space-y-2 min-w-0" data-testid={`buyers-col-${s}`}>
             <div className="border-b border-white/20 pb-2">
-              <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-400">{s}</p>
-              <p className="font-mono text-xs text-zinc-500" data-testid={`buyers-total-${s}`}>{d.totals[s].count} · {usd(d.totals[s].value)}</p>
+              <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-400 truncate">{s}</p>
+              <p className="font-mono text-[11px] text-zinc-500 truncate" data-testid={`buyers-total-${s}`}>{d.totals[s].count} · {usd(d.totals[s].value)}</p>
             </div>
             {d.leads.filter((l) => l.status === s).map((l) => <Card key={l.lead_id} l={l} stages={d.stages} onMove={move} onRemove={remove} />)}
           </div>

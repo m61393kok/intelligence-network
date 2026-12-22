@@ -406,3 +406,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 ## 2026-12-21 AI Buyer Finder
 - backend/buyer_finder (core/sources/service), page /services/buyer-finder (admin), skill package /app/skills/ai-buyer-finder (SKILL.md, CLI, docs), cron buyer-finder hourly
 - Working sources: web (Claude search + live URL check), TED, Contracts Finder; need creds: SAM_GOV_API_KEY, Reddit (+approval), X connect, YouTube connect/API key
+
+## 2026-12-21 Buyers pipeline + reply tracking
+- Deal Room Buyers tab (admin): POST/DELETE /api/buyer-finder/leads/{id}/deal-room, GET /api/buyer-finder/deal-room (stages new..lost, totals, follow_up_due, unread_replies)
+- Gmail connected (GMAIL_CONNECTION_ID); buyer_finder/mailbox.py matches replies by lead contact_email, AI summary, auto-moves new/contacted -> replied (not for automated senders); per-provider cursors; synced hourly via cron/buyer-finder and "Check replies now"
+- Outlook supported in code (OUTLOOK_CONNECTION_ID) but user skipped connecting
+- Tested iteration_26

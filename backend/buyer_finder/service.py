@@ -503,7 +503,7 @@ async def bf_deal_room(user: User = Depends(require_admin)):
     now = _now().isoformat()
     for lead in leads:
         lead["follow_up_due"] = lead.get("follow_up_status") == "scheduled" and (lead.get("follow_up_at") or "9") <= now
-        lead["unread_replies"] = await db.bf_replies.count_documents({"lead_id": lead["lead_id"], "read": False})
+        lead["unread_replies"] = await db.bf_replies.count_documents({"lead_id": lead["lead_id"], "read": False, "automated": {"$ne": True}})
     totals = {s: {"count": 0, "value": 0} for s in BOARD}
     for lead in leads:
         t = totals.get(lead["status"])

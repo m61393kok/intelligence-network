@@ -67,6 +67,14 @@ def strip_quoted(text: str) -> str:
     return (text[:m.start()] if m else text).strip()[:4000]
 
 
+AUTO_SENDER = re.compile(r"(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?@|bounce)", re.I)
+
+
+def _automated(sender: str, headers: dict) -> bool:
+    auto = (headers.get("auto-submitted") or "no").lower() != "no"
+    return bool(AUTO_SENDER.search(sender or "")) or auto or "list-unsubscribe" in headers or (headers.get("precedence") or "").lower() in ("bulk", "list", "auto_reply")
+
+
 def _b64(s: str) -> str:
     return base64.urlsafe_b64decode(s + "=" * (-len(s) % 4)).decode("utf-8", "replace")
 
@@ -95,15 +103,20 @@ async def _gmail_fetch(cid: str, emails: list, since: datetime) -> list:
 
         async def one(mid):
             async with sem:
-                m = (await call_provider(cid, "GET", f"{base}/{mid}", params={"format": "full"})).json()
+                resp = await call_provider(cid, "GET", f"{base}/{mid}", params={"format": "full"})
+            if resp.status_code >= 400:
+                logger.warning(f"Gmail message {mid} skipped: {resp.status_code}")
+                return None
+            m = resp.json()
             h = {x["name"].lower(): x["value"] for x in m.get("payload", {}).get("headers", [])}
             try:
                 at = parsedate_to_datetime(h.get("date")).astimezone(timezone.utc).isoformat()
             except (TypeError, ValueError):
                 at = datetime.fromtimestamp(int(m.get("internalDate", 0)) / 1000, timezone.utc).isoformat()
             return {"id": f"gmail:{m['id']}", "from": parseaddr(h.get("from", ""))[1].lower(), "subject": h.get("subject", ""),
-                    "received_at": at, "body": strip_quoted(_gmail_text(m.get("payload", {}))) or m.get("snippet", ""), "thread_id": m.get("threadId")}
-        out += await asyncio.gather(*(one(x["id"]) for x in r.json().get("messages", [])))
+                    "received_at": at, "body": strip_quoted(_gmail_text(m.get("payload", {}))) or m.get("snippet", ""), "thread_id": m.get("threadId"),
+                    "automated": _automated(h.get("from", ""), h)}
+        out += [x for x in await asyncio.gather(*(one(x["id"]) for x in r.json().get("messages", [])), return_exceptions=True) if isinstance(x, dict)]
     return out
 
 
@@ -122,7 +135,8 @@ async def _outlook_fetch(cid: str, emails: list, since: datetime) -> list:
             sender = ((m.get("from") or {}).get("emailAddress") or {}).get("address", "").lower()
             if sender in wanted:
                 out.append({"id": f"outlook:{m['id']}", "from": sender, "subject": m.get("subject", ""), "received_at": m.get("receivedDateTime"),
-                            "body": strip_quoted((m.get("body") or {}).get("content", "")), "thread_id": m.get("conversationId")})
+                            "body": strip_quoted((m.get("body") or {}).get("content", "")), "thread_id": m.get("conversationId"),
+                            "automated": _automated(sender, {})})
         if not d.get("@odata.nextLink"):
             break
         url, params = d["@odata.nextLink"], None
@@ -152,33 +166,40 @@ async def sync_replies() -> dict:
         for lead in leads:
             by_email.setdefault(lead["contact_email"].lower(), []).append(lead)
         state = await db.site_settings.find_one({"name": "bf_mail_sync"}) or {}
-        since = datetime.fromisoformat(state["last_at"]) - timedelta(hours=1) if state.get("last_at") else datetime.now(timezone.utc) - timedelta(days=30)
+        cursors = dict(state.get("cursors") or {})
+        started = datetime.now(timezone.utc).isoformat()
         new, errors = 0, {}
         for provider, cid in boxes.items():
             if not by_email:
                 break
+            last = cursors.get(provider) or state.get("last_at")
+            since = datetime.fromisoformat(last) - timedelta(hours=1) if last else datetime.now(timezone.utc) - timedelta(days=30)
             try:
                 msgs = await (_gmail_fetch if provider == "gmail" else _outlook_fetch)(cid, list(by_email), since)
             except Exception as e:
                 errors[provider] = getattr(e, "code", "") + ": " + str(e)[:150]
                 continue
+            cursors[provider] = started
             for m in msgs:
                 for lead in by_email.get(m["from"], []):
                     if m["received_at"] and m["received_at"] < lead["found_at"][:19]:
                         continue
                     doc = {"reply_id": f"{m['id']}:{lead['lead_id']}", "lead_id": lead["lead_id"], "provider": provider, "from": m["from"],
-                           "subject": m["subject"], "received_at": m["received_at"], "body": m["body"], "thread_id": m["thread_id"], "read": False}
+                           "subject": m["subject"], "received_at": m["received_at"], "body": m["body"], "thread_id": m["thread_id"], "read": False,
+                           "automated": m.get("automated", False)}
                     try:
                         await db.bf_replies.insert_one(doc)
                     except DuplicateKeyError:
                         continue
                     new += 1
+                    if doc["automated"]:
+                        continue
                     s = await _summarize(lead, m["body"])
                     await db.bf_replies.update_one({"reply_id": doc["reply_id"]}, {"$set": {k: s.get(k) for k in ("summary", "sentiment", "next_step")}})
                     await db.bf_leads.update_one({"lead_id": lead["lead_id"]}, {"$set": {"last_reply_at": m["received_at"]}, "$inc": {"reply_count": 1}})
                     await db.bf_leads.update_one({"lead_id": lead["lead_id"], "status": {"$in": ["new", "contacted"]}}, {"$set": {"status": "replied"}})
         now = datetime.now(timezone.utc).isoformat()
-        await db.site_settings.update_one({"name": "bf_mail_sync"}, {"$set": {"name": "bf_mail_sync", "last_at": now, "errors": errors, "new": new}}, upsert=True)
+        await db.site_settings.update_one({"name": "bf_mail_sync"}, {"$set": {"name": "bf_mail_sync", "last_at": now, "cursors": cursors, "errors": errors, "new": new}}, upsert=True)
         return {"checked": list(boxes), "new": new, "errors": errors, "at": now}
 
 

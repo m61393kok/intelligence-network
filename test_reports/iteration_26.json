@@ -1,0 +1,43 @@
+{
+  "summary": "Tested Buyer Finder 'Send to Deal Room' Buyers pipeline + Gmail reply tracking end-to-end (backend pytest + Playwright UI). All requested backend flows pass (9/9 new tests + 6/6 core + 13/13 api regression excluding the 2 paid search-run tests). Real Gmail sync via connector worked: 5 Google security notifications matched to a TEST lead, status contacted->replied, reply_count=5, AI summaries present, second sync new=0 (no duplicates), replies endpoint marks read and unread_replies drops to 0. UI: drawer Send to Deal Room -> In Deal Room, bf-replies list with summaries, bf-mailbox 'Check replies now' toast '5 new replies matched' + last checked time, ?lead= deep link opens drawer, /match Deal Room tab -> Buyers sub-tab with 7 columns, totals, stage move updates totals, Open lead link, Remove. No console errors. No emails sent, mailbox only read via app endpoints; no Buyer Finder searches run.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "mailbox.sync_replies", "issue": "bf_mail_sync.last_at is advanced even when a provider returned an error; next sync looks back only last_at-1h, so replies received during a Gmail outage/token failure window are permanently skipped. Only advance the cursor per provider on success."},
+      {"endpoint": "mailbox.sync_replies", "issue": "Lookback is global (last sync - 1h). A lead found/edited later with a contact_email never gets replies older than the last sync, even if they arrived after found_at."},
+      {"endpoint": "mailbox._gmail_fetch", "issue": "maxResults=50 with no nextPageToken pagination per 20-email batch; any single message GET failure (non-JSON/5xx) makes asyncio.gather raise and drops the whole provider for that run."},
+      {"endpoint": "mailbox.sync_replies", "issue": "Automated senders (no-reply@, Auto-Submitted/List-Unsubscribe) are treated as prospect replies and flip lead status to 'replied'. Consider filtering or at least not auto-advancing stage for automated mail."},
+      {"endpoint": "POST /api/buyer-finder/mailbox/sync", "issue": "Runs synchronously incl. one LLM call per new reply (~30-50s for 5 replies). With many new replies it can exceed the ingress timeout; consider background task + polling."},
+      {"endpoint": "DELETE /api/buyer-finder/leads/{id}/deal-room, GET /leads/{id}/replies", "issue": "Return 200 for unknown lead ids (no 404), inconsistent with POST deal-room which 404s."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BuyerFinder header", "issue": "'Check replies now' has no busy/disabled state while the (long) sync runs; user gets no feedback for ~30-60s and can click repeatedly.", "selector": "[data-testid='bf-mailbox-sync']", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "BuyersBoard remove", "issue": "remove() has no .catch -> silent failure; board returns null while loading (no loading/error state).", "affected_selectors": ["[data-testid^='buyers-remove-']", "[data-testid='buyers-board']"]}
+    ],
+    "design_issues": [
+      {"screen": "/match Deal Room > Buyers", "issues": ["7 columns x minmax(13rem) overflow the content container at 1920px: WON and LOST columns are cut off and only reachable by horizontal scroll with no visual affordance.", "Empty-state text shows above 7 empty columns - fine, but columns could be hidden when empty."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_buyer_finder_dealroom_mailbox.py", "/app/test_reports/pytest/iter26_dealroom_mailbox.xml"],
+  "action_items": [
+    "Only advance bf_mail_sync.last_at for providers that synced without error (per-provider cursor)",
+    "Add busy state to bf-mailbox-sync and consider making sync a background job",
+    "Make Buyers board columns fit / show scroll affordance so Won/Lost are visible",
+    "Optional: paginate Gmail results, tolerate per-message failures, filter automated senders, 404 on unknown lead for DELETE deal-room/replies, .catch on remove"
+  ],
+  "critical_code_review_comments": [
+    "mailbox.py: cursor advance on error loses replies (see backend minor #1)",
+    "mailbox.py: asyncio.gather without return_exceptions in _gmail_fetch",
+    "BuyersBoard.jsx: missing error handling on remove and no loading state"
+  ],
+  "updated_files": ["/app/backend/tests/test_buyer_finder_dealroom_mailbox.py"],
+  "success_rate": {"backend": "100% (28/28 executed)", "frontend": "100% of requested flows; company-user Deal Room regression not reachable"},
+  "seed_data_creation": "Inserted lead_TEST_x, lead_TEST_dr1, lead_TEST_dr2, lead_TEST_ui in bf_leads (all deleted with their bf_replies); deleted bf_mail_sync (it did not exist before testing, so final state = absent). Regression api test created profile bfp_55ae191696 + 1 lead + 1 run - deleted. Final DB: 2 original bf_leads, 0 bf_replies.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: pytest tests/test_buyer_finder_dealroom_mailbox.py -s (~60s; makes real Gmail read + LLM summaries; fixture seeds/cleans TEST leads and the bf_mail_sync doc). Company-user Deal Room regression could not be tested: test_pay_token user has company profile but no Capital Seeker plan, so /match shows only the onboarding form (no match tabs) - pre-existing gating, not caused by this change. Admin /match shows Deal Room with only the Buyers sub-tab (admin has no company profile). Clicking bf-mailbox-sync while the lead drawer is open is blocked by the drawer overlay (expected). For api regression use -k 'not test_03 and not test_04' to avoid paid runs, then delete the TEST profile's leads/runs by profile_id."
+}

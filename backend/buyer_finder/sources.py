@@ -103,16 +103,17 @@ class SamGovSource(Source):
     note = "Official US federal opportunities."
 
     def ready(self):
-        return bool(os.environ.get("SAM_GOV_API_KEY"))
+        return len(os.environ.get("SAM_GOV_API_KEY", "").strip()) >= 20
 
     async def search(self, profile, since, limit):
         out = []
         async with httpx.AsyncClient(timeout=30) as c:
             for kw in _keywords(profile)[:3]:
                 r = await c.get("https://api.sam.gov/opportunities/v2/search", params={
-                    "api_key": os.environ["SAM_GOV_API_KEY"], "postedFrom": f"{since:%m/%d/%Y}", "postedTo": f"{_now():%m/%d/%Y}",
+                    "api_key": os.environ["SAM_GOV_API_KEY"].strip(), "postedFrom": f"{since:%m/%d/%Y}", "postedTo": f"{_now():%m/%d/%Y}",
                     "title": kw, "limit": min(limit, 50), "ptype": "o,k,r,p"})
-                r.raise_for_status()
+                if r.status_code >= 400:
+                    raise RuntimeError(f"SAM.gov returned {r.status_code}" + (" — check SAM_GOV_API_KEY" if r.status_code in (401, 403, 404) else ""))
                 for o in r.json().get("opportunitiesData", []):
                     poc = (o.get("pointOfContact") or [{}])[0]
                     out.append(_post("sam_gov", o.get("uiLink") or f"https://sam.gov/opp/{o.get('noticeId')}/view", f"Tender: {o.get('title')}",

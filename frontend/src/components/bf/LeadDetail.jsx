@@ -49,7 +49,7 @@ const Replies = ({ leadId }) => {
       {!items.length && <p className="text-xs text-zinc-600" data-testid="bf-replies-empty">No replies yet. Replies sent to your connected Gmail or Outlook from this lead's email appear here automatically.</p>}
       {items.map((r) => (
         <div key={r.reply_id} className="border border-white/10 p-3 mb-2" data-testid={`bf-reply-${r.reply_id}`}>
-          <p className="text-xs text-zinc-500">{new Date(r.received_at).toLocaleString()} · {r.provider} · {r.subject}</p>
+          <p className="text-xs text-zinc-500">{new Date(r.received_at).toLocaleString()} · {r.provider} · {r.subject}{r.automated && ' · automated message (stage not changed)'}</p>
           {r.summary && <p className="text-sm text-white mt-2" data-testid="bf-reply-summary">{r.summary}{r.sentiment && <span className="text-zinc-500"> · {r.sentiment}</span>}</p>}
           {r.next_step && <p className="text-xs text-zinc-300 mt-1">Next: {r.next_step}</p>}
           <details className="mt-2"><summary className="text-xs text-zinc-500 cursor-pointer">Full reply</summary><p className="text-xs text-zinc-300 whitespace-pre-wrap mt-2">{r.body}</p></details>
