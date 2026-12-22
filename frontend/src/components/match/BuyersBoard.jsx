@@ -1,12 +1,51 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Bell, ExternalLink, Mail } from 'lucide-react';
+import { Bell, CalendarPlus, ExternalLink, Mail, Video } from 'lucide-react';
 import { call } from '../gm/common';
 
 const usd = (n) => `$${Number(n || 0).toLocaleString()}`;
 const sel = 'bg-black border border-white/20 h-8 px-2 text-xs w-full';
 
-const Card = ({ l, stages, onMove, onRemove }) => (
+const Meeting = ({ l, onDone }) => {
+  const [open, setOpen] = useState(false);
+  const [f, setF] = useState({ start: '', duration_min: 30, invite_buyer: false, notes: '' });
+  const [busy, setBusy] = useState(false);
+  const m = l.meeting;
+  const book = (e) => {
+    e.preventDefault();
+    setBusy(true);
+    call(`/buyer-finder/leads/${l.lead_id}/meeting`, 'POST', { ...f, start: new Date(f.start).toISOString(), duration_min: Number(f.duration_min) })
+      .then(() => { toast.success(f.invite_buyer ? 'Meeting booked — invite emailed to the buyer' : 'Meeting added to your Google Calendar'); setOpen(false); onDone(); })
+      .catch((err) => toast.error(err.message)).finally(() => setBusy(false));
+  };
+  const cancel = () => call(`/buyer-finder/leads/${l.lead_id}/meeting`, 'DELETE').then(() => { toast.success('Meeting cancelled'); onDone(); }).catch((err) => toast.error(err.message));
+  if (m && !open) return (
+    <div className="border border-white/20 p-2 text-[11px] space-y-1" data-testid={`buyers-meeting-${l.lead_id}`}>
+      <p className="text-white">{new Date(m.start).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}{m.invited ? ' · invited' : ''}</p>
+      <div className="flex flex-wrap gap-x-3 gap-y-1">
+        {m.meet_link && <a href={m.meet_link} target="_blank" rel="noreferrer" className="underline flex items-center gap-1" data-testid={`buyers-meet-link-${l.lead_id}`}><Video className="w-3 h-3" />Meet</a>}
+        {m.html_link && <a href={m.html_link} target="_blank" rel="noreferrer" className="underline" data-testid={`buyers-cal-link-${l.lead_id}`}>Calendar</a>}
+        <button type="button" onClick={() => setOpen(true)} className="text-zinc-400 hover:text-white" data-testid={`buyers-meeting-edit-${l.lead_id}`}>Change</button>
+        <button type="button" onClick={cancel} className="text-zinc-400 hover:text-white" data-testid={`buyers-meeting-cancel-${l.lead_id}`}>Cancel</button>
+      </div>
+    </div>
+  );
+  if (!open) return <button type="button" onClick={() => setOpen(true)} className="w-full border border-white/30 h-8 text-[11px] uppercase tracking-[0.15em] flex items-center justify-center gap-1 hover:bg-white hover:text-black transition-colors" data-testid={`buyers-book-${l.lead_id}`}><CalendarPlus className="w-3 h-3" />Book meeting</button>;
+  return (
+    <form onSubmit={book} className="space-y-1.5 border border-white/20 p-2" data-testid={`buyers-meeting-form-${l.lead_id}`}>
+      <input required type="datetime-local" value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} className={sel} data-testid={`buyers-meeting-start-${l.lead_id}`} />
+      <select value={f.duration_min} onChange={(e) => setF({ ...f, duration_min: e.target.value })} className={sel} data-testid={`buyers-meeting-duration-${l.lead_id}`}>{[15, 30, 45, 60, 90].map((n) => <option key={n} value={n}>{n} min</option>)}</select>
+      <textarea rows={2} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Agenda (optional)" className={`${sel} h-auto py-1`} data-testid={`buyers-meeting-notes-${l.lead_id}`} />
+      {l.contact_email && <label className="flex items-center gap-2 text-[11px] text-zinc-300"><input type="checkbox" checked={f.invite_buyer} onChange={(e) => setF({ ...f, invite_buyer: e.target.checked })} data-testid={`buyers-meeting-invite-${l.lead_id}`} />Email the invite to {l.contact_email}</label>}
+      <div className="flex gap-2">
+        <button type="submit" disabled={busy} className="flex-1 bg-white text-black h-8 text-[11px] uppercase tracking-[0.15em] disabled:opacity-50" data-testid={`buyers-meeting-save-${l.lead_id}`}>{busy ? 'Booking…' : 'Book'}</button>
+        <button type="button" onClick={() => setOpen(false)} className="text-[11px] text-zinc-400 px-2">Close</button>
+      </div>
+    </form>
+  );
+};
+
+const Card = ({ l, stages, onMove, onRemove, onRefresh }) => (
   <div draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', l.lead_id); e.dataTransfer.effectAllowed = 'move'; }}
     className="border border-white/15 p-2.5 space-y-2 bg-black min-w-0 cursor-grab active:cursor-grabbing active:opacity-60 transition-opacity" data-testid={`buyers-card-${l.lead_id}`}>
     <div className="flex items-start justify-between gap-2">
@@ -19,6 +58,7 @@ const Card = ({ l, stages, onMove, onRemove }) => (
       {l.follow_up_due && <span className="text-white flex items-center gap-1" data-testid={`buyers-followup-due-${l.lead_id}`}><Bell className="w-3 h-3" />Follow-up due</span>}
       {l.unread_replies > 0 && <span className="text-white flex items-center gap-1" data-testid={`buyers-replies-${l.lead_id}`}><Mail className="w-3 h-3" />{l.unread_replies} new repl{l.unread_replies > 1 ? 'ies' : 'y'}</span>}
     </div>
+    {(l.status === 'meeting' || l.meeting) && <Meeting l={l} onDone={onRefresh} />}
     <select value={l.status} onChange={(e) => onMove(l.lead_id, e.target.value)} className={sel} data-testid={`buyers-stage-${l.lead_id}`}>{stages.map((s) => <option key={s}>{s}</option>)}</select>
     <div className="flex justify-between text-[11px]">
       <a href={`/services/buyer-finder?lead=${l.lead_id}`} className="underline flex items-center gap-1" data-testid={`buyers-open-${l.lead_id}`}><ExternalLink className="w-3 h-3" />Open lead</a>
@@ -53,7 +93,7 @@ export const BuyersBoard = () => {
               <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-400 truncate">{s}</p>
               <p className="font-mono text-[11px] text-zinc-500 truncate" data-testid={`buyers-total-${s}`}>{d.totals[s].count} · {usd(d.totals[s].value)}</p>
             </div>
-            {d.leads.filter((l) => l.status === s).map((l) => <Card key={l.lead_id} l={l} stages={d.stages} onMove={move} onRemove={remove} />)}
+            {d.leads.filter((l) => l.status === s).map((l) => <Card key={l.lead_id} l={l} stages={d.stages} onMove={move} onRemove={remove} onRefresh={load} />)}
           </div>
         ))}
       </div>

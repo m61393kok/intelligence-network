@@ -40,6 +40,7 @@ const ShareBar = ({ title, id }) => {
     <div className="flex flex-wrap gap-2" data-testid="episode-share-bar">
       <button className={btn} data-testid="episode-copy-link" onClick={() => { navigator.clipboard?.writeText(url); toast.success('Link copied'); }}><Link2 className="w-3.5 h-3.5" /> Copy link</button>
       <a className={btn} data-testid="episode-share-x" target="_blank" rel="noreferrer" href={`https://x.com/intent/post?text=${enc(title)}&url=${enc(url)}&via=WallSteetTermin`}>Share on X</a>
+      <a className={btn} data-testid="episode-share-linkedin" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`}>Share on LinkedIn</a>
       <button className={btn} data-testid="episode-share-instagram" onClick={() => shareInstagram(title, url)}>Share to Instagram</button>
       <button className={btn} data-testid="episode-story-card" onClick={() => shareStory(title, id)}><ImageDown className="w-3.5 h-3.5" /> Instagram story card</button>
       <a className={btn} data-testid="episode-share-linkedin" target="_blank" rel="noreferrer" href={`https://www.linkedin.com/sharing/share-offsite/?url=${enc(url)}`}>LinkedIn</a>

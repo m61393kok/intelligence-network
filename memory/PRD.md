@@ -418,3 +418,6 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Buyers board drag-and-drop between stages
 - Socials: LinkedIn + Reddit added (footer, menu, email footer, JSON-LD)
 - Google Calendar meeting booking pending (calendar connect card not completed)
+- Google Calendar connected (GCAL_CONNECTION_ID); POST/DELETE /api/buyer-finder/leads/{id}/meeting books Meet event on primary calendar, optional invite to lead email; Buyers board "Book meeting"
+- Follow-up Gmail drafts auto-created hourly when follow-up date passes (approved outreach, not replied)
+- Episode page Share on LinkedIn

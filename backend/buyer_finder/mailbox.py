@@ -10,6 +10,7 @@ from email.utils import parseaddr, parsedate_to_datetime
 
 import httpx
 from fastapi import Depends, HTTPException
+from pydantic import BaseModel, Field
 from pymongo.errors import DuplicateKeyError
 
 from server import api_router, db, User, require_admin, _parse_llm_json
@@ -229,6 +230,39 @@ async def bf_lead_replies(lead_id: str, user: User = Depends(require_admin)):
     return {"replies": items}
 
 
+async def _gmail_create_draft(cid: str, to: str, subject: str, body: str, draft_id: str = None) -> dict:
+    payload = {"message": {"raw": _raw_email(to, subject, body)}}
+    base = "https://gmail.googleapis.com/gmail/v1/users/me/drafts"
+    r = await call_provider(cid, "PUT", f"{base}/{draft_id}", json={"id": draft_id, **payload}) if draft_id else None
+    if r is None or r.status_code == 404:
+        r = await call_provider(cid, "POST", base, json=payload)
+    if r.status_code >= 400:
+        raise HTTPException(502, f"Gmail couldn't save the draft ({r.status_code})")
+    return r.json()
+
+
+async def draft_due_follow_ups() -> int:
+    cid = _mailboxes().get("gmail")
+    if not cid:
+        return 0
+    now = datetime.now(timezone.utc).isoformat()
+    due = await db.bf_leads.find({"follow_up_status": "scheduled", "follow_up_at": {"$lte": now}, "contact_email": {"$nin": [None, ""]},
+                                  "outreach.follow_up": {"$nin": [None, ""]}, "outreach.approved_at": {"$nin": [None, ""]}, "outreach.follow_up_draft_id": {"$exists": False},
+                                  "status": {"$nin": ["replied", "won", "lost", "archived"]}}, {"_id": 0}).to_list(50)
+    made = 0
+    for lead in due:
+        o = lead["outreach"]
+        subject = o.get("email_subject") or "Following up"
+        try:
+            d = await _gmail_create_draft(cid, lead["contact_email"], subject if subject.lower().startswith("re:") else f"Re: {subject}", o["follow_up"])
+        except Exception as e:
+            logger.warning(f"Follow-up draft failed for {lead['lead_id']}: {e}")
+            continue
+        await db.bf_leads.update_one({"lead_id": lead["lead_id"]}, {"$set": {"outreach.follow_up_draft_id": d["id"], "outreach.follow_up_draft_at": now}})
+        made += 1
+    return made
+
+
 def _raw_email(to: str, subject: str, body: str) -> str:
     from email.message import EmailMessage
     msg = EmailMessage()
@@ -246,15 +280,7 @@ async def save_gmail_draft(lead: dict) -> dict:
         raise HTTPException(400, "This lead has no public email address")
     if not o.get("approved_at"):
         raise HTTPException(400, "Approve the outreach first")
-    body = {"message": {"raw": _raw_email(lead["contact_email"], o.get("email_subject") or "Hello", o.get("email") or "")}}
-    old = o.get("gmail_draft_id")
-    base = "https://gmail.googleapis.com/gmail/v1/users/me/drafts"
-    r = await call_provider(cid, "PUT", f"{base}/{old}", json={"id": old, **body}) if old else None
-    if r is None or r.status_code == 404:
-        r = await call_provider(cid, "POST", base, json=body)
-    if r.status_code >= 400:
-        raise HTTPException(502, f"Gmail couldn't save the draft ({r.status_code})")
-    d = r.json()
+    d = await _gmail_create_draft(cid, lead["contact_email"], o.get("email_subject") or "Hello", o.get("email") or "", o.get("gmail_draft_id"))
     info = {"outreach.gmail_draft_id": d["id"], "outreach.gmail_message_id": d.get("message", {}).get("id"),
             "outreach.gmail_draft_at": datetime.now(timezone.utc).isoformat()}
     await db.bf_leads.update_one({"lead_id": lead["lead_id"]}, {"$set": info})
@@ -267,3 +293,62 @@ async def bf_gmail_draft(lead_id: str, user: User = Depends(require_admin)):
     if not lead:
         raise HTTPException(404, "Lead not found")
     return await save_gmail_draft(lead)
+
+
+class MeetingReq(BaseModel):
+    start: datetime
+    duration_min: int = Field(30, ge=15, le=240)
+    title: str = Field("", max_length=150)
+    notes: str = Field("", max_length=2000)
+    invite_buyer: bool = False
+
+
+@api_router.post("/buyer-finder/leads/{lead_id}/meeting")
+async def bf_book_meeting(lead_id: str, req: MeetingReq, user: User = Depends(require_admin)):
+    cid = os.environ.get("GCAL_CONNECTION_ID", "").strip()
+    if not cid:
+        raise HTTPException(400, "Connect Google Calendar first")
+    lead = await db.bf_leads.find_one({"lead_id": lead_id}, {"_id": 0, "keys": 0})
+    if not lead:
+        raise HTTPException(404, "Lead not found")
+    if req.invite_buyer and not lead.get("contact_email"):
+        raise HTTPException(400, "This lead has no public email to invite")
+    start = req.start if req.start.tzinfo else req.start.replace(tzinfo=timezone.utc)
+    who = lead.get("company") or lead.get("full_name") or lead.get("author") or "Buyer"
+    event = {"summary": req.title or f"Wall Street Terminal × {who}",
+             "description": "\n\n".join(x for x in (req.notes, f"Their request: {lead.get('requested') or ''}", f"Source: {lead.get('post_url')}",
+                                                    f"Lead: {os.environ.get('SITE_URL', '').rstrip('/')}/services/buyer-finder?lead={lead_id}") if x),
+             "start": {"dateTime": start.isoformat()}, "end": {"dateTime": (start + timedelta(minutes=req.duration_min)).isoformat()},
+             "conferenceData": {"createRequest": {"requestId": f"{lead_id}-{int(time.time())}", "conferenceSolutionKey": {"type": "hangoutsMeet"}}},
+             "attendees": [{"email": lead["contact_email"]}] if req.invite_buyer else []}
+    old = (lead.get("meeting") or {}).get("event_id")
+    base = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+    params = {"conferenceDataVersion": 1, "sendUpdates": "all" if req.invite_buyer else "none"}
+    r = await call_provider(cid, "PATCH", f"{base}/{old}", params=params, json=event) if old else None
+    if r is None or r.status_code in (404, 410):
+        r = await call_provider(cid, "POST", base, params=params, json=event)
+    if r.status_code >= 400:
+        raise HTTPException(502, f"Google Calendar couldn't book it ({r.status_code})")
+    e = r.json()
+    meeting = {"event_id": e["id"], "html_link": e.get("htmlLink"), "meet_link": e.get("hangoutLink"), "start": event["start"]["dateTime"],
+               "end": event["end"]["dateTime"], "invited": req.invite_buyer, "booked_at": datetime.now(timezone.utc).isoformat()}
+    upd = {"meeting": meeting}
+    if lead.get("status") in ("new", "contacted", "replied"):
+        upd["status"] = "meeting"
+    await db.bf_leads.update_one({"lead_id": lead_id}, {"$set": upd})
+    return meeting
+
+
+@api_router.delete("/buyer-finder/leads/{lead_id}/meeting")
+async def bf_cancel_meeting(lead_id: str, user: User = Depends(require_admin)):
+    lead = await db.bf_leads.find_one({"lead_id": lead_id}, {"meeting": 1})
+    m = (lead or {}).get("meeting")
+    if not m:
+        raise HTTPException(404, "No meeting booked")
+    r = await call_provider(os.environ["GCAL_CONNECTION_ID"].strip(), "DELETE",
+                            f"https://www.googleapis.com/calendar/v3/calendars/primary/events/{m['event_id']}",
+                            params={"sendUpdates": "all" if m.get("invited") else "none"})
+    if r.status_code >= 400 and r.status_code not in (404, 410):
+        raise HTTPException(502, f"Google Calendar couldn't cancel it ({r.status_code})")
+    await db.bf_leads.update_one({"lead_id": lead_id}, {"$unset": {"meeting": ""}})
+    return {"ok": True}

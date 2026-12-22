@@ -528,5 +528,7 @@ async def _sync_mail():
         try:
             await ensure_indexes()
             await sync_replies()
+            from .mailbox import draft_due_follow_ups
+            await draft_due_follow_ups()
         except Exception as e:
             logger.warning(f"Reply sync failed: {e}")
