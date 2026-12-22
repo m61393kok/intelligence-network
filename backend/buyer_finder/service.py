@@ -388,7 +388,16 @@ async def bf_save_outreach(lead_id: str, req: OutreachEdit, user: User = Depends
     upd["outreach.approved_at"] = _now().isoformat() if req.approve else None
     upd["outreach.approved_by"] = user.email if req.approve else None
     await db.bf_leads.update_one({"lead_id": lead_id}, {"$set": upd})
-    return (await bf_lead(lead_id, user))["outreach"]
+    fresh = await bf_lead(lead_id, user)
+    out = dict(fresh["outreach"])
+    if req.approve and fresh.get("contact_email"):
+        from .mailbox import save_gmail_draft, _mailboxes
+        if _mailboxes().get("gmail"):
+            try:
+                out["gmail_draft"] = await save_gmail_draft(fresh)
+            except HTTPException as e:
+                out["gmail_draft_error"] = e.detail
+    return out
 
 
 @api_router.get("/buyer-finder/stats")

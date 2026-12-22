@@ -227,3 +227,43 @@ async def bf_lead_replies(lead_id: str, user: User = Depends(require_admin)):
     items = await db.bf_replies.find({"lead_id": lead_id}, {"_id": 0}).sort("received_at", -1).to_list(100)
     await db.bf_replies.update_many({"lead_id": lead_id, "read": False}, {"$set": {"read": True}})
     return {"replies": items}
+
+
+def _raw_email(to: str, subject: str, body: str) -> str:
+    from email.message import EmailMessage
+    msg = EmailMessage()
+    msg["To"], msg["Subject"] = to, subject
+    msg.set_content(body)
+    return base64.urlsafe_b64encode(msg.as_bytes()).decode()
+
+
+async def save_gmail_draft(lead: dict) -> dict:
+    cid = _mailboxes().get("gmail")
+    if not cid:
+        raise HTTPException(400, "Connect Gmail first")
+    o = lead.get("outreach") or {}
+    if not lead.get("contact_email"):
+        raise HTTPException(400, "This lead has no public email address")
+    if not o.get("approved_at"):
+        raise HTTPException(400, "Approve the outreach first")
+    body = {"message": {"raw": _raw_email(lead["contact_email"], o.get("email_subject") or "Hello", o.get("email") or "")}}
+    old = o.get("gmail_draft_id")
+    base = "https://gmail.googleapis.com/gmail/v1/users/me/drafts"
+    r = await call_provider(cid, "PUT", f"{base}/{old}", json={"id": old, **body}) if old else None
+    if r is None or r.status_code == 404:
+        r = await call_provider(cid, "POST", base, json=body)
+    if r.status_code >= 400:
+        raise HTTPException(502, f"Gmail couldn't save the draft ({r.status_code})")
+    d = r.json()
+    info = {"outreach.gmail_draft_id": d["id"], "outreach.gmail_message_id": d.get("message", {}).get("id"),
+            "outreach.gmail_draft_at": datetime.now(timezone.utc).isoformat()}
+    await db.bf_leads.update_one({"lead_id": lead["lead_id"]}, {"$set": info})
+    return {"draft_id": d["id"], "url": f"https://mail.google.com/mail/u/0/#drafts?compose={d.get('message', {}).get('id', '')}"}
+
+
+@api_router.post("/buyer-finder/leads/{lead_id}/gmail-draft")
+async def bf_gmail_draft(lead_id: str, user: User = Depends(require_admin)):
+    lead = await db.bf_leads.find_one({"lead_id": lead_id}, {"_id": 0})
+    if not lead:
+        raise HTTPException(404, "Lead not found")
+    return await save_gmail_draft(lead)

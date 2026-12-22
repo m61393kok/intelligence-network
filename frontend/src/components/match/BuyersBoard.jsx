@@ -7,7 +7,8 @@ const usd = (n) => `$${Number(n || 0).toLocaleString()}`;
 const sel = 'bg-black border border-white/20 h-8 px-2 text-xs w-full';
 
 const Card = ({ l, stages, onMove, onRemove }) => (
-  <div className="border border-white/15 p-2.5 space-y-2 bg-black min-w-0" data-testid={`buyers-card-${l.lead_id}`}>
+  <div draggable onDragStart={(e) => { e.dataTransfer.setData('text/plain', l.lead_id); e.dataTransfer.effectAllowed = 'move'; }}
+    className="border border-white/15 p-2.5 space-y-2 bg-black min-w-0 cursor-grab active:cursor-grabbing active:opacity-60 transition-opacity" data-testid={`buyers-card-${l.lead_id}`}>
     <div className="flex items-start justify-between gap-2">
       <p className="text-sm text-white leading-snug break-words min-w-0">{l.company || l.full_name || l.author || 'Buyer'}</p>
       <span className={`text-xs font-bold px-1.5 ${l.tier === 'hot' ? 'bg-white text-black' : 'border border-white/30'}`}>{l.score}</span>
@@ -28,18 +29,26 @@ const Card = ({ l, stages, onMove, onRemove }) => (
 
 export const BuyersBoard = () => {
   const [d, setD] = useState(null);
+  const [over, setOver] = useState(null);
   const load = useCallback(() => call('/buyer-finder/deal-room').then(setD).catch((e) => toast.error(e.message)), []);
   useEffect(() => { load(); }, [load]);
   if (!d) return null;
-  const move = (id, status) => call(`/buyer-finder/leads/${id}`, 'PATCH', { status }).then(load).catch((e) => toast.error(e.message));
+  const move = (id, status) => {
+    const lead = d.leads.find((x) => x.lead_id === id);
+    if (!lead || lead.status === status) return;
+    setD({ ...d, leads: d.leads.map((x) => (x.lead_id === id ? { ...x, status } : x)) });
+    call(`/buyer-finder/leads/${id}`, 'PATCH', { status }).then(load).catch((e) => { toast.error(e.message); load(); });
+  };
   const remove = (id) => call(`/buyer-finder/leads/${id}/deal-room`, 'DELETE').then(load);
   return (
     <div data-testid="buyers-board">
-      <p className="text-sm text-zinc-400 mb-6">Buyer leads you sent from the AI Buyer Finder. Move them through your sales stages; follow-ups and new replies show on each card.</p>
+      <p className="text-sm text-zinc-400 mb-6">Buyer leads you sent from the AI Buyer Finder. Drag cards between stages (or use the stage menu); follow-ups and new replies show on each card.</p>
       {!d.leads.length && <p className="text-zinc-500" data-testid="buyers-empty">No buyers yet — open a lead in the AI Buyer Finder and click “Send to Deal Room”.</p>}
       <div className="grid grid-flow-col auto-cols-[13rem] lg:grid-flow-row lg:grid-cols-7 gap-2 overflow-x-auto lg:overflow-visible pb-4">
         {d.stages.map((s) => (
-          <div key={s} className="space-y-2 min-w-0" data-testid={`buyers-col-${s}`}>
+          <div key={s} className={`space-y-2 min-w-0 min-h-[12rem] p-1 transition-colors ${over === s ? 'bg-white/10 outline outline-1 outline-white/40' : ''}`} data-testid={`buyers-col-${s}`}
+            onDragOver={(e) => { e.preventDefault(); setOver(s); }} onDragLeave={() => setOver((c) => (c === s ? null : c))}
+            onDrop={(e) => { e.preventDefault(); setOver(null); move(e.dataTransfer.getData('text/plain'), s); }}>
             <div className="border-b border-white/20 pb-2">
               <p className="text-[10px] uppercase tracking-[0.2em] text-zinc-400 truncate">{s}</p>
               <p className="font-mono text-[11px] text-zinc-500 truncate" data-testid={`buyers-total-${s}`}>{d.totals[s].count} · {usd(d.totals[s].value)}</p>

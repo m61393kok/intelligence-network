@@ -412,3 +412,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Gmail connected (GMAIL_CONNECTION_ID); buyer_finder/mailbox.py matches replies by lead contact_email, AI summary, auto-moves new/contacted -> replied (not for automated senders); per-provider cursors; synced hourly via cron/buyer-finder and "Check replies now"
 - Outlook supported in code (OUTLOOK_CONNECTION_ID) but user skipped connecting
 - Tested iteration_26
+
+## 2026-12-22
+- Gmail drafts: approving outreach for a lead with email saves/updates a Gmail draft (POST /api/buyer-finder/leads/{id}/gmail-draft)
+- Buyers board drag-and-drop between stages
+- Socials: LinkedIn + Reddit added (footer, menu, email footer, JSON-LD)
+- Google Calendar meeting booking pending (calendar connect card not completed)

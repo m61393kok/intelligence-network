@@ -1647,7 +1647,9 @@ def _email_shell(kicker: str, title: str, inner: str, base_url: str, cta: str, w
             '<p style="font-size:11px;color:#888;margin-top:12px">Follow us: '
             '<a href="https://www.youtube.com/@WallStreetTerminaltv" style="color:#fff">YouTube</a> · '
             '<a href="https://x.com/WallSteetTermin" style="color:#fff">X</a> · '
-            '<a href="https://www.instagram.com/wallstreetterminal/" style="color:#fff">Instagram</a></p></td></tr></table>')
+            '<a href="https://www.instagram.com/wallstreetterminal/" style="color:#fff">Instagram</a> · '
+            '<a href="https://www.linkedin.com/in/wall-street-terminal-13a137458" style="color:#fff">LinkedIn</a> · '
+            '<a href="https://www.reddit.com/user/WallStreetTerminal/" style="color:#fff">Reddit</a></p></td></tr></table>')
 
 async def _send_briefing_emails(ep: dict, summary: str, heads: list, base_url: str):
     date = datetime.now(NY).date().isoformat()

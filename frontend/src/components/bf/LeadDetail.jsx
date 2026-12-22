@@ -15,7 +15,17 @@ const Outreach = ({ lead, onChange }) => {
   const [o, setO] = useState(lead.outreach || null);
   const [busy, setBusy] = useState(false);
   const gen = () => { setBusy(true); call(`/buyer-finder/leads/${lead.lead_id}/outreach`, 'POST').then(setO).catch((e) => toast.error(e.message)).finally(() => setBusy(false)); };
-  const save = (approve) => call(`/buyer-finder/leads/${lead.lead_id}/outreach`, 'PUT', { ...o, approve }).then((r) => { setO(r); onChange(); toast.success(approve ? 'Approved — ready to send' : 'Draft saved'); }).catch((e) => toast.error(e.message));
+  const save = (approve) => {
+    const body = Object.fromEntries(['email_subject', 'email', 'linkedin', 'social_reply', 'follow_up', 'proposal'].map((k) => [k, o[k] || '']));
+    call(`/buyer-finder/leads/${lead.lead_id}/outreach`, 'PUT', { ...body, approve }).then((r) => {
+      setO(r);
+      onChange();
+      if (r.gmail_draft) toast.success('Approved — saved as a Gmail draft', { action: { label: 'Open Gmail', onClick: () => window.open(r.gmail_draft.url, '_blank') } });
+      else if (r.gmail_draft_error) toast.error(`Approved, but the Gmail draft failed: ${r.gmail_draft_error}`);
+      else toast.success(approve ? 'Approved — ready to send' : 'Draft saved');
+    }).catch((e) => toast.error(e.message));
+  };
+  const draft = () => call(`/buyer-finder/leads/${lead.lead_id}/gmail-draft`, 'POST').then((r) => { setO({ ...o, gmail_draft_id: r.draft_id }); toast.success('Saved to Gmail drafts'); window.open(r.url, '_blank'); }).catch((e) => toast.error(e.message));
   if (!o) return <button type="button" onClick={gen} disabled={busy} className={btn} data-testid="bf-outreach-generate"><Wand2 className="w-3.5 h-3.5" />{busy ? 'Writing…' : 'Write outreach drafts'}</button>;
   const approved = !!o.approved_at;
   return (
@@ -32,6 +42,8 @@ const Outreach = ({ lead, onChange }) => {
         <button type="button" onClick={() => save(false)} className={btn} data-testid="bf-outreach-save">Save draft</button>
         <button type="button" onClick={() => save(true)} className={`${btn} bg-white text-black`} data-testid="bf-outreach-approve"><Check className="w-3.5 h-3.5" />Approve</button>
         <button type="button" onClick={gen} disabled={busy} className={btn} data-testid="bf-outreach-regenerate">{busy ? 'Writing…' : 'Rewrite'}</button>
+        {approved && lead.contact_email && <button type="button" onClick={draft} className={btn} data-testid="bf-gmail-draft">{o.gmail_draft_id ? 'Update Gmail draft' : 'Save as Gmail draft'}</button>}
+        {o.gmail_draft_id && <a className={btn} href="https://mail.google.com/mail/u/0/#drafts" target="_blank" rel="noreferrer" data-testid="bf-gmail-open">Open Gmail drafts</a>}
         {approved && lead.contact_email && <a className={btn} href={`mailto:${lead.contact_email}?subject=${encodeURIComponent(o.email_subject)}&body=${encodeURIComponent(o.email)}`} data-testid="bf-send-email">Open in email</a>}
       </div>
       <p className="text-[11px] text-zinc-500" data-testid="bf-outreach-note">{approved ? `Approved ${new Date(o.approved_at).toLocaleString()}. Nothing is sent automatically — send it yourself, then mark the lead as contacted.` : 'Nothing is sent automatically. Review, edit and approve first.'}</p>
