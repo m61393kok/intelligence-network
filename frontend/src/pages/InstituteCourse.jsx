@@ -49,10 +49,12 @@ const AdminPanel = ({ c, reload }) => {
 
 const NotifyMe = ({ courseId, user }) => {
   const [done, setDone] = useState(false);
+  const [pending, setPending] = useState(false);
   const [email, setEmail] = useState('');
   useEffect(() => { if (user) call(`/institute/courses/${courseId}/notify`).then((r) => setDone(r.notified)).catch(() => {}); }, [courseId, user]);
+  if (pending) return <span className="text-sm text-zinc-300" data-testid="wsti-notify-pending">Check your inbox — confirm your email to join the waitlist</span>;
   if (done) return <span className="text-sm text-zinc-300" data-testid="wsti-notify-done">We'll email you when it opens</span>;
-  const go = (e) => { e.preventDefault(); call(`/institute/courses/${courseId}/notify`, 'POST', { email: user ? null : email }).then(() => setDone(true)).catch((er) => toast.error(er.message)); };
+  const go = (e) => { e.preventDefault(); call(`/institute/courses/${courseId}/notify`, 'POST', { email: user ? null : email }).then((r) => (r.confirmed ? setDone(true) : setPending(true))).catch((er) => toast.error(er.message)); };
   return (
     <form onSubmit={go} className="flex gap-2" data-testid="wsti-notify-form">
       {!user && <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" className={`${inp} w-56`} data-testid="wsti-notify-email" />}

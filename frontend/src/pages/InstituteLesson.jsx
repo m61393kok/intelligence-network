@@ -46,6 +46,7 @@ const Quiz = ({ les }) => {
         <div className="mt-8 flex flex-wrap items-center gap-4" data-testid="wsti-quiz-score">
           <p className="text-2xl font-semibold">{res.score} / {res.total}</p>
           <button type="button" className={btn} onClick={() => { setRes(null); setAns({}); }} data-testid="wsti-quiz-retry">Try again</button>
+          {res.counts_for_certificate === false && <p className="text-xs text-zinc-300 w-full" data-testid="wsti-quiz-not-counted">This retake came within {res.retry_minutes} minutes of your last attempt, so it is practice only and does not count toward your certificate.</p>}
           <p className="text-xs text-zinc-500 w-full">{res.note}</p>
         </div>
       )}

@@ -5,6 +5,7 @@ import { ArrowRight } from 'lucide-react';
 import { call } from '../components/gm/common';
 import { useAuth } from '../App';
 import { Shell } from '../components/svc/Shell';
+import { Leaderboard } from '../components/wsti/Leaderboard';
 
 const usd = (n) => (n ? `$${n.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Coming soon');
 
@@ -79,6 +80,7 @@ export default function Institute() {
               </div>
             ))}
           </section>
+          <Leaderboard />
           <section className="mt-14 text-xs text-zinc-500 space-y-2 max-w-3xl" data-testid="wsti-disclaimer">
             {d.proposed_additions.map((p) => <p key={p}>Proposed addition: {p}</p>)}
             <p>WSTI is an independent education provider and is not affiliated with or endorsed by FINRA, MSRB, NASAA, NFA, CFA Institute or CFP Board. Courses do not confer a license, designation or job, and WSTI practice scores do not predict official exam results. Exam facts are checked against official sources; items marked “Needs verification” are still being confirmed.</p>

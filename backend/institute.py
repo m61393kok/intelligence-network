@@ -100,6 +100,9 @@ async def institute_lesson(lesson_id: str, user: Optional[User] = Depends(get_cu
     return out
 
 
+RETRY_MIN = 10
+
+
 class Answers(BaseModel):
     answers: dict[str, str]
 
@@ -107,15 +110,22 @@ class Answers(BaseModel):
 @api_router.post("/institute/lessons/{lesson_id}/check")
 async def institute_check(lesson_id: str, req: Answers, user: Optional[User] = Depends(get_current_user)):
     les, _ = await _lesson_for(lesson_id, user)
+    qs = les.get("questions", [])
+    if not qs or any(not req.answers.get(q["id"]) for q in qs):
+        raise HTTPException(422, "Answer every question before checking — answers are revealed after you submit")
     results = []
     for q in les.get("questions", []):
         picked = req.answers.get(q["id"])
         results.append({"id": q["id"], "picked": picked, "correct": q["answer"], "is_correct": picked == q["answer"], "explanation": q["explanation"],
                         "why_wrong": (q.get("distractors") or {}).get(picked) if picked and picked != q["answer"] else None, "remediation": q.get("remediation")})
     score = sum(r["is_correct"] for r in results)
+    counts = True
     if user:
-        await db.wsti_attempts.insert_one({"user_id": user.user_id, "lesson_id": lesson_id, "score": score, "total": len(results), "at": _now()})
-    return {"score": score, "total": len(results), "results": results,
+        recent = await db.wsti_attempts.find_one({"user_id": user.user_id, "lesson_id": lesson_id}, sort=[("at", -1)])
+        counts = not (recent and datetime.now(timezone.utc) - datetime.fromisoformat(recent["at"]) < timedelta(minutes=RETRY_MIN))
+        await db.wsti_attempts.insert_one({"user_id": user.user_id, "lesson_id": lesson_id, "course_id": les["course_id"], "score": score, "total": len(results),
+                                           "counts": counts, "at": _now()})
+    return {"score": score, "total": len(results), "results": results, "counts_for_certificate": counts, "retry_minutes": RETRY_MIN,
             "note": "WSTI practice scores show readiness by topic only; they do not predict an official exam result."}
 
 
@@ -384,6 +394,9 @@ proprietary question banks, never promise exam results, licenses or jobs, and gi
 Do not reveal answer keys to a lesson's knowledge-check questions before the student has submitted them; instead, guide them toward the reasoning."""
 
 
+PROF_DAILY_ENROLLED, PROF_DAILY_PREVIEW = 60, 5
+
+
 class TutorReq(BaseModel):
     course_id: str = Field(max_length=40)
     lesson_id: Optional[str] = Field(None, max_length=60)
@@ -405,6 +418,12 @@ async def _tutor_access(user: User, course_id: str, lesson_id: Optional[str]):
 @api_router.post("/institute/professor")
 async def professor(req: TutorReq, user: User = Depends(require_auth)):
     await _tutor_access(user, req.course_id, req.lesson_id)
+    if not is_admin(user):
+        cap = PROF_DAILY_ENROLLED if await _enrolled(user, req.course_id) else PROF_DAILY_PREVIEW
+        day = datetime.now(timezone.utc).date().isoformat()
+        used = await db.wsti_prof_usage.find_one_and_update({"user_id": user.user_id, "day": day}, {"$inc": {"n": 1}}, upsert=True, return_document=True)
+        if used["n"] > cap:
+            raise HTTPException(429, f"You've reached today's limit of {cap} AI Professor questions" + ("" if cap == PROF_DAILY_ENROLLED else " for preview lessons — enroll for more") + ". It resets at midnight UTC.")
     sid = req.session_id or f"prof_{uuid.uuid4().hex[:12]}"
     sess = await db.wsti_tutor.find_one({"session_id": sid, "user_id": user.user_id})
     if req.session_id and not sess:

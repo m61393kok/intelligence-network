@@ -12,7 +12,7 @@ PASS = 0.8
 async def _progress(user: User, course_id: str) -> dict:
     lessons = await db.wsti_lessons.find({"course_id": course_id, "status": "approved"}, {"_id": 0, "lesson_id": 1, "title": 1}).sort([("module_id", 1), ("order", 1)]).to_list(500)
     ids = [x["lesson_id"] for x in lessons]
-    passed = {a["lesson_id"] async for a in db.wsti_attempts.find({"user_id": user.user_id, "lesson_id": {"$in": ids}, "total": {"$gt": 0}}, {"_id": 0})
+    passed = {a["lesson_id"] async for a in db.wsti_attempts.find({"user_id": user.user_id, "lesson_id": {"$in": ids}, "total": {"$gt": 0}, "counts": {"$ne": False}}, {"_id": 0})
               if a["score"] / a["total"] >= PASS}
     cert = await db.wsti_certificates.find_one({"user_id": user.user_id, "course_id": course_id}, {"_id": 0, "cert_id": 1})
     return {"lessons": [{**x, "passed": x["lesson_id"] in passed} for x in lessons], "passed": len(passed), "total": len(ids),

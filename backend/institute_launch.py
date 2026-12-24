@@ -5,6 +5,7 @@ import hmac
 import logging
 import os
 import re
+from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 from urllib.parse import quote
 
@@ -12,7 +13,7 @@ from fastapi import BackgroundTasks, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from server import api_router, db, User, require_admin, get_current_user, html_escape, email_site
+from server import api_router, db, User, require_admin, is_admin, get_current_user, html_escape, email_site
 import mailer
 import institute
 
@@ -60,11 +61,56 @@ async def notify_me(course_id: str, req: NotifyReq, user: Optional[User] = Depen
     email = (user.email if user else (req.email or "")).strip().lower()
     if not EMAIL_RE.match(email):
         raise HTTPException(422, "Enter a valid email address")
-    await db.wsti_notify.update_one({"course_id": course_id, "email": email},
-                                    {"$setOnInsert": {"course_id": course_id, "email": email, "user_id": user.user_id if user else None, "created_at": institute._now()}}, upsert=True)
     if user:
+        await db.wsti_notify.update_one({"course_id": course_id, "email": email},
+                                        {"$set": {"confirmed": True, "user_id": user.user_id}, "$setOnInsert": {"course_id": course_id, "email": email, "created_at": institute._now()}}, upsert=True)
         await db.wsti_optout.delete_one({"email": email})
-    return {"ok": True}
+        return {"ok": True, "confirmed": True}
+    existing = await db.wsti_notify.find_one({"course_id": course_id, "email": email})
+    if existing and existing.get("confirmed") is not False:
+        return {"ok": True, "confirmed": True}
+    if existing and existing.get("sent_at", "") > (datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat():
+        return {"ok": True, "confirmed": False}
+    await db.wsti_notify.update_one({"course_id": course_id, "email": email},
+                                    {"$set": {"confirmed": False, "sent_at": institute._now()}, "$setOnInsert": {"course_id": course_id, "email": email, "created_at": institute._now()}}, upsert=True)
+    c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0, "title": 1})
+    link = f"{email_site()}/api/public/institute/confirm?c={quote(course_id)}&e={quote(email)}&t={_token(course_id + ':' + email)}"
+    html = (f'<table role="presentation" width="100%" style="background:#000"><tr><td style="padding:32px;font-family:Arial,sans-serif;color:#fff">'
+            f'<p style="font-size:11px;letter-spacing:3px;color:#888;margin:0 0 8px">WALL STREET TERMINAL INSTITUTE (WSTI)</p>'
+            f'<h1 style="font-size:22px;margin:0 0 12px">Confirm your spot on the {html_escape(c["title"])} waitlist</h1>'
+            f'<p style="color:#ccc">Someone (hopefully you) asked us to email this address when the course opens. Confirm to join the waitlist and get the launch offer.</p>'
+            f'<p style="margin-top:24px"><a href="{link}" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">Confirm my email</a></p>'
+            f'<p style="font-size:11px;color:#666;margin-top:24px">Didn\'t ask for this? Ignore this email and you won\'t hear from us.</p></td></tr></table>')
+    try:
+        await mailer.send_email(to=email, subject=f"Confirm: notify me when {c['title']} opens"[:150], html=html)
+    except Exception as e:
+        logger.warning(f"Waitlist confirmation to {email} not sent: {e}")
+        raise HTTPException(502, "We couldn't send the confirmation email — please try again")
+    return {"ok": True, "confirmed": False}
+
+
+@api_router.get("/public/institute/confirm", response_class=HTMLResponse)
+async def confirm_page(c: str = "", e: str = "", t: str = ""):
+    e = _check_pair(c, e, t)
+    return PAGE.format(f"<h2>Join the waitlist?</h2><p>Confirm that {html_escape(e)} should get an email when this WSTI course opens.</p>"
+                       f"<form method='post'><input type='hidden' name='c' value='{html_escape(c)}'><input type='hidden' name='e' value='{html_escape(e)}'>"
+                       f"<input type='hidden' name='t' value='{html_escape(t)}'><button type='submit' style='background:#fff;color:#000;border:0;padding:12px 20px;"
+                       "font-weight:bold;cursor:pointer'>Confirm</button></form>")
+
+
+@api_router.post("/public/institute/confirm", response_class=HTMLResponse)
+async def confirm(c: str = Form(""), e: str = Form(""), t: str = Form("")):
+    e = _check_pair(c, e, t)
+    await db.wsti_notify.update_one({"course_id": c, "email": e}, {"$set": {"confirmed": True, "confirmed_at": institute._now()}})
+    await db.wsti_optout.delete_one({"email": e})
+    return PAGE.format("<h2>You're on the waitlist</h2><p>We'll email you the moment the course opens, with your waitlist launch offer.</p>")
+
+
+def _check_pair(c: str, e: str, t: str) -> str:
+    e = e.strip().lower()
+    if not (c and e) or not hmac.compare_digest(_token(c + ":" + e), t):
+        raise HTTPException(400, "This confirmation link is not valid")
+    return e
 
 
 def _token(email: str) -> str:
@@ -99,7 +145,7 @@ async def unsubscribe(e: str = Form(""), t: str = Form("")):
 
 async def _recipients(course_id: str) -> list:
     out = {d["email"].lower() async for d in db.users.find({"email": {"$type": "string"}}, {"_id": 0, "email": 1})}
-    out |= {d["email"] async for d in db.wsti_notify.find({"course_id": course_id}, {"_id": 0, "email": 1})}
+    out |= {d["email"] async for d in db.wsti_notify.find({"course_id": course_id, "confirmed": {"$ne": False}}, {"_id": 0, "email": 1})}
     blocked = {d["email"] async for d in db.wsti_optout.find({}, {"_id": 0, "email": 1})}
     return sorted(e for e in out - blocked if EMAIL_RE.match(e))
 
@@ -127,7 +173,7 @@ async def _send_launch(course_id: str):
     c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0})
     lessons = await db.wsti_lessons.count_documents({"course_id": course_id, "status": "approved"})
     sent = 0
-    waitlisted = {d["email"] async for d in db.wsti_notify.find({"course_id": course_id}, {"_id": 0, "email": 1})}
+    waitlisted = {d["email"] async for d in db.wsti_notify.find({"course_id": course_id, "confirmed": {"$ne": False}}, {"_id": 0, "email": 1})}
     for email in await _recipients(course_id):
         if await db.wsti_launch_log.find_one({"course_id": course_id, "email": email}):
             continue
@@ -165,4 +211,24 @@ async def notify_status(course_id: str, user: Optional[User] = Depends(get_curre
 
 @api_router.get("/institute/admin/waitlist")
 async def waitlist_counts(user: User = Depends(require_admin)):
-    return {"counts": {d["_id"]: d["n"] async for d in db.wsti_notify.aggregate([{"$group": {"_id": "$course_id", "n": {"$sum": 1}}}])}}
+    return {"counts": {d["_id"]: d["n"] async for d in db.wsti_notify.aggregate([{"$match": {"confirmed": {"$ne": False}}}, {"$group": {"_id": "$course_id", "n": {"$sum": 1}}}])}}
+
+
+@api_router.get("/public/institute/leaderboard")
+async def leaderboard():
+    now = datetime.now(timezone.utc)
+    start = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
+    pipe = [{"$match": {"at": {"$gte": start.isoformat()}, "counts": {"$ne": False}}},
+            {"$group": {"_id": {"u": "$user_id", "l": "$lesson_id"}, "best": {"$max": "$score"}, "total": {"$max": "$total"}}},
+            {"$group": {"_id": "$_id.u", "points": {"$sum": "$best"}, "possible": {"$sum": "$total"}, "lessons": {"$sum": 1}}},
+            {"$sort": {"points": -1, "lessons": -1}}, {"$limit": 10}]
+    rows = []
+    async for r in db.wsti_attempts.aggregate(pipe):
+        u = await db.users.find_one({"user_id": r["_id"]}, {"_id": 0})
+        if not u or is_admin(User(**u)):
+            continue
+        parts = (u.get("name") or "WSTI Student").split()
+        rows.append({"rank": len(rows) + 1, "name": parts[0] + (f" {parts[-1][0]}." if len(parts) > 1 else ""), "points": r["points"],
+                     "accuracy": round(100 * r["points"] / r["possible"]) if r["possible"] else 0, "lessons": r["lessons"]})
+    return {"week_start": start.date().isoformat(), "leaders": rows}
+
