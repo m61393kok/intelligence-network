@@ -6,6 +6,7 @@ import { useAuth } from '../App';
 import { call } from '../components/gm/common';
 import { Shell, inp } from '../components/svc/Shell';
 import { Professor, Md } from '../components/wsti/Professor';
+import { OfferCountdown, CourseProgress } from '../components/wsti/CourseExtras';
 
 const usd = (n) => (n ? `$${n.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Coming soon');
 const btn = 'h-9 px-4 border border-white/30 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors disabled:opacity-40';
@@ -94,13 +95,21 @@ export default function InstituteCourse() {
       {c.routes?.includes('trading') && <p className="text-zinc-300 mt-4">From Classroom to Trading Floor.</p>}
       <p className="text-zinc-400 mt-5 max-w-3xl">{c.summary}</p>
       <div className="flex flex-wrap items-center gap-4 mt-8">
-        <span className="font-mono text-2xl" data-testid="wsti-course-price">{usd(c.price_usd)}</span>
+        {c.offer ? (
+          <span className="flex items-baseline gap-3" data-testid="wsti-offer">
+            <span className="font-mono text-2xl" data-testid="wsti-course-price">{usd(c.offer.price_usd)}</span>
+            <s className="font-mono text-zinc-500">{usd(c.price_usd)}</s>
+            <span className="text-[10px] uppercase tracking-[0.2em] bg-white text-black px-2 py-0.5">Waitlist ${c.offer.off_usd} off until {new Date(c.offer.ends_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>
+          </span>
+        ) : <span className="font-mono text-2xl" data-testid="wsti-course-price">{usd(c.price_usd)}</span>}
         {c.enrolled ? <span className="border border-white px-4 h-11 flex items-center text-[11px] uppercase tracking-[0.25em]" data-testid="wsti-enrolled">Enrolled</span>
           : !c.published ? <NotifyMe courseId={c.course_id} user={user} />
           : c.price_usd ? <button type="button" onClick={buy} disabled={busy} className="bg-white text-black h-11 px-8 text-[11px] uppercase tracking-[0.3em] font-semibold disabled:opacity-50" data-testid="wsti-buy">{busy ? 'Opening checkout…' : 'Enroll now'}</button>
             : <span className="text-sm text-zinc-500">Enrollment opens soon</span>}
         <span className="text-xs text-zinc-500">Online course only — official exam fees are paid separately to the exam provider.</span>
       </div>
+      {c.offer && <OfferCountdown offer={c.offer} onEnd={load} />}
+      {c.enrolled && <CourseProgress courseId={c.course_id} />}
       <div className="grid lg:grid-cols-3 gap-6 mt-14 text-sm">
         <div><p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-2">Who should enroll</p><p className="text-zinc-300">{c.target_learner} · {c.job_role}</p><p className="text-zinc-500 mt-2">Recommended preparation: {c.recommended_prep}</p></div>
         <div><p className="text-[10px] uppercase tracking-[0.3em] text-zinc-500 mb-2">You will be able to</p><ul className="list-disc ml-4 text-zinc-300 space-y-1">{c.outcomes.map((o) => <li key={o}>{o}</li>)}</ul><p className="text-zinc-500 mt-2">{c.workload}</p></div>

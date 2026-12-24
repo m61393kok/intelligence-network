@@ -234,19 +234,26 @@ async def chat_shoutout(msg_id: str, user: User = Depends(require_admin)):
     return {"shoutout": new}
 
 
-async def shoutout_candidates() -> tuple:
+async def shoutout_candidates(hours: int = 24) -> tuple:
     picked = await db.live_chat.find({"shoutout": "picked", "deleted": {"$ne": True}}, {"_id": 0}).sort("at", 1).to_list(2)
     if picked:
         return picked, "picked"
-    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    since = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
     pool = await db.live_chat.find({"at": {"$gt": since}, "deleted": {"$ne": True}, "shoutout": {"$ne": "read"}, "text": {"$regex": r"\?"}},
                                    {"_id": 0}).sort("at", -1).to_list(40)
     return [m for m in pool if len(m["text"]) >= 15], "ai"
 
 
-async def mark_read(msg_ids: list, episode_id: str):
-    if msg_ids:
-        await db.live_chat.update_many({"msg_id": {"$in": msg_ids}}, {"$set": {"shoutout": "read", "episode_id": episode_id}})
+def _excerpt(script: str, name: str) -> str:
+    lines = [ln.strip() for ln in (script or "").splitlines() if ln.strip()]
+    i = next((k for k, ln in enumerate(lines) if name and re.search(rf"\b{re.escape(name)}\b", ln)), None)
+    return "\n".join(lines[i:i + 4])[:1500] if i is not None else ""
+
+
+async def mark_read(msg_ids: list, episode_id: str, script: str = ""):
+    for m in await db.live_chat.find({"msg_id": {"$in": msg_ids}}, {"_id": 0, "msg_id": 1, "name": 1}).to_list(10):
+        await db.live_chat.update_one({"msg_id": m["msg_id"]}, {"$set": {"shoutout": "read", "episode_id": episode_id, "answer_excerpt": _excerpt(script, m["name"]),
+                                                                         "answered_at": datetime.now(timezone.utc).isoformat()}})
 
 
 @api_router.get("/public/live/shoutouts")
@@ -257,3 +264,15 @@ async def chat_shoutouts():
         ep = await db.episodes.find_one({"episode_id": m["episode_id"], "in_feed": True}, {"_id": 0, "title": 1})
         m["episode_title"] = ep["title"] if ep else None
     return {"shoutouts": [m for m in msgs if m["episode_title"]]}
+
+
+@api_router.get("/public/live/questions/{msg_id}")
+async def chat_question(msg_id: str):
+    m = await db.live_chat.find_one({"msg_id": msg_id, "shoutout": "read", "deleted": {"$ne": True}},
+                                    {"_id": 0, "msg_id": 1, "name": 1, "text": 1, "at": 1, "episode_id": 1, "answer_excerpt": 1, "answered_at": 1})
+    ep = m and await db.episodes.find_one({"episode_id": m.get("episode_id"), "in_feed": True, "audio_status": "ready"},
+                                          {"_id": 0, "episode_id": 1, "title": 1, "kind": 1, "clip_status": 1, "feed_published_at": 1})
+    if not ep:
+        raise HTTPException(404, "Question not found")
+    m["episode"] = {**ep, "has_clip": ep.pop("clip_status", None) == "ready"}
+    return m

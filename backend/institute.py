@@ -4,7 +4,7 @@ import logging
 import os
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 import httpx
@@ -70,7 +70,8 @@ async def institute_course(course_id: str, user: Optional[User] = Depends(get_cu
     if not admin:
         c.pop("published_by", None)
     waitlist = await db.wsti_notify.count_documents({"course_id": course_id}) if admin else None
-    return {**c, "lessons": lessons, "enrolled": enrolled, "is_admin": admin, "preview_lesson": preview, "jobs": jobs, "waitlist": waitlist}
+    return {**c, "lessons": lessons, "enrolled": enrolled, "is_admin": admin, "preview_lesson": preview, "jobs": jobs, "waitlist": waitlist,
+            "offer": None if enrolled else await launch_offer(user, c)}
 
 
 async def _lesson_for(lesson_id: str, user: Optional[User]) -> tuple:
@@ -118,22 +119,35 @@ async def institute_check(lesson_id: str, req: Answers, user: Optional[User] = D
             "note": "WSTI practice scores show readiness by topic only; they do not predict an official exam result."}
 
 
+OFFER_USD, OFFER_HOURS = 50, 48
+
+
+async def launch_offer(user: Optional[User], c: dict) -> Optional[dict]:
+    if not (user and c.get("published_at") and c.get("price_usd")):
+        return None
+    ends = datetime.fromisoformat(c["published_at"]) + timedelta(hours=OFFER_HOURS)
+    if datetime.now(timezone.utc) >= ends or not await db.wsti_notify.find_one({"course_id": c["course_id"], "email": user.email.lower()}):
+        return None
+    return {"off_usd": OFFER_USD, "price_usd": round(max(c["price_usd"] - OFFER_USD, 1), 2), "ends_at": ends.isoformat()}
+
+
 @api_router.post("/institute/courses/{course_id}/checkout")
 async def institute_checkout(course_id: str, request: Request, user: User = Depends(require_auth)):
-    c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0, "title": 1, "price_usd": 1, "published": 1})
+    c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0, "course_id": 1, "title": 1, "price_usd": 1, "published": 1, "published_at": 1})
     if not c or not c.get("price_usd") or not c.get("published"):
         raise HTTPException(400, "This course is not on sale yet")
     if await _enrolled(user, course_id):
         raise HTTPException(409, "You are already enrolled")
     base = public_base(request)
-    amount = int(round(c["price_usd"] * 100))
+    offer = await launch_offer(user, c)
+    amount = int(round((offer["price_usd"] if offer else c["price_usd"]) * 100))
     s = await asyncio.to_thread(lambda: stripe.checkout.Session.create(
         mode="payment", customer_email=user.email,
         line_items=[{"price_data": {"currency": "usd", "unit_amount": amount, "product_data": {"name": f"WSTI · {c['title']} (online course)"}}, "quantity": 1}],
         success_url=f"{base}/institute/course/{course_id}?wsti_session={{CHECKOUT_SESSION_ID}}", cancel_url=f"{base}/institute/course/{course_id}",
         metadata={"kind": "wsti_course", "course_id": course_id, "user_id": user.user_id}))
     await db.wsti_payments.insert_one({"session_id": s.id, "course_id": course_id, "user_id": user.user_id, "email": user.email, "amount": amount / 100,
-                                       "status": "pending_payment", "created_at": _now()})
+                                       "launch_offer": bool(offer), "status": "pending_payment", "created_at": _now()})
     return {"checkout_url": s.url}
 
 

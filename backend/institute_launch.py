@@ -8,7 +8,7 @@ import re
 from typing import List, Optional
 from urllib.parse import quote
 
-from fastapi import BackgroundTasks, Depends, HTTPException
+from fastapi import BackgroundTasks, Depends, Form, HTTPException
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
@@ -71,15 +71,30 @@ def _token(email: str) -> str:
     return hmac.new(os.environ["WEBHOOK_CRON_SECRET"].encode(), f"wsti:{email}".encode(), hashlib.sha256).hexdigest()[:32]
 
 
-@api_router.get("/public/institute/unsubscribe", response_class=HTMLResponse)
-async def unsubscribe(e: str = "", t: str = ""):
+PAGE = "<html><head><meta name='robots' content='noindex'></head><body style='font-family:Arial;background:#000;color:#fff;padding:40px'>{}</body></html>"
+
+
+def _check(e: str, t: str) -> str:
     e = e.strip().lower()
     if not e or not hmac.compare_digest(_token(e), t):
         raise HTTPException(400, "This unsubscribe link is not valid")
+    return e
+
+
+@api_router.get("/public/institute/unsubscribe", response_class=HTMLResponse)
+async def unsubscribe_confirm(e: str = "", t: str = ""):
+    e = _check(e, t)
+    return PAGE.format(f"<h2>Stop course emails?</h2><p>{html_escape(e)} will no longer receive course launch emails from Wall Street Terminal Institute.</p>"
+                       f"<form method='post'><input type='hidden' name='e' value='{html_escape(e)}'><input type='hidden' name='t' value='{html_escape(t)}'>"
+                       "<button type='submit' style='background:#fff;color:#000;border:0;padding:12px 20px;font-weight:bold;cursor:pointer'>Confirm unsubscribe</button></form>")
+
+
+@api_router.post("/public/institute/unsubscribe", response_class=HTMLResponse)
+async def unsubscribe(e: str = Form(""), t: str = Form("")):
+    e = _check(e, t)
     await db.wsti_optout.update_one({"email": e}, {"$set": {"email": e, "at": institute._now()}}, upsert=True)
     await db.wsti_notify.delete_many({"email": e})
-    return ("<html><body style='font-family:Arial;background:#000;color:#fff;padding:40px'><h2>You're unsubscribed</h2>"
-            "<p>You won't receive more course launch emails from Wall Street Terminal Institute.</p></body></html>")
+    return PAGE.format("<h2>You're unsubscribed</h2><p>You won't receive more course launch emails from Wall Street Terminal Institute.</p>")
 
 
 async def _recipients(course_id: str) -> list:
@@ -89,7 +104,7 @@ async def _recipients(course_id: str) -> list:
     return sorted(e for e in out - blocked if EMAIL_RE.match(e))
 
 
-def _launch_html(c: dict, email: str, lessons: int) -> str:
+def _launch_html(c: dict, email: str, lessons: int, waitlisted: bool = False) -> str:
     site = email_site()
     unsub = f"{site}/api/public/institute/unsubscribe?e={quote(email)}&t={_token(email)}"
     price = f"${c['price_usd']:,.2f}" if c.get("price_usd") else "Enrollment open"
@@ -98,7 +113,10 @@ def _launch_html(c: dict, email: str, lessons: int) -> str:
             f'<h1 style="font-size:22px;margin:0 0 12px;line-height:1.3">{html_escape(c["title"])} is now open</h1>'
             f'<p style="color:#ccc">{html_escape(c.get("summary", ""))}</p>'
             f'<p style="color:#ccc;font-family:monospace">{html_escape(price)} · {lessons} published lessons · AI Professor available 24/7</p>'
-            f'<p style="color:#888;font-size:12px">Your Future Begins on Wall Street. Online course only — official exam fees are paid separately. '
+            + (f'<p style="border:1px solid #fff;padding:12px;color:#fff">Waitlist launch offer: <b>${institute.OFFER_USD} off</b> for the next {institute.OFFER_HOURS} hours '
+               f'(${max(c["price_usd"] - institute.OFFER_USD, 1):,.2f} instead of {html_escape(price)}). Sign in with this email address ({html_escape(email)}) and the discount '
+               f'is applied at checkout automatically.</p>' if waitlisted and c.get("price_usd") else "")
+            + f'<p style="color:#888;font-size:12px">Your Future Begins on Wall Street. Online course only — official exam fees are paid separately. '
             f'Completing a WSTI course does not guarantee an exam result, a licence or employment.</p>'
             f'<p style="margin-top:24px"><a href="{site}/institute/course/{html_escape(c["course_id"])}" style="background:#fff;color:#000;padding:12px 20px;text-decoration:none;font-weight:bold">View the course</a></p>'
             f'<p style="font-size:11px;color:#666;margin-top:24px">You have a Wall Street Terminal account or asked to hear about this course. '
@@ -109,11 +127,12 @@ async def _send_launch(course_id: str):
     c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0})
     lessons = await db.wsti_lessons.count_documents({"course_id": course_id, "status": "approved"})
     sent = 0
+    waitlisted = {d["email"] async for d in db.wsti_notify.find({"course_id": course_id}, {"_id": 0, "email": 1})}
     for email in await _recipients(course_id):
         if await db.wsti_launch_log.find_one({"course_id": course_id, "email": email}):
             continue
         try:
-            await mailer.send_email(to=email, subject=f"Now open at WSTI: {c['title']}"[:150], html=_launch_html(c, email, lessons))
+            await mailer.send_email(to=email, subject=(f"$50 off for 48 hours: {c['title']} is open at WSTI" if email in waitlisted else f"Now open at WSTI: {c['title']}")[:150], html=_launch_html(c, email, lessons, email in waitlisted))
             await db.wsti_launch_log.insert_one({"course_id": course_id, "email": email, "sent_at": institute._now()})
             sent += 1
         except Exception as e:

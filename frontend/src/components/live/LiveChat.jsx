@@ -36,7 +36,7 @@ export const LiveChat = () => {
         <div className="border-b border-white/10 px-4 py-3 space-y-2 bg-white/[0.03]" data-testid="live-chat-pins">
           <p className="text-[9px] uppercase tracking-[0.3em] text-zinc-500">Answered on air</p>
           {pins.map((p) => (
-            <Link key={p.msg_id} to={`/episode/${p.episode_id}`} className="flex gap-2 items-start text-xs group" data-testid={`live-chat-pin-${p.msg_id}`}>
+            <Link key={p.msg_id} to={`/live/question/${p.msg_id}`} className="flex gap-2 items-start text-xs group" data-testid={`live-chat-pin-${p.msg_id}`}>
               <Play className="w-3 h-3 mt-0.5 shrink-0" />
               <span className="min-w-0"><span className="font-semibold">{p.name}:</span> <span className="text-zinc-300">{p.text}</span><span className="block text-[10px] text-zinc-500 group-hover:text-white truncate">{p.episode_title}</span></span>
             </Link>
