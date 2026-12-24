@@ -1,1 +1,1 @@
-from . import service, mailbox  # noqa: F401
+from . import service, mailbox, booking  # noqa: F401

@@ -908,6 +908,9 @@ async def stripe_webhook(request: Request):
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "agency_package":
         await services.confirm_agency_order(obj["id"])
         return {"status": "ok"}
+    if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "wsti_course":
+        await institute.confirm_payment(obj["id"])
+        return {"status": "ok"}
     if t in ("checkout.session.completed", "checkout.session.async_payment_succeeded") and kind == "dir_listing":
         await directory.confirm_payment(obj["id"])
         return {"status": "ok"}
@@ -2162,6 +2165,9 @@ import services  # noqa: E402,F401
 import directory  # noqa: E402,F401
 import social  # noqa: E402,F401
 import buyer_finder  # noqa: E402,F401
+import institute  # noqa: E402,F401
+import catalog  # noqa: E402,F401
+import live  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 
@@ -2249,6 +2255,11 @@ async def sync_stripe_plan_names():
         await asyncio.to_thread(_sync_plan_names)
     except Exception as e:
         logger.warning(f"Stripe plan name sync skipped: {e}")
+
+@app.on_event("startup")
+async def wsti_startup():
+    await institute.startup()
+    await live.resume_relay()
 
 @app.on_event("startup")
 async def recover_interrupted_jobs():

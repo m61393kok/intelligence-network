@@ -4,8 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   ChevronDown, Menu, X, Radio, ListMusic, Crown, Send, Store, LineChart, Globe2, MapPin, ArrowLeftRight,
   Handshake, CreditCard, LayoutDashboard, BarChart3, Lightbulb, FileText, Scissors, Mic, Lock, Search, Bitcoin, Bot,
-  Briefcase,
-} from 'lucide-react';
+  Briefcase, GraduationCap } from 'lucide-react';
 import { useAuth } from '../App';
 import { MenuSearch } from './nav/MenuSearch';
 import { FeaturedEpisode } from './nav/FeaturedEpisode';
@@ -13,6 +12,7 @@ import { SocialLinks } from './SocialLinks';
 
 export const SERVICE_GROUPS = [
   { id: 'podcast', label: 'Podcast', items: [
+    { path: '/live', label: 'WST Live 24/7', desc: 'Alex & Sophie on air around the clock', icon: Mic },
     { path: '/episodes', label: 'Episode Archive', desc: 'Every briefing and Weekly Wrap', icon: ListMusic },
     { path: '/premium', label: 'Premium Vault', desc: 'Members-only deep dives', icon: Crown, member: true },
     { path: '/publishing', label: 'Publishing', desc: 'Feeds, Spotify and YouTube', icon: Send, member: true },
@@ -35,6 +35,8 @@ export const SERVICE_GROUPS = [
     { path: '/crypto#press', label: 'Press Releases', desc: 'AI-written, editor approved', icon: FileText, member: true },
   ] },
   { id: 'business', label: 'Services', items: [
+    { path: '/services/all', label: 'All Services & Pricing', desc: 'Pick the one service you need', icon: ListMusic },
+    { path: '/institute', label: 'WST Institute', desc: 'Exam prep and finance career courses', icon: GraduationCap },
     { path: '/services/ai-agency', label: 'AI Automation Agency', desc: 'Chatbots, workflows, documents, AI call centres', icon: Bot },
     { path: '/services/commodities', label: 'Commodity Brokerage', desc: 'Energy, metals & agriculture RFQ desk', icon: Globe2 },
     { path: '/services/directory', label: 'Professional Services', desc: 'Directory of advisers · advertise here', icon: Briefcase },

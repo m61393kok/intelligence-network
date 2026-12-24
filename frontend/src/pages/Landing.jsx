@@ -122,7 +122,9 @@ const Landing = () => {
           <FoundingCountdown compact onClaim={user ? () => (window.location.href = '/membership') : login} />
         </div>
         <MarketTicker />
-        <div className="-mx-6 -mb-4 mt-0"><BreakingBanner /><MilestoneBanner /></div>
+        <div className="-mx-6 -mb-4 mt-0"><BreakingBanner /><MilestoneBanner />
+          <a href="/live" className="flex items-center justify-center gap-3 bg-black border-y border-white/15 py-2 text-[11px] uppercase tracking-[0.3em] hover:bg-white hover:text-black transition-colors" data-testid="landing-watch-live"><span className="w-2 h-2 rounded-full bg-white animate-pulse" />On air now · Watch Alex & Sophie live 24/7</a>
+        </div>
       </nav>
 
       {/* Hero Section */}

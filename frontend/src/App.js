@@ -180,6 +180,12 @@ const Directory = React.lazy(() => import('./pages/Directory'));
 const BuyerFinder = React.lazy(() => import('./pages/BuyerFinder'));
 const Commodities = React.lazy(() => import('./pages/Commodities'));
 const EpisodePage = React.lazy(() => import('./pages/EpisodePage'));
+const BookMeeting = React.lazy(() => import('./pages/BookMeeting'));
+const ServiceCatalog = React.lazy(() => import('./pages/ServiceCatalog'));
+const Live = React.lazy(() => import('./pages/Live'));
+const Institute = React.lazy(() => import('./pages/Institute'));
+const InstituteCourse = React.lazy(() => import('./pages/InstituteCourse'));
+const InstituteLesson = React.lazy(() => import('./pages/InstituteLesson'));
 const EpisodesArchive = React.lazy(() => import('./pages/EpisodesArchive'));
 const Membership = React.lazy(() => import('./pages/Membership'));
 const Matchmaking = React.lazy(() => import('./pages/Matchmaking'));
@@ -232,6 +238,12 @@ const AppRouter = () => {
         <Route path="/payment/success" element={<PaymentSuccess />} />
         <Route path="/payment/cancel" element={<PaymentCancel />} />
         <Route path="/episode/:episodeId" element={<EpisodePage />} />
+        <Route path="/book/:token" element={<BookMeeting />} />
+        <Route path="/services/all" element={<ServiceCatalog />} />
+        <Route path="/live" element={<Live />} />
+        <Route path="/institute" element={<Institute />} />
+        <Route path="/institute/course/:courseId" element={<InstituteCourse />} />
+        <Route path="/institute/lesson/:lessonId" element={<InstituteLesson />} />
         <Route path="/episodes" element={<EpisodesArchive />} />
         <Route path="/match" element={<ProtectedRoute><Matchmaking /></ProtectedRoute>} />
         <Route path="/showcase" element={<Showcase />} />

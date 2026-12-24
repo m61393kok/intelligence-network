@@ -135,3 +135,11 @@ crons:
     endpoint: "{{BASE_URL}}/api/cron/buyer-finder"
     method: POST
     enabled: true
+  - name: buyer-meetings
+    description: "Emails admins each morning with today's buyer meetings, their request and last reply"
+    cron: "0 7 * * *"
+    timezone: "America/New_York"
+    # Cron endpoints must ack 2xx immediately; enqueue/background the actual work.
+    endpoint: "{{BASE_URL}}/api/cron/buyer-meetings"
+    method: POST
+    enabled: true

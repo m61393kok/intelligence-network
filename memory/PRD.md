@@ -421,3 +421,5 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Google Calendar connected (GCAL_CONNECTION_ID); POST/DELETE /api/buyer-finder/leads/{id}/meeting books Meet event on primary calendar, optional invite to lead email; Buyers board "Book meeting"
 - Follow-up Gmail drafts auto-created hourly when follow-up date passes (approved outreach, not replied)
 - Episode page Share on LinkedIn
+- Buyer self-booking: public /book/{token} (GET/POST /api/public/booking/{token}), 30-min slots Mon-Fri 9-5 New York, freeBusy check, Meet invite to buyer; link auto-appended to outreach email+follow-up; Copy booking link
+- Morning digest cron buyer-meetings 07:00 NY -> ADMIN_EMAILS (today meetings, request, last reply)

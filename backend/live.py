@@ -1,0 +1,181 @@
+"""WST Live: a 24/7 channel where Alex Mercer and Sophie Kade's episodes play back to back on a shared clock, plus an optional YouTube Live relay."""
+import asyncio
+import logging
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+from datetime import datetime, timezone
+from io import BytesIO
+
+import httpx
+from fastapi import Depends, HTTPException
+
+import media
+from server import api_router, db, User, require_admin
+
+logger = logging.getLogger(__name__)
+EPOCH = datetime(2026, 1, 1, tzinfo=timezone.utc)
+LINE = re.compile(r"^\s*(?:\[\d{1,2}:\d{2}\]\s*)?(ALEX(?: MERCER)?|SOPHIE(?: KADE)?|[A-Z][A-Z .'-]{2,40})\s*:\s*(.+)$")
+HOSTS = {"ALEX": "Alex Mercer", "SOPHIE": "Sophie Kade"}
+
+
+async def playlist() -> list:
+    eps = await db.episodes.find({"in_feed": True, "audio_status": "ready", "duration_seconds": {"$gt": 20}},
+                                 {"_id": 0, "episode_id": 1, "title": 1, "duration_seconds": 1, "kind": 1, "feed_published_at": 1}).sort("feed_published_at", -1).to_list(60)
+    return eps[::-1]
+
+
+def script_lines(script: str, duration: float) -> list:
+    lines = []
+    for raw in (script or "").splitlines():
+        m = LINE.match(raw.strip())
+        if not m or "AUDIO CUE" in m.group(1) or m.group(1).startswith(("SFX", "MUSIC")):
+            continue
+        who = HOSTS.get(m.group(1).split()[0], m.group(1).title())
+        text = re.sub(r"\[[^\]]*\]", "", m.group(2)).strip()
+        if text:
+            lines.append({"speaker": who, "text": text, "words": max(1, len(text.split()))})
+    total = sum(x["words"] for x in lines) or 1
+    t = 0.0
+    for x in lines:
+        span = duration * x.pop("words") / total
+        x["start"], x["end"] = round(t, 2), round(t + span, 2)
+        t += span
+    return lines
+
+
+@api_router.get("/public/live")
+async def live_now():
+    eps = await playlist()
+    now = datetime.now(timezone.utc)
+    if not eps:
+        return {"on_air": False, "server_time": now.isoformat()}
+    total = sum(e["duration_seconds"] for e in eps)
+    pos = (now - EPOCH).total_seconds() % total
+    i = 0
+    while pos >= eps[i]["duration_seconds"]:
+        pos -= eps[i]["duration_seconds"]
+        i += 1
+    cur = eps[i]
+    doc = await db.episodes.find_one({"episode_id": cur["episode_id"]}, {"full_script": 1})
+    nxt = [eps[(i + k) % len(eps)] for k in range(1, min(4, len(eps)))]
+    return {"on_air": True, "server_time": now.isoformat(), "channel_length_sec": total, "episodes_in_rotation": len(eps),
+            "now": {**cur, "offset": round(pos, 2), "audio_url": f"/api/media/episodes/{cur['episode_id']}.mp3",
+                    "lines": script_lines((doc or {}).get("full_script"), cur["duration_seconds"])},
+            "up_next": [{"episode_id": e["episode_id"], "title": e["title"], "duration_seconds": e["duration_seconds"]} for e in nxt]}
+
+
+# ---------- YouTube Live relay ----------
+_relay: dict = {"proc": None, "task": None, "dir": None}
+RTMP = "rtmp://a.rtmp.youtube.com/live2/"
+HOST_PHOTOS = ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=600&h=600&fit=crop&crop=face",
+               "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=600&h=600&fit=crop&crop=face"]
+
+
+async def _studio_card(path: str):
+    from PIL import Image, ImageDraw, ImageFont, ImageOps
+    img = Image.new("RGB", (1280, 720), "black")
+    d = ImageDraw.Draw(img)
+    font = os.path.join(os.path.dirname(__file__), "assets", "FreeSansBold.ttf")
+    big, small = ImageFont.truetype(font, 46), ImageFont.truetype(font, 24)
+    async with httpx.AsyncClient(timeout=20) as c:
+        for i, (url, name) in enumerate(zip(HOST_PHOTOS, HOSTS.values())):
+            face = ImageOps.grayscale(Image.open(BytesIO((await c.get(url)).content))).convert("RGB").resize((300, 300))
+            x = 250 + i * 480
+            img.paste(face, (x, 140))
+            d.rectangle([x, 140, x + 299, 439], outline="white", width=3)
+            d.text((x + 150, 470), name.upper(), font=small, fill="white", anchor="mm")
+    d.text((640, 60), "WALL STREET TERMINAL · LIVE 24/7", font=big, fill="white", anchor="mm")
+    d.text((640, 690), "wallstreetterminal.tv", font=small, fill=(170, 170, 170), anchor="mm")
+    img.save(path, "PNG")
+
+
+async def _prepare(workdir: str) -> str:
+    eps = await playlist()
+    if not eps:
+        raise RuntimeError("No published episodes with audio yet")
+    lines = []
+    for e in eps:
+        doc = await db.episodes.find_one({"episode_id": e["episode_id"]}, {"audio_path": 1})
+        raw, _ = await asyncio.to_thread(media.get_object, doc["audio_path"])
+        p = os.path.join(workdir, f"{e['episode_id']}.mp3")
+        open(p, "wb").write(raw)
+        lines.append(f"file '{p}'")
+    lst = os.path.join(workdir, "list.txt")
+    open(lst, "w").write("\n".join(lines))
+    await _studio_card(os.path.join(workdir, "studio.png"))
+    return lst
+
+
+def _ffmpeg_cmd(lst: str, card: str, key: str) -> list:
+    return [media.FFMPEG, "-loglevel", "error", "-re", "-stream_loop", "-1", "-f", "concat", "-safe", "0", "-i", lst, "-loop", "1", "-framerate", "15", "-i", card,
+            "-filter_complex", "[0:a]showwaves=s=1280x110:mode=cline:colors=white:rate=15[w];[1:v][w]overlay=0:540:shortest=0,format=yuv420p[v]",
+            "-map", "[v]", "-map", "0:a", "-c:v", "libx264", "-preset", "veryfast", "-tune", "stillimage", "-r", "15", "-g", "30", "-b:v", "1500k",
+            "-maxrate", "1500k", "-bufsize", "3000k", "-c:a", "aac", "-b:a", "128k", "-ar", "44100", "-f", "flv", RTMP + key]
+
+
+async def _supervise():
+    key = os.environ["YOUTUBE_STREAM_KEY"].strip()
+    while True:
+        workdir = tempfile.mkdtemp(prefix="wstlive_")
+        _relay["dir"] = workdir
+        try:
+            lst = await _prepare(workdir)
+            proc = await asyncio.to_thread(subprocess.Popen, _ffmpeg_cmd(lst, os.path.join(workdir, "studio.png"), key), stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            _relay["proc"] = proc
+            await db.site_settings.update_one({"name": "live_relay"}, {"$set": {"status": "live", "since": datetime.now(timezone.utc).isoformat(), "error": None}})
+            for _ in range(6 * 360):
+                await asyncio.sleep(10)
+                if proc.poll() is not None:
+                    raise RuntimeError((proc.stderr.read() or b"").decode("utf-8", "replace")[-300:] or "The stream stopped")
+            proc.terminate()
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.warning(f"YouTube Live relay restarting: {e}")
+            await db.site_settings.update_one({"name": "live_relay"}, {"$set": {"status": "reconnecting", "error": str(e)[:300]}})
+            await asyncio.sleep(30)
+        finally:
+            if _relay.get("proc") and _relay["proc"].poll() is None:
+                _relay["proc"].terminate()
+            shutil.rmtree(workdir, ignore_errors=True)
+
+
+def _stop():
+    if _relay.get("task"):
+        _relay["task"].cancel()
+    if _relay.get("proc") and _relay["proc"].poll() is None:
+        _relay["proc"].terminate()
+    _relay.update(proc=None, task=None)
+
+
+@api_router.get("/live/youtube")
+async def relay_status(user: User = Depends(require_admin)):
+    doc = await db.site_settings.find_one({"name": "live_relay"}, {"_id": 0}) or {}
+    running_here = bool(_relay.get("task") and not _relay["task"].done())
+    return {"key_configured": bool(os.environ.get("YOUTUBE_STREAM_KEY", "").strip()), "wanted": doc.get("wanted", False),
+            "status": doc.get("status", "off") if running_here else ("off" if not doc.get("wanted") else "starting"), "since": doc.get("since"), "error": doc.get("error")}
+
+
+@api_router.post("/live/youtube/{action}")
+async def relay_control(action: str, user: User = Depends(require_admin)):
+    if action not in ("start", "stop"):
+        raise HTTPException(404, "Not found")
+    if action == "start":
+        if not os.environ.get("YOUTUBE_STREAM_KEY", "").strip():
+            raise HTTPException(400, "Add your YouTube stream key first")
+        await db.site_settings.update_one({"name": "live_relay"}, {"$set": {"name": "live_relay", "wanted": True, "status": "starting", "error": None}}, upsert=True)
+        if not (_relay.get("task") and not _relay["task"].done()):
+            _relay["task"] = asyncio.create_task(_supervise())
+    else:
+        _stop()
+        await db.site_settings.update_one({"name": "live_relay"}, {"$set": {"name": "live_relay", "wanted": False, "status": "off"}}, upsert=True)
+    return await relay_status(user)
+
+
+async def resume_relay():
+    doc = await db.site_settings.find_one({"name": "live_relay"})
+    if doc and doc.get("wanted") and os.environ.get("YOUTUBE_STREAM_KEY", "").strip():
+        _relay["task"] = asyncio.create_task(_supervise())

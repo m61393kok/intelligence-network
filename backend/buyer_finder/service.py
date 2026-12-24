@@ -364,6 +364,12 @@ async def bf_outreach(lead_id: str, user: User = Depends(require_admin)):
     data = _parse_llm_json(await _llm(WRITER, prompt))
     as_text = lambda v: "\n".join(f"- {x}" for x in v) if isinstance(v, list) else str(v or "")  # noqa: E731
     out = {k: as_text(data.get(k)) for k in ("email_subject", "email", "linkedin", "social_reply", "follow_up", "proposal")}
+    if os.environ.get("GCAL_CONNECTION_ID"):
+        from .booking import booking_link
+        link = await booking_link(lead_id)
+        for k in ("email", "follow_up"):
+            if out[k] and link not in out[k]:
+                out[k] = f"{out[k].rstrip()}\n\nPick a time that suits you: {link}"
     out.update(generated_at=_now().isoformat(), approved_at=None)
     await db.bf_leads.update_one({"lead_id": lead_id}, {"$set": {"outreach": out}})
     return out

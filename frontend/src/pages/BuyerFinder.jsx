@@ -7,9 +7,10 @@ import { Shell, inp } from '../components/svc/Shell';
 import { Dashboard } from '../components/bf/Dashboard';
 import { LeadDetail } from '../components/bf/LeadDetail';
 import { ProfileForm, SourcesPanel } from '../components/bf/Setup';
+import { BookingSettings } from '../components/bf/BookingSettings';
 
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
-const TABS = ['dashboard', 'leads', 'add a post', 'setup', 'sources'];
+const TABS = ['dashboard', 'leads', 'add a post', 'setup', 'booking', 'sources'];
 const btn = 'inline-flex items-center gap-2 border border-white/30 px-4 h-10 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors disabled:opacity-40';
 
 const ManualAdd = ({ profileId, onQueued }) => {
@@ -93,7 +94,7 @@ export default function BuyerFinder() {
         {TABS.map((t) => <button key={t} type="button" onClick={() => setTab(t)} className={`px-4 h-10 text-[11px] uppercase tracking-[0.25em] ${tab === t ? 'border-b-2 border-white text-white' : 'text-zinc-500'}`} data-testid={`bf-tab-${t.replace(/ /g, '-')}`}>{t}</button>)}
       </div>
       <div className="mt-8">
-        {!profiles.length && tab !== 'setup' && tab !== 'sources' && <p className="text-zinc-400" data-testid="bf-empty">Create your first search profile under Setup to start finding buyers.</p>}
+        {!profiles.length && !['setup', 'sources', 'booking'].includes(tab) && <p className="text-zinc-400" data-testid="bf-empty">Create your first search profile under Setup to start finding buyers.</p>}
         {tab === 'dashboard' && pid && <Dashboard s={stats} />}
         {tab === 'leads' && pid && (
           <div data-testid="bf-leads">
@@ -115,6 +116,7 @@ export default function BuyerFinder() {
           </div>
         )}
         {tab === 'sources' && <SourcesPanel sources={sources} />}
+        {tab === 'booking' && <BookingSettings />}
       </div>
       {open && (
         <div className="fixed inset-0 z-[80] bg-black/70 flex justify-end" onClick={() => setOpen(null)} data-testid="bf-lead-drawer">
