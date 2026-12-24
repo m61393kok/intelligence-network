@@ -39,7 +39,8 @@ class BulkIds(BaseModel):
 @api_router.post("/institute/admin/review-queue/approve")
 async def approve_many(req: BulkIds, user: User = Depends(require_admin)):
     done = []
-    for lid in dict.fromkeys(req.lesson_ids):
+    drafts = {d["lesson_id"] async for d in db.wsti_lessons.find({"lesson_id": {"$in": req.lesson_ids}, "status": "draft"}, {"lesson_id": 1})}
+    for lid in dict.fromkeys(i for i in req.lesson_ids if i in drafts):
         try:
             await institute.admin_review_lesson(lid, "approve", user)
             done.append(lid)
@@ -61,7 +62,8 @@ async def notify_me(course_id: str, req: NotifyReq, user: Optional[User] = Depen
         raise HTTPException(422, "Enter a valid email address")
     await db.wsti_notify.update_one({"course_id": course_id, "email": email},
                                     {"$setOnInsert": {"course_id": course_id, "email": email, "user_id": user.user_id if user else None, "created_at": institute._now()}}, upsert=True)
-    await db.wsti_optout.delete_one({"email": email})
+    if user:
+        await db.wsti_optout.delete_one({"email": email})
     return {"ok": True}
 
 
@@ -114,10 +116,10 @@ async def _send_launch(course_id: str):
             await mailer.send_email(to=email, subject=f"Now open at WSTI: {c['title']}"[:150], html=_launch_html(c, email, lessons))
             await db.wsti_launch_log.insert_one({"course_id": course_id, "email": email, "sent_at": institute._now()})
             sent += 1
-        except mailer.EmailUnavailable as e:
+        except Exception as e:
             logger.warning(f"Launch email to {email} not sent: {e}")
         await asyncio.sleep(0.5)
-    await db.wsti_courses.update_one({"course_id": course_id}, {"$set": {"launch_email_status": "sent", "launch_emails_sent": sent}})
+    await db.wsti_courses.update_one({"course_id": course_id}, {"$set": {"launch_email_status": "sent"}, "$inc": {"launch_emails_sent": sent}})
 
 
 @api_router.post("/institute/admin/courses/{course_id}/publish")

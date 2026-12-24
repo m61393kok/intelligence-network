@@ -1,0 +1,41 @@
+{
+  "summary": "Tested WSTI Course Review Queue, Notify-me, Publish guard + launch-status panel, one-click unsubscribe, and Live Chat shout-outs (backend pytest 18/18 + Playwright UI). Everything requested works. Review queue groups drafts by course; select-all, per-course and per-row checkboxes, count text, Read link and approve-selected work (PT-M1-L1 approved -> toast '1 lesson approved and published' -> removed from list; restored to draft via unpublish, and its student_md Status line went back to Draft). Non-admin gets 403 (API) and an error toast (UI). Notify-me: signed out, the email is required with native validation, 'test@b' shows toast 'Enter a valid email address', and a valid email shows done. Signed in: button only, and the done state persists after reload. Admin publish on WSTI-S7 shows toast 'Approve at least one lesson before publishing the course'. Unsubscribe with a bad or missing token returns 400; with a valid HMAC token (TEST email) it returns 200 HTML and writes the opt-out. Chat: the megaphone shows only for admin, opacity 1 on hover. Pick shows tag 'Picked for the next morning briefing', which persists after reload; unpick removes it. Non-admin/anon shoutout returns 403/401, unknown or deleted message returns 404, the 3s throttle works, and the public list hides picked_by/user_id. No course was published, no briefing or AI build was triggered.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/institute/courses/{id}/notify (anonymous)", "issue": "Anyone can submit any email and this deletes that email's wsti_optout record (db.wsti_optout.delete_one). A third party can re-subscribe a person who unsubscribed, without their consent. Only clear the opt-out for signed-in users acting on their own email, or require a confirmation."},
+      {"endpoint": "GET /api/public/institute/unsubscribe", "issue": "It changes state on GET. Email link scanners (Outlook SafeLinks, Gmail prefetch) can unsubscribe recipients without them clicking. Also no List-Unsubscribe / List-Unsubscribe-Post header for true one-click (RFC 8058). Consider a GET confirm page plus POST."},
+      {"endpoint": "_send_launch (background)", "issue": "Only mailer.EmailUnavailable is caught. Any other exception (network, KeyError) aborts the loop and leaves launch_email_status stuck at 'sending', with no retry path (publishing again returns 'already sent' because published_at is set)."},
+      {"endpoint": "POST /api/institute/admin/review-queue/approve", "issue": "Calls admin_review_lesson for any id, including already-approved lessons, which resets approved_at/approved_by. Filter to status=draft."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "InstituteReview (non-admin)", "issue": "After the 403 the count text stays 'Loading…' forever and the 'Admin access required' toast fires twice (StrictMode double effect). Show an explicit 'Admins only' state.", "selector": "[data-testid='wsti-review-count']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Course page (unpublished, priced e.g. WSTI-S7)", "issues": ["The 'Notify me' / 'We'll email you when it opens' message shows next to an active 'Enroll now' button. This is contradictory: the course is either open for enrollment or not."]},
+      {"screen": "Course page admin panel", "issues": ["Price input (wsti-admin-price) stretches to the full panel width despite w-40, probably because the shared `inp` class includes w-full. Pre-existing."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_wsti_review_notify_shoutout.py", "/app/test_reports/pytest/pytest_results_it28.xml"],
+  "action_items": [
+    "Stop anonymous notify requests from clearing another person's opt-out",
+    "Make unsubscribe safe against link prefetch (confirm page + POST) and add List-Unsubscribe headers to launch emails",
+    "Catch generic exceptions in _send_launch per recipient and always set a final status",
+    "Optional: hide Notify-me when the course already accepts enrollment, or hide Enroll until published; add a non-admin state on /institute/review"
+  ],
+  "critical_code_review_comments": [
+    "institute_launch.approve_many re-approves non-draft lessons (resets the approval audit fields)",
+    "LiveChat: remove() has no .catch, and picks or deletions made by other admins don't reach other clients because polling only fetches messages newer than the last one received",
+    "msg_id uses user_id[-4:] (e.g. 'user' for test-pay-user). Uniqueness relies on microsecond timestamps only; a uuid suffix would be safer",
+    "run_briefing integration (server.py 1362-1419): chat text is html-escaped inside <chat> tags, and answered ids are filtered against the candidate set before mark_read. Looks correct; not executed per instructions"
+  ],
+  "updated_files": ["/app/backend/tests/test_wsti_review_notify_shoutout.py"],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "None left behind. Created and then removed: wsti_notify records (WSTI-S7: delivered@resend.dev, test_it28_notify@example.com, TEST_unsub_it28@example.com), one wsti_optout record (test_unsub_it28@example.com), 2 live_chat TEST messages (soft-deleted via admin delete). PT-M1-L1 approved twice and restored to draft each time. Note: before testing, the wsti_notify collection held 1 record. After my run, the only S7 record for delivered@resend.dev (created_at 05:29, matching my pytest run) was deleted. If the main agent had created an earlier pay-user notify record for S7, it may have been removed.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest tests/test_wsti_review_notify_shoutout.py -p no:xdist -o addopts=''. The tests are sequential and toggle PT-M1-L1 approve->unpublish, so don't run them in parallel. Never publish a course that has approved lessons (it sends real emails). The admin publish UI was only exercised on WSTI-S7 (0 approved lessons). The launch email send path was not exercised by me."
+}
