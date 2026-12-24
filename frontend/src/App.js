@@ -186,6 +186,7 @@ const Live = React.lazy(() => import('./pages/Live'));
 const Institute = React.lazy(() => import('./pages/Institute'));
 const InstituteCourse = React.lazy(() => import('./pages/InstituteCourse'));
 const InstituteLesson = React.lazy(() => import('./pages/InstituteLesson'));
+const InstituteReview = React.lazy(() => import('./pages/InstituteReview'));
 const EpisodesArchive = React.lazy(() => import('./pages/EpisodesArchive'));
 const Membership = React.lazy(() => import('./pages/Membership'));
 const Matchmaking = React.lazy(() => import('./pages/Matchmaking'));
@@ -242,6 +243,7 @@ const AppRouter = () => {
         <Route path="/services/all" element={<ServiceCatalog />} />
         <Route path="/live" element={<Live />} />
         <Route path="/institute" element={<Institute />} />
+        <Route path="/institute/review" element={<InstituteReview />} />
         <Route path="/institute/course/:courseId" element={<InstituteCourse />} />
         <Route path="/institute/lesson/:lessonId" element={<InstituteLesson />} />
         <Route path="/episodes" element={<EpisodesArchive />} />

@@ -15,12 +15,18 @@ const AdminPanel = ({ c, reload }) => {
   const [mod, setMod] = useState(c.modules?.[0]?.module_id || '');
   const build = (command, module_id) => call(`/institute/admin/courses/${c.course_id}/build`, 'POST', { command, module_id }).then(() => { toast.success('AI builder started — drafts appear below as they finish'); reload(); }).catch((e) => toast.error(e.message));
   const running = c.jobs?.some((j) => j.status === 'running');
+  const publish = () => call(`/institute/admin/courses/${c.course_id}/publish`, 'POST').then((r) => { toast.success(r.emails === 'sending' ? 'Course published — launch emails are going out' : 'Course published (launch emails were already sent)'); reload(); }).catch((e) => toast.error(e.message));
   return (
     <div className="border border-white/20 p-5 space-y-4 mt-10" data-testid="wsti-admin">
       <p className="text-[10px] uppercase tracking-[0.3em] text-zinc-400">Admin · AI course builder</p>
       <div className="flex flex-wrap gap-2 items-center">
         <input type="number" step="0.01" min="0" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Price (USD)" className={`${inp} w-40`} data-testid="wsti-admin-price" />
         <button type="button" className={btn} onClick={() => call(`/institute/admin/courses/${c.course_id}`, 'PUT', { price_usd: price === '' ? null : Number(price) }).then(() => { toast.success('Price saved'); reload(); }).catch((e) => toast.error(e.message))} data-testid="wsti-admin-price-save">Save price</button>
+      </div>
+      <div className="flex flex-wrap gap-3 items-center">
+        <button type="button" className="h-9 px-5 bg-white text-black text-[11px] uppercase tracking-[0.2em] font-semibold" onClick={publish} data-testid="wsti-publish-course">{c.published ? 'Published' : 'Publish course & email members'}</button>
+        <span className="text-xs text-zinc-500" data-testid="wsti-launch-status">{c.published_at ? `Launched ${new Date(c.published_at).toLocaleDateString()} · emails ${c.launch_email_status || 'sending'}${c.launch_emails_sent != null ? ` (${c.launch_emails_sent} sent)` : ''}` : 'Sends one launch email to every account and everyone who tapped “Notify me” (opt-outs excluded).'}</span>
+        <Link to="/institute/review" className="text-[10px] uppercase tracking-[0.2em] underline underline-offset-4" data-testid="wsti-open-review">Review queue</Link>
       </div>
       <div className="flex flex-wrap gap-2 items-center">
         <button type="button" disabled={running} className={btn} onClick={() => build('FULL')} data-testid="wsti-build-full">Build the whole course</button>
@@ -36,6 +42,20 @@ const AdminPanel = ({ c, reload }) => {
       {c.jobs?.map((j) => <p key={j.job_id} className="text-xs text-zinc-400" data-testid={`wsti-job-${j.job_id}`}>{new Date(j.created_at).toLocaleString()} · {j.command} {j.module_id || ''} · {j.status}{j.progress ? ` · ${j.progress}` : ''}{j.error ? ` · ${j.error}` : ''}{j.status === 'running' && <Loader2 className="inline w-3 h-3 ml-2 animate-spin" />}</p>)}
       {c.gaps?.length > 0 && <p className="text-xs text-zinc-400">Gaps flagged by the builder: {c.gaps.join('; ')}</p>}
     </div>
+  );
+};
+
+const NotifyMe = ({ courseId, user }) => {
+  const [done, setDone] = useState(false);
+  const [email, setEmail] = useState('');
+  useEffect(() => { if (user) call(`/institute/courses/${courseId}/notify`).then((r) => setDone(r.notified)).catch(() => {}); }, [courseId, user]);
+  if (done) return <span className="text-sm text-zinc-300" data-testid="wsti-notify-done">We'll email you when it opens</span>;
+  const go = (e) => { e.preventDefault(); call(`/institute/courses/${courseId}/notify`, 'POST', { email: user ? null : email }).then(() => setDone(true)).catch((er) => toast.error(er.message)); };
+  return (
+    <form onSubmit={go} className="flex gap-2" data-testid="wsti-notify-form">
+      {!user && <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@email.com" className={`${inp} w-56`} data-testid="wsti-notify-email" />}
+      <button type="submit" className="h-11 px-6 border border-white text-[11px] uppercase tracking-[0.25em] hover:bg-white hover:text-black transition-colors" data-testid="wsti-notify-btn">Notify me</button>
+    </form>
   );
 };
 
@@ -74,6 +94,7 @@ export default function InstituteCourse() {
       <p className="text-zinc-400 mt-5 max-w-3xl">{c.summary}</p>
       <div className="flex flex-wrap items-center gap-4 mt-8">
         <span className="font-mono text-2xl" data-testid="wsti-course-price">{usd(c.price_usd)}</span>
+        {!c.enrolled && !c.published && <NotifyMe courseId={c.course_id} user={user} />}
         {c.enrolled ? <span className="border border-white px-4 h-11 flex items-center text-[11px] uppercase tracking-[0.25em]" data-testid="wsti-enrolled">Enrolled</span>
           : c.price_usd ? <button type="button" onClick={buy} disabled={busy} className="bg-white text-black h-11 px-8 text-[11px] uppercase tracking-[0.3em] font-semibold disabled:opacity-50" data-testid="wsti-buy">{busy ? 'Opening checkout…' : 'Enroll now'}</button>
             : <span className="text-sm text-zinc-500">Enrollment opens soon</span>}

@@ -71,6 +71,7 @@ export default function Institute() {
                 <p className="text-sm font-semibold">{p.label}</p>
                 <p className="text-sm text-zinc-400 mt-2">{p.why}</p>
                 <p className="text-xs text-zinc-500 mt-3">{d.courses.filter((c) => c.launch_phase === p.phase).map((c) => c.code).join(' · ')}</p>
+                {user?.is_admin && p.phase === 1 && <Link to="/institute/review" className="ml-3 text-[10px] uppercase tracking-[0.2em] underline underline-offset-4" data-testid="wsti-review-link">Review queue</Link>}
                 {user?.is_admin && <button type="button" onClick={() => buildPhase(p.phase)} className="mt-4 h-9 px-4 border border-white/30 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors" data-testid={`wsti-build-phase-${p.phase}`}>Build Phase {p.phase} courses</button>}
               </div>
             ))}

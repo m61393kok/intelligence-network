@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { MessageSquare, Send, Trash2 } from 'lucide-react';
+import { Megaphone, MessageSquare, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../App';
 import { call } from '../gm/common';
 
@@ -24,6 +24,7 @@ export const LiveChat = () => {
     if (!text.trim()) return;
     call('/live/chat', 'POST', { text }).then((m) => { setText(''); setErr(''); last.current = m.at; setMsgs((x) => [...x, m]); }).catch((e2) => setErr(e2.message));
   };
+  const shout = (id) => call(`/live/chat/${id}/shoutout`, 'POST').then((r) => setMsgs((x) => x.map((m) => (m.msg_id === id ? { ...m, shoutout: r.shoutout } : m)))).catch((e2) => setErr(e2.message));
   const remove = (id) => call(`/live/chat/${id}`, 'DELETE').then(() => setMsgs((x) => x.filter((m) => m.msg_id !== id)));
   return (
     <aside className="border border-white/15 bg-zinc-950 flex flex-col h-[32rem] lg:h-auto lg:min-h-[32rem]" data-testid="live-chat">
@@ -33,7 +34,8 @@ export const LiveChat = () => {
         {msgs.map((m) => (
           <div key={m.msg_id} className="group flex gap-2 items-start" data-testid={`live-chat-msg-${m.msg_id}`}>
             {m.picture ? <img src={m.picture} alt="" className="w-6 h-6 rounded-full grayscale shrink-0" /> : <span className="w-6 h-6 rounded-full bg-white/10 shrink-0" />}
-            <p className="flex-1 min-w-0 break-words"><span className="font-semibold text-white">{m.name}</span>{m.host && <span className="ml-1 text-[9px] uppercase tracking-[0.2em] bg-white text-black px-1">WST</span>} <span className="text-zinc-300">{m.text}</span></p>
+            <p className="flex-1 min-w-0 break-words"><span className="font-semibold text-white">{m.name}</span>{m.host && <span className="ml-1 text-[9px] uppercase tracking-[0.2em] bg-white text-black px-1">WST</span>} <span className="text-zinc-300">{m.text}</span>{m.shoutout && <span className="block text-[9px] uppercase tracking-[0.2em] text-zinc-500 mt-0.5" data-testid={`live-chat-shoutout-tag-${m.msg_id}`}>{m.shoutout === 'read' ? 'Read on air by Alex & Sophie' : 'Picked for the next morning briefing'}</span>}</p>
+            {user?.is_admin && m.shoutout !== 'read' && <button type="button" onClick={() => shout(m.msg_id)} className={`${m.shoutout ? 'text-white' : 'opacity-0 group-hover:opacity-100 text-zinc-500'} hover:text-white`} aria-label="Pick for morning briefing" title="Pick for the morning briefing" data-testid={`live-chat-shoutout-${m.msg_id}`}><Megaphone className="w-3 h-3" /></button>}
             {user?.is_admin && <button type="button" onClick={() => remove(m.msg_id)} className="opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-white" aria-label="Delete message" data-testid={`live-chat-delete-${m.msg_id}`}><Trash2 className="w-3 h-3" /></button>}
           </div>
         ))}

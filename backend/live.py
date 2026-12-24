@@ -6,7 +6,7 @@ import re
 import shutil
 import subprocess
 import tempfile
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 
 import httpx
@@ -195,7 +195,7 @@ class ChatMsg(BaseModel):
 @api_router.get("/public/live/chat")
 async def chat_list(after: str = ""):
     q = {"deleted": {"$ne": True}, **({"at": {"$gt": after}} if after else {})}
-    msgs = await db.live_chat.find(q, {"_id": 0, "user_id": 0, "deleted": 0}).sort("at", -1).to_list(60)
+    msgs = await db.live_chat.find(q, {"_id": 0, "user_id": 0, "deleted": 0, "picked_by": 0, "deleted_by": 0}).sort("at", -1).to_list(60)
     return {"messages": msgs[::-1]}
 
 
@@ -220,3 +220,30 @@ async def chat_post(req: ChatMsg, user: User = Depends(require_auth)):
 async def chat_delete(msg_id: str, user: User = Depends(require_admin)):
     await db.live_chat.update_one({"msg_id": msg_id}, {"$set": {"deleted": True, "deleted_by": user.email}})
     return {"ok": True}
+
+
+@api_router.post("/live/chat/{msg_id}/shoutout")
+async def chat_shoutout(msg_id: str, user: User = Depends(require_admin)):
+    m = await db.live_chat.find_one({"msg_id": msg_id, "deleted": {"$ne": True}})
+    if not m:
+        raise HTTPException(404, "Message not found")
+    if m.get("shoutout") == "read":
+        raise HTTPException(400, "Already read on air")
+    new = None if m.get("shoutout") == "picked" else "picked"
+    await db.live_chat.update_one({"msg_id": msg_id}, {"$set": {"shoutout": new, "picked_by": user.email if new else None}})
+    return {"shoutout": new}
+
+
+async def shoutout_candidates() -> tuple:
+    picked = await db.live_chat.find({"shoutout": "picked", "deleted": {"$ne": True}}, {"_id": 0}).sort("at", 1).to_list(2)
+    if picked:
+        return picked, "picked"
+    since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat()
+    pool = await db.live_chat.find({"at": {"$gt": since}, "deleted": {"$ne": True}, "shoutout": {"$ne": "read"}, "text": {"$regex": r"\?"}},
+                                   {"_id": 0}).sort("at", -1).to_list(40)
+    return [m for m in pool if len(m["text"]) >= 15], "ai"
+
+
+async def mark_read(msg_ids: list, episode_id: str):
+    if msg_ids:
+        await db.live_chat.update_many({"msg_id": {"$in": msg_ids}}, {"$set": {"shoutout": "read", "episode_id": episode_id}})
