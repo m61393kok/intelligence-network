@@ -15,7 +15,7 @@ export const LiveChat = () => {
   useEffect(() => { const f = () => fetch(`${BASE}/api/public/live/shoutouts`).then((r) => r.json()).then((d) => setPins(d.shoutouts || [])).catch(() => {}); f(); const id = setInterval(f, 60000); return () => clearInterval(id); }, []);
   const box = useRef(null);
   const last = useRef('');
-  const poll = useCallback(() => fetch(`${BASE}/api/public/live/chat${last.current ? `?after=${encodeURIComponent(last.current)}` : ''}`).then((r) => r.json()).then((d) => {
+  const poll = useCallback(() => fetch(`${BASE}/api/public/live/chat${last.current ? `?after=${encodeURIComponent(last.current)}` : ''}`, { credentials: 'include' }).then((r) => r.json()).then((d) => {
     if (!d.messages?.length) return;
     last.current = d.messages[d.messages.length - 1].at;
     setMsgs((m) => { const ids = new Set(m.map((x) => x.msg_id)); return [...m, ...d.messages.filter((x) => !ids.has(x.msg_id))].slice(-150); });

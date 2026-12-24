@@ -206,7 +206,7 @@ async def publish_course(course_id: str, background: BackgroundTasks, user: User
 
 @api_router.get("/institute/courses/{course_id}/notify")
 async def notify_status(course_id: str, user: Optional[User] = Depends(get_current_user)):
-    return {"notified": bool(user and await db.wsti_notify.find_one({"course_id": course_id, "email": user.email.lower()}))}
+    return {"notified": bool(user and await db.wsti_notify.find_one({"course_id": course_id, "email": user.email.lower(), "confirmed": {"$ne": False}}))}
 
 
 @api_router.get("/institute/admin/waitlist")

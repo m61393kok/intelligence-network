@@ -1,0 +1,38 @@
+{
+  "summary": "Tested every item in the briefing through the API (19 new pytest tests, all passing) and in the browser. Security: (1) A write request carrying another site's Origin, Origin 'null', or a look-alike suffix host (<host>.evil.com) gets 403 'Cross-site request blocked'. Requests from the site's own origin or the trusted wallstreetterminal.net go through, and GETs are unaffected. A Stripe webhook with no Origin and a bad signature returns 400. Code review confirms the webhook refuses with 500 when STRIPE_WEBHOOK_SECRET is empty. (2) AI Professor: a non-enrolled user with usage seeded to 5 gets 429 with 'enroll for more'. An enrolled user with usage seeded to 60 gets 429 without the enroll wording. Admins skip the limit (code review only, no AI call made). (3) Quiz: the lesson GET hides answers and the answer key. A partial submission or an empty answer returns 422 with no correct answers. A full submission counts toward the certificate (true); a retake within 10 minutes does not (false). Progress counts only counted attempts. (4) Waitlist: a signed-out sign-up returns confirmed:false and the row is unconfirmed. Unconfirmed rows are left out of admin waitlist counts. A resend within 10 minutes makes no duplicate row. Bad tokens and tokens for another course return 400. Opening the link (GET) shows a form and does not confirm; submitting it (POST) confirms and the count goes up by 1. Signed-in sign-up is confirmed at once. (5) Leaderboard: week_start is a Monday; the pay user shows as 'Pay T.' with 4 pts, 80% and 1 lesson; admins are left out. (6) Shout-outs: POST /api/live/chat/suggest (one real AI call, about 3 s) marked the test question 'suggested'; non-admins get 403. Browser checks: the admin saw 'AI suggestion — tap the megaphone to approve', tapped the megaphone and got 'Picked for the next morning briefing'; the pay user saw no tag and no megaphone. In the browser, same-origin writes were not blocked: live chat post by the pay user (200), signed-out notify (pending text shown), signed-in pay user saw wsti-notify-done, admin re-saved the unchanged WSTI-S7 price (PUT 200). The quiz UI showed 4/5 and then the wsti-quiz-not-counted text on retake. The /institute leaderboard showed the empty state first and the 'Pay T.' row after attempts. All test data was cleaned up and SIE-M1-L1 was restored to draft.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/public/live/chat", "issue": "The public response still includes shoutout:'suggested', so anyone can see which message the AI shortlisted. Only the UI hides it. Map 'suggested' to null for non-admins, or drop the field from the public projection."},
+      {"endpoint": "institute.launch_offer (institute.py ~L139)", "issue": "It looks up wsti_notify without a confirmed filter. A signed-in user whose email has only an unconfirmed (signed-out) row still gets the $50 waitlist launch offer. GET /institute/courses/{id}/notify also reports notified:true for unconfirmed rows. Add {confirmed: {$ne: False}}."},
+      {"endpoint": "GET /api/public/institute/leaderboard", "issue": "Admins are removed after $limit 10, so if admins are among the top 10 the board shows fewer than 10 students. Filter admin user_ids before the limit, or over-fetch."},
+      {"endpoint": "POST /api/institute/courses/{id}/notify (signed out)", "issue": "Rate limiting is per email only (one email per 10 min). Nothing limits one visitor (IP) sending confirmation emails to many different addresses. The response also shows whether an email is already confirmed (confirmed:true), which lets anyone check if an address is on a waitlist."},
+      {"endpoint": "POST /api/institute/professor", "issue": "The daily usage counter goes up before the AI call. If the AI call fails, the user still loses a question from their allowance."},
+      {"endpoint": "POST /api/institute/lessons/{id}/check", "issue": "The 10-minute window starts from the latest attempt, including practice retakes. A user who retakes every 9 minutes never gets a counted attempt. Consider measuring from the last counted attempt."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_wsti_security_quiz_waitlist_leaderboard.py", "/app/test_reports/pytest/pytest_iter30.xml"],
+  "action_items": [
+    "Hide shoutout:'suggested' from the public chat API for non-admins",
+    "launch_offer and notify_status should ignore unconfirmed wsti_notify rows",
+    "Leaderboard: exclude admins before $limit 10",
+    "Optional: per-IP limit on signed-out notify; optional: refund the professor usage counter when the AI call fails"
+  ],
+  "critical_code_review_comments": [
+    "CSRF middleware: the trusted list is built from CORS_ORIGINS plus SITE_URL, and it falls back to x-forwarded-host/host. It works on preview. The host fallback trusts any Host header, which is fine behind the ingress.",
+    "The Stripe webhook refuses (500) when the secret is missing and returns 400 on a bad signature. Correct.",
+    "shoutout_candidates now returns only admin-picked messages, so nothing unapproved can be read on air. Correct.",
+    "Pre-existing chat rows lc_053057455250_user and lc_053246832921_user (TEST_ questions, not created by me) are still in live_chat. They can be picked up by the AI shortlist; the main agent should remove them if they are its own."
+  ],
+  "updated_files": ["/app/backend/tests/test_wsti_security_quiz_waitlist_leaderboard.py"],
+  "success_rate": {"backend": "100% (19/19 + chat suggest manual)", "frontend": "100%"},
+  "seed_data_creation": "Temporary only, all removed: SIE-M1-L1 set to approved and back to draft; wsti_prof_usage docs; test-free-user WSTI-SIE enrollment (test:true); wsti_attempts for pay/free/admin on SIE-M1-L1; wsti_notify rows delivered+t30/ui30@resend.dev and freetest@example.com on WSTI-S63; 2 live_chat TEST_ messages. The main agent's row delivered+wl@resend.dev was left in place.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "The test file temporarily approves SIE-M1-L1 through Mongo and restores the original status in its teardown. It seeds limits through wsti_prof_usage, so no AI calls are made. Run it with -p no:randomly: the leaderboard test depends on the quiz tests. Confirm tokens = HMAC-SHA256(WEBHOOK_CRON_SECRET, 'wsti:'+course+':'+email)[:32]. The webhook path is /api/stripe/webhook."
+}

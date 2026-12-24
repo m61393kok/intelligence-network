@@ -136,7 +136,7 @@ async def launch_offer(user: Optional[User], c: dict) -> Optional[dict]:
     if not (user and c.get("published_at") and c.get("price_usd")):
         return None
     ends = datetime.fromisoformat(c["published_at"]) + timedelta(hours=OFFER_HOURS)
-    if datetime.now(timezone.utc) >= ends or not await db.wsti_notify.find_one({"course_id": c["course_id"], "email": user.email.lower()}):
+    if datetime.now(timezone.utc) >= ends or not await db.wsti_notify.find_one({"course_id": c["course_id"], "email": user.email.lower(), "confirmed": {"$ne": False}}):
         return None
     return {"off_usd": OFFER_USD, "price_usd": round(max(c["price_usd"] - OFFER_USD, 1), 2), "ends_at": ends.isoformat()}
 
@@ -442,6 +442,8 @@ async def professor(req: TutorReq, user: User = Depends(require_auth)):
         answer = await chat.send_message(UserMessage(text=(f"Conversation so far:\n{convo}\n\n" if convo else "") + f"Student: {req.message}"))
     except Exception as e:
         logger.warning(f"AI Professor failed: {e}")
+        if not is_admin(user):
+            await db.wsti_prof_usage.update_one({"user_id": user.user_id, "day": datetime.now(timezone.utc).date().isoformat()}, {"$inc": {"n": -1}})
         raise HTTPException(502, "The AI Professor is unavailable for a moment — please try again")
     now = _now()
     msgs = [{"role": "user", "text": req.message, "at": now}, {"role": "professor", "text": answer, "at": now}]

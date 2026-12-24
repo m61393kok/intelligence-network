@@ -185,7 +185,8 @@ async def resume_relay():
 
 # ---------- Live chat ----------
 from pydantic import BaseModel, Field  # noqa: E402
-from server import require_auth, is_admin  # noqa: E402
+from server import require_auth, is_admin, get_current_user  # noqa: E402
+from typing import Optional  # noqa: E402
 
 
 class ChatMsg(BaseModel):
@@ -193,9 +194,12 @@ class ChatMsg(BaseModel):
 
 
 @api_router.get("/public/live/chat")
-async def chat_list(after: str = ""):
+async def chat_list(after: str = "", viewer: Optional[User] = Depends(get_current_user)):
     q = {"deleted": {"$ne": True}, **({"at": {"$gt": after}} if after else {})}
     msgs = await db.live_chat.find(q, {"_id": 0, "user_id": 0, "deleted": 0, "picked_by": 0, "deleted_by": 0}).sort("at", -1).to_list(60)
+    for m in msgs:
+        if m.get("shoutout") == "suggested" and not (viewer and is_admin(viewer)):
+            m["shoutout"] = None
     return {"messages": msgs[::-1]}
 
 
