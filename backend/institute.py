@@ -261,7 +261,7 @@ def _clean_questions(qs, lesson_id: str) -> list:
 
 async def _write_lesson(c: dict, module: dict, plan: dict, ctx: str, by: str):
     lid = plan["lesson_id"]
-    if await db.wsti_lessons.find_one({"lesson_id": lid, "status": "approved"}):
+    if await db.wsti_lessons.find_one({"lesson_id": lid, "$or": [{"status": "approved"}, {"created_by": "WSTI seed"}]}):
         return
     d = await _ask(f"{ctx}\n\nMODULE {module['module_id']} — {module['title']} (official topic: {module.get('official_topic')}).\nLESSON {lid} — {plan['title']}.\n\n{LESSON_SPEC}")
     student = str(d.get("student_md") or "")
@@ -331,6 +331,20 @@ async def admin_build(course_id: str, req: BuildReq, user: User = Depends(requir
     asyncio.create_task(_run_job(job["job_id"]))
     job.pop("_id", None)
     return job
+
+
+@api_router.post("/institute/admin/build-phase/{phase}")
+async def admin_build_phase(phase: int, user: User = Depends(require_admin)):
+    started = []
+    for c in await db.wsti_courses.find({"launch_phase": phase}, {"_id": 0, "course_id": 1}).to_list(50):
+        if await db.wsti_jobs.find_one({"course_id": c["course_id"], "status": "running"}):
+            continue
+        job = {"job_id": f"job_{uuid.uuid4().hex[:10]}", "course_id": c["course_id"], "command": "FULL", "module_id": None, "status": "running",
+               "by": user.email, "created_at": _now()}
+        await db.wsti_jobs.insert_one(dict(job))
+        asyncio.create_task(_run_job(job["job_id"]))
+        started.append(c["course_id"])
+    return {"started": started}
 
 
 async def recover_jobs():

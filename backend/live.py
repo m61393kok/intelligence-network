@@ -166,6 +166,8 @@ async def relay_control(action: str, user: User = Depends(require_admin)):
     if action == "start":
         if not os.environ.get("YOUTUBE_STREAM_KEY", "").strip():
             raise HTTPException(400, "Add your YouTube stream key first")
+        if re.search(r"[/:\s]", os.environ["YOUTUBE_STREAM_KEY"].strip()):
+            raise HTTPException(400, "The saved value looks like a link, not a stream key — copy the Stream key from YouTube Studio → Go Live → Stream")
         await db.site_settings.update_one({"name": "live_relay"}, {"$set": {"name": "live_relay", "wanted": True, "status": "starting", "error": None}}, upsert=True)
         if not (_relay.get("task") and not _relay["task"].done()):
             _relay["task"] = asyncio.create_task(_supervise())
@@ -179,3 +181,42 @@ async def resume_relay():
     doc = await db.site_settings.find_one({"name": "live_relay"})
     if doc and doc.get("wanted") and os.environ.get("YOUTUBE_STREAM_KEY", "").strip():
         _relay["task"] = asyncio.create_task(_supervise())
+
+
+# ---------- Live chat ----------
+from pydantic import BaseModel, Field  # noqa: E402
+from server import require_auth, is_admin  # noqa: E402
+
+
+class ChatMsg(BaseModel):
+    text: str = Field(min_length=1, max_length=300)
+
+
+@api_router.get("/public/live/chat")
+async def chat_list(after: str = ""):
+    q = {"deleted": {"$ne": True}, **({"at": {"$gt": after}} if after else {})}
+    msgs = await db.live_chat.find(q, {"_id": 0, "user_id": 0, "deleted": 0}).sort("at", -1).to_list(60)
+    return {"messages": msgs[::-1]}
+
+
+@api_router.post("/live/chat")
+async def chat_post(req: ChatMsg, user: User = Depends(require_auth)):
+    now = datetime.now(timezone.utc)
+    last = await db.live_chat.find_one({"user_id": user.user_id}, sort=[("at", -1)])
+    if last and (now - datetime.fromisoformat(last["at"])).total_seconds() < 3:
+        raise HTTPException(429, "Slow down a little — one message every few seconds")
+    text = re.sub(r"\s+", " ", req.text).strip()
+    if not text:
+        raise HTTPException(422, "Write a message first")
+    msg = {"msg_id": f"lc_{now.strftime('%H%M%S%f')}_{user.user_id[-4:]}", "user_id": user.user_id, "name": (user.name or "Member").split()[0][:24],
+           "picture": getattr(user, "picture", None), "text": text, "at": now.isoformat(), "host": is_admin(user)}
+    await db.live_chat.insert_one(dict(msg))
+    msg.pop("user_id")
+    msg.pop("_id", None)
+    return msg
+
+
+@api_router.delete("/live/chat/{msg_id}")
+async def chat_delete(msg_id: str, user: User = Depends(require_admin)):
+    await db.live_chat.update_one({"msg_id": msg_id}, {"$set": {"deleted": True, "deleted_by": user.email}})
+    return {"ok": True}

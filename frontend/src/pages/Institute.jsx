@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import { ArrowRight } from 'lucide-react';
 import { call } from '../components/gm/common';
+import { useAuth } from '../App';
 import { Shell } from '../components/svc/Shell';
 
 const usd = (n) => (n ? `$${n.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Coming soon');
@@ -21,6 +22,8 @@ const CourseCard = ({ c }) => (
 );
 
 export default function Institute() {
+  const { user } = useAuth();
+  const buildPhase = (n) => call(`/institute/admin/build-phase/${n}`, 'POST').then((r) => toast.success(r.started.length ? `AI builder started for ${r.started.join(', ')} — drafts appear on each course page` : 'Those courses are already building')).catch((e) => toast.error(e.message));
   const [d, setD] = useState(null);
   const [route, setRoute] = useState('');
   const [view, setView] = useState('cards');
@@ -68,6 +71,7 @@ export default function Institute() {
                 <p className="text-sm font-semibold">{p.label}</p>
                 <p className="text-sm text-zinc-400 mt-2">{p.why}</p>
                 <p className="text-xs text-zinc-500 mt-3">{d.courses.filter((c) => c.launch_phase === p.phase).map((c) => c.code).join(' · ')}</p>
+                {user?.is_admin && <button type="button" onClick={() => buildPhase(p.phase)} className="mt-4 h-9 px-4 border border-white/30 text-[11px] uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors" data-testid={`wsti-build-phase-${p.phase}`}>Build Phase {p.phase} courses</button>}
               </div>
             ))}
           </section>

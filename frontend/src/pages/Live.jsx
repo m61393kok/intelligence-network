@@ -4,6 +4,7 @@ import AIAvatar from '../components/AIAvatar';
 import { MarketTicker } from '../components/MarketTicker';
 import { Shell } from '../components/svc/Shell';
 import { useAuth } from '../App';
+import { LiveChat } from '../components/live/LiveChat';
 import { call } from '../components/gm/common';
 
 const RelayAdmin = () => {
@@ -74,7 +75,8 @@ export default function Live() {
       {d && !d.on_air && <p className="text-zinc-400 mt-6" data-testid="live-off">The channel starts as soon as the first episode is published.</p>}
       {d?.on_air && (
         <>
-          <div className="relative mt-10 border border-white/15 bg-zinc-950 overflow-hidden" data-testid="live-stage">
+          <div className="grid lg:grid-cols-[1fr_22rem] gap-4 mt-10">
+          <div className="relative border border-white/15 bg-zinc-950 overflow-hidden" data-testid="live-stage">
             <div className="grid grid-cols-2 gap-6 p-8 sm:p-14 place-items-center">
               {HOSTS.map((h) => <div key={h.name} className={`transition-opacity duration-500 ${speaking && speaking !== h.name ? 'opacity-50' : 'opacity-100'}`} data-testid={`live-host-${h.name.split(' ')[0].toLowerCase()}`}><AIAvatar {...h} isActive={speaking === h.name} isSpeaking={speaking === h.name} size="lg" /></div>)}
             </div>
@@ -88,6 +90,8 @@ export default function Live() {
                 <span className="text-[11px] uppercase tracking-[0.35em]">Join the live broadcast</span>
               </button>
             )}
+          </div>
+          <LiveChat />
           </div>
           <div className="flex flex-wrap items-center gap-4 mt-4 text-xs text-zinc-500">
             <span className="font-mono" data-testid="live-clock">{mmss(t)} / {mmss(d.now.duration_seconds)}</span>

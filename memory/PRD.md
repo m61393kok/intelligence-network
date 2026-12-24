@@ -430,3 +430,9 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - WST Institute (institute.py, institute_content.py): 26-course catalog, launch plan, Stripe per-course checkout (kind wsti_course), draft/approve lessons, quizzes, AI builder FULL/COURSE/MODULE, 24/7 AI Professor; SIE-M1-L1 seeded as draft
 - WST Live /live (live.py): shared-clock 24/7 channel of published episodes; YouTube Live relay via ffmpeg RTMP needs YOUTUBE_STREAM_KEY (not set)
 - Tested iteration_27; fixed midnight booking 500, unpublish status text, professor lesson/course check
+
+## 2026-12-24
+- WST Live chat beside the 24/7 broadcast (/live): public read, signed-in post (3s throttle, 300 chars), admin delete, "WST" host tag. Routes: GET /api/public/live/chat, POST /api/live/chat, DELETE /api/live/chat/{id}.
+- WSTI admin "Build Phase N courses" button (POST /api/institute/admin/build-phase/{phase}) runs FULL AI builder for each course in that phase; seeded SIE lesson protected from overwrite. Builder verified in preview on WSTI-PT (25-lesson syllabus + draft lesson).
+- YouTube relay: saved YOUTUBE_STREAM_KEY was a channel URL (rejected by YouTube); start now blocks link-like values. Real stream key still needed (user skipped).
+- HubSpot connection skipped again; won-buyer CRM sync pending.
