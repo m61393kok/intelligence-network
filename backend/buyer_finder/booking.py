@@ -83,8 +83,8 @@ def free_slots(busy: list, now: datetime, cfg: dict = DEFAULTS) -> list:
         d = day + timedelta(days=i)
         if d.weekday() not in cfg["weekdays"] or d in hol:
             continue
-        t = datetime(d.year, d.month, d.day, cfg["start_hour"], tzinfo=tz)
-        end_of_day = datetime(d.year, d.month, d.day, cfg["end_hour"], tzinfo=tz)
+        midnight = datetime(d.year, d.month, d.day, tzinfo=tz)
+        t, end_of_day = midnight + timedelta(hours=cfg["start_hour"]), midnight + timedelta(hours=cfg["end_hour"])
         while t + timedelta(minutes=dur) <= end_of_day:
             s, e = t.astimezone(timezone.utc), (t + timedelta(minutes=dur)).astimezone(timezone.utc)
             if s > now + timedelta(hours=12) and not any(bs < e and be > s for bs, be in busy):

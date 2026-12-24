@@ -423,3 +423,10 @@ Build "THE WALL STREET INTELLIGENCE" - a 24/7 AI-powered podcast network for eli
 - Episode page Share on LinkedIn
 - Buyer self-booking: public /book/{token} (GET/POST /api/public/booking/{token}), 30-min slots Mon-Fri 9-5 New York, freeBusy check, Meet invite to buyer; link auto-appended to outreach email+follow-up; Copy booking link
 - Morning digest cron buyer-meetings 07:00 NY -> ADMIN_EMAILS (today meetings, request, last reply)
+
+## 2026-12-24
+- Booking settings (hours/length/tz/days/holidays) + US federal holiday blocking + admin booking alert emails
+- /services/all catalog picker (catalog.py) with per-service quote enquiries
+- WST Institute (institute.py, institute_content.py): 26-course catalog, launch plan, Stripe per-course checkout (kind wsti_course), draft/approve lessons, quizzes, AI builder FULL/COURSE/MODULE, 24/7 AI Professor; SIE-M1-L1 seeded as draft
+- WST Live /live (live.py): shared-clock 24/7 channel of published episodes; YouTube Live relay via ffmpeg RTMP needs YOUTUBE_STREAM_KEY (not set)
+- Tested iteration_27; fixed midnight booking 500, unpublish status text, professor lesson/course check

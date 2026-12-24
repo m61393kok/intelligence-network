@@ -186,13 +186,13 @@ async def admin_edit_lesson(lesson_id: str, req: LessonEdit, user: User = Depend
 
 @api_router.post("/institute/admin/lessons/{lesson_id}/{action}")
 async def admin_review_lesson(lesson_id: str, action: Literal["approve", "unpublish"], user: User = Depends(require_admin)):
-    upd = {"status": "approved", "approved_by": user.email, "approved_at": _now()} if action == "approve" else {"status": "draft"}
-    res = await db.wsti_lessons.update_one({"lesson_id": lesson_id}, {"$set": upd})
-    if not res.matched_count:
+    les = await db.wsti_lessons.find_one({"lesson_id": lesson_id}, {"student_md": 1})
+    if not les:
         raise HTTPException(404, "Lesson not found")
-    if action == "approve":
-        les = await db.wsti_lessons.find_one({"lesson_id": lesson_id}, {"student_md": 1})
-        await db.wsti_lessons.update_one({"lesson_id": lesson_id}, {"$set": {"student_md": les["student_md"].replace(f"**Status:** {DRAFT}", "**Status:** Reviewed and approved")}})
+    old, new = (f"**Status:** {DRAFT}", "**Status:** Reviewed and approved") if action == "approve" else ("**Status:** Reviewed and approved", f"**Status:** {DRAFT}")
+    upd = {"status": "approved", "approved_by": user.email, "approved_at": _now()} if action == "approve" else {"status": "draft"}
+    await db.wsti_lessons.update_one({"lesson_id": lesson_id}, {"$set": {**upd, "student_md": les["student_md"].replace(old, new)},
+                                                                **({} if action == "approve" else {"$unset": {"approved_by": "", "approved_at": ""}})})
     return {"ok": True, **upd}
 
 
@@ -363,7 +363,9 @@ async def _tutor_access(user: User, course_id: str, lesson_id: Optional[str]):
     if not await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 1}):
         raise HTTPException(404, "Course not found")
     if lesson_id:
-        await _lesson_for(lesson_id, user)
+        les, _ = await _lesson_for(lesson_id, user)
+        if les["course_id"] != course_id:
+            raise HTTPException(400, "That lesson belongs to a different course")
     elif not (is_admin(user) or await _enrolled(user, course_id)):
         raise HTTPException(403, "Enroll in this course to talk to the AI Professor")
 

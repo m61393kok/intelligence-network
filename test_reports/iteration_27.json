@@ -1,0 +1,44 @@
+{
+  "summary": "Tested this round's features end to end: Buyer Finder booking settings and holiday blocking, the All Services catalog with its enquiry form, WSTI catalog/course/lesson/quiz/approve/checkout/price, the AI Professor, and WST Live with the YouTube relay guard. Backend pytest: 25 of 26 pass. The one failure is real: end_hour=24 ('Midnight', which the UI offers) makes the public booking page return 500. Playwright UI flows all work. Found one data bug: unpublishing a lesson leaves 'Status: Reviewed and approved' in the lesson text.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "GET /api/public/booking/{token}", "issue": "Returns 500 when end_hour=24. PUT /buyer-finder/booking-settings accepts it (Field le=24) and the BookingSettings 'Until' select offers 'Midnight' (24). free_slots() then calls datetime(d.year, d.month, d.day, 24), which raises ValueError ('hour must be in 0..23'). Every buyer's booking link breaks. Fix: build end_of_day as datetime(d.year, d.month, d.day, tzinfo=tz) + timedelta(hours=cfg['end_hour']), or cap end_hour at 23.", "priority": "HIGH"}
+    ],
+    "minor": [
+      {"endpoint": "POST /api/institute/admin/lessons/{id}/unpublish", "issue": "Approve replaces '**Status:** Draft — not yet approved for publication' with '**Status:** Reviewed and approved' in student_md. Unpublish only sets status back to draft and does not undo the text, so a draft lesson (and the AI Professor's context) still says 'Reviewed and approved'. approved_by/approved_at also stay. Reproduced with SIE-M1-L1. The tester restored the seeded text by hand."},
+      {"endpoint": "POST /api/institute/courses/{id}/checkout", "issue": "An unknown course_id returns 400 'not on sale yet'. It should be 404."},
+      {"endpoint": "POST /api/institute/professor", "issue": "Does not check that lesson_id belongs to course_id. A viewable lesson from course A can unlock Professor chat under course B's context and history."},
+      {"endpoint": "GET /api/buyer-finder/booking-settings (UI)", "issue": "After saving a new time zone, upcoming_holidays is not refreshed. Minor."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BookingSettings 'Until' select", "issue": "The 'Midnight' (24) option leads to the backend 500 above", "selector": "[data-testid='bf-booking-end']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "InstituteCourse admin panel", "issues": ["The price input (w-40) and module select (w-64) stretch to full width because the shared `inp` class includes w-full, so the inline flex layout breaks"]},
+      {"screen": "Live page", "issues": ["'Off air' badge and 'WST Live' title flash while /api/public/live is loading (no separate loading state). A fetch error also leaves 'Off air' with no error message", "On mobile (390px) the 'ON AIR · 24/7' badge wraps onto two lines (add whitespace-nowrap)"]},
+      {"screen": "ServiceCatalog quote form", "issues": ["Form field values carry over when switching between quote items (only `sent` resets). Minor"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_wsti_catalog_live_booking.py", "/app/test_reports/pytest/pytest_iter27.xml"],
+  "action_items": [
+    "Fix free_slots end_of_day for end_hour=24 (use midnight + timedelta(hours=end_hour)), or limit end_hour to 23 in both the model and the UI",
+    "On lesson unpublish, put the '**Status:** Draft — not yet approved for publication' line back in student_md and unset approved_by/approved_at",
+    "Optional: return 404 for unknown course on checkout; check lesson.course_id == course_id in _tutor_access; separate loading state on /live; whitespace-nowrap on the live badge; fix full-width admin inputs on the course page"
+  ],
+  "critical_code_review_comments": [
+    "booking.free_slots: datetime(..., cfg['end_hour']) crashes for 24 (confirmed 500)",
+    "institute.admin_review_lesson: approve changes the content text but unpublish does not undo it",
+    "institute._tutor_access: no check that the lesson belongs to the course",
+    "institute.admin_course: price_usd 0 becomes None ('Coming soon'). Probably intended, but you cannot make a course free",
+    "live.py relay: _supervise reads os.environ['YOUTUBE_STREAM_KEY'] directly. The start endpoint guards it, so this is fine"
+  ],
+  "updated_files": ["/app/backend/tests/test_wsti_catalog_live_booking.py"],
+  "success_rate": {"backend": "96% (25/26)", "frontend": "100% of requested flows"},
+  "seed_data_creation": "Test lead lead_TEST_bk created and deleted. Two catalog enquiries (commodities_rfq via API, agency_custom via UI; owner emails sent) were deleted by enquiry_id. SIE-M1-L1 was approved (API and UI) and then unpublished; the tester restored its student_md draft status line and unset approved_by/approved_at. CFA2 price was set to 650 and then back to null. Booking settings are back at defaults. Deleted the test-account records created since 2026-12-24T04:57Z: 3 wsti_attempts, 3 wsti_tutor sessions, 2 pending wsti_payments (test-pay-user). Some of these may have been the main agent's own recent test records on the test accounts.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run: REACT_APP_BACKEND_URL=... pytest tests/test_wsti_catalog_live_booking.py -p no:xdist -s (~20s; makes 2 LLM Professor calls, 1 enquiry email, 1 Stripe checkout session). test_end_hour_24_does_not_break_public_page is the regression test for the booking bug. Today is 2026-12-24, so the 14-day window covers Dec 25 and Jan 1. Slot days returned exclude both (verified). Quiz submit is disabled until all 5 questions are answered. YouTube relay start button only shows when a key is configured; the API returns 400 without one. Headless Chromium leaves the audio paused after Join (autoplay limit). There was no crash, and the captions and clock advance. Not tested: real booking POST, AI builder jobs, Stripe payment completion/enrollment flow (enrolled student seeing all lessons)."
+}
