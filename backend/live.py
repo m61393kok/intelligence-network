@@ -246,7 +246,7 @@ async def shoutout_candidates(hours: int = 24) -> tuple:
 
 def _excerpt(script: str, name: str) -> str:
     lines = [ln.strip() for ln in (script or "").splitlines() if ln.strip()]
-    i = next((k for k, ln in enumerate(lines) if name and re.search(rf"\b{re.escape(name)}\b", ln)), None)
+    i = next((k for k, ln in enumerate(lines) if name and re.search(rf"\b{re.escape(name)}\b", ln.split(":", 1)[-1], re.I)), None)
     return "\n".join(lines[i:i + 4])[:1500] if i is not None else ""
 
 

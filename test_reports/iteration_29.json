@@ -1,0 +1,41 @@
+{
+  "summary": "Tested 3 new features end-to-end on preview DB: WSTI Course Certificates, Live Question Archive, Waitlist Offer Countdown. Backend pytest 13/13 pass; all UI flows pass. No critical/major bugs. Setup via admin approve + direct mongo publish flag (publish endpoint NOT called, no emails, no AI builds). Full cleanup done.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "live.py _excerpt", "issue": "Name match is case-sensitive, first-match-only regex on the viewer name. A viewer called 'Alex' or 'Sophie' (host names), or two viewers with the same first name, would get the wrong script lines as the answer excerpt."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Certificate.jsx", "issue": "Says 'passing all 1 lesson quizzes' when a course has one lesson (plural doesn't change)", "selector": "[data-testid='certificate-sheet']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/live/question/:msgId", "issues": ["The native <audio> player is light grey/white on the black terminal theme, so it stands out", "SPA page: X/LinkedIn link previews will show the site's generic OG tags, not the question, unless meta tags are rendered on the server"]},
+      {"screen": "/certificate/:certId", "issues": ["Standalone page with no nav or back link to the course (fine for printing, but a dead end on screen)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_wsti_certs_offer_archive.py", "/app/test_reports/pytest/pytest_results_it29.xml"],
+  "action_items": [
+    "(Low) Make the certificate text singular when lessons == 1",
+    "(Low) Make _excerpt case-insensitive and skip host names / host speaker tags",
+    "(Low, optional) Style the audio player to match the theme; add OG meta for the share pages"
+  ],
+  "critical_code_review_comments": [
+    "OfferCountdown: if ends_at has already passed but the server still returns an offer (clock skew), onEnd runs only once because the interval is cleared, so there is no loop. OK.",
+    "wsti_certs claim: the upsert with $setOnInsert is idempotent and the same cert_id comes back. Verified.",
+    "Public certificate endpoint excludes user_id. Verified."
+  ],
+  "verified": [
+    "Offer: pay user on the waitlist sees wsti-offer-countdown; timer started at 47:59:49 and went down; price $349.99 with $399.99 struck. With published_at set to 48h-12s ago, the banner disappeared at 0 and the page reloaded to $399.99. Free/anonymous user sees no offer. Enrolled user sees no offer.",
+    "Certificates: enrolled shows 0 of 1 + locked; claim 400 before passing; 3/5 does not pass, 4/5 passes (80%); Claim certificate -> /certificate/WSTI-XXXX with name, course, id, disclaimer, print button; the button changes to 'View certificate'; claiming again gives the same id; non-enrolled 403; unauthenticated 401; /public/certificates/bad 404 and the UI shows certificate-error; no user_id leaked.",
+    "Question archive: /live pins link to /live/question/lc_test_archive; question text, answer, episode link, audio (206 audio/mpeg), clip (200 video/mp4), X/LinkedIn/copy all present; unknown id shows live-question-error; unpicked message returns 404."
+  ],
+  "updated_files": ["/app/backend/tests/test_wsti_certs_offer_archive.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "Temporary only, all removed: lesson PT-M1-L1 approved then unpublished (back to draft); WSTI-PT published/published_at unset; enrollment, notify row, attempts and certificate for test-pay-user deleted; live_chat lc_test_archive deleted (as briefed).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "test_wsti_certs_offer_archive.py needs this setup first: PT-M1-L1 approved, WSTI-PT published_at=now, a wsti_notify row for delivered@resend.dev, and the seeded live_chat lc_test_archive (now deleted). test_certificate_flow enrolls test-pay-user via pymongo; clean up afterwards. Never call the publish endpoint."
+}
