@@ -25,6 +25,7 @@ const AdminPanel = ({ c, reload }) => {
       </div>
       <div className="flex flex-wrap gap-3 items-center">
         <button type="button" className="h-9 px-5 bg-white text-black text-[11px] uppercase tracking-[0.2em] font-semibold" onClick={publish} data-testid="wsti-publish-course">{c.published ? 'Published' : 'Publish course & email members'}</button>
+        <span className="font-mono text-sm" data-testid="wsti-waitlist-count">{c.waitlist ?? 0} waiting</span>
         <span className="text-xs text-zinc-500" data-testid="wsti-launch-status">{c.published_at ? `Launched ${new Date(c.published_at).toLocaleDateString()} · emails ${c.launch_email_status || 'sending'}${c.launch_emails_sent != null ? ` (${c.launch_emails_sent} sent)` : ''}` : 'Sends one launch email to every account and everyone who tapped “Notify me” (opt-outs excluded).'}</span>
         <Link to="/institute/review" className="text-[10px] uppercase tracking-[0.2em] underline underline-offset-4" data-testid="wsti-open-review">Review queue</Link>
       </div>
@@ -94,8 +95,8 @@ export default function InstituteCourse() {
       <p className="text-zinc-400 mt-5 max-w-3xl">{c.summary}</p>
       <div className="flex flex-wrap items-center gap-4 mt-8">
         <span className="font-mono text-2xl" data-testid="wsti-course-price">{usd(c.price_usd)}</span>
-        {!c.enrolled && !c.published && <NotifyMe courseId={c.course_id} user={user} />}
         {c.enrolled ? <span className="border border-white px-4 h-11 flex items-center text-[11px] uppercase tracking-[0.25em]" data-testid="wsti-enrolled">Enrolled</span>
+          : !c.published ? <NotifyMe courseId={c.course_id} user={user} />
           : c.price_usd ? <button type="button" onClick={buy} disabled={busy} className="bg-white text-black h-11 px-8 text-[11px] uppercase tracking-[0.3em] font-semibold disabled:opacity-50" data-testid="wsti-buy">{busy ? 'Opening checkout…' : 'Enroll now'}</button>
             : <span className="text-sm text-zinc-500">Enrollment opens soon</span>}
         <span className="text-xs text-zinc-500">Online course only — official exam fees are paid separately to the exam provider.</span>

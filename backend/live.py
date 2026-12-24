@@ -247,3 +247,13 @@ async def shoutout_candidates() -> tuple:
 async def mark_read(msg_ids: list, episode_id: str):
     if msg_ids:
         await db.live_chat.update_many({"msg_id": {"$in": msg_ids}}, {"$set": {"shoutout": "read", "episode_id": episode_id}})
+
+
+@api_router.get("/public/live/shoutouts")
+async def chat_shoutouts():
+    msgs = await db.live_chat.find({"shoutout": "read", "deleted": {"$ne": True}, "episode_id": {"$type": "string"}},
+                                   {"_id": 0, "msg_id": 1, "name": 1, "text": 1, "episode_id": 1, "at": 1}).sort("at", -1).to_list(3)
+    for m in msgs:
+        ep = await db.episodes.find_one({"episode_id": m["episode_id"], "in_feed": True}, {"_id": 0, "title": 1})
+        m["episode_title"] = ep["title"] if ep else None
+    return {"shoutouts": [m for m in msgs if m["episode_title"]]}

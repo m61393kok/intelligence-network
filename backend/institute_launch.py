@@ -142,3 +142,8 @@ async def publish_course(course_id: str, background: BackgroundTasks, user: User
 @api_router.get("/institute/courses/{course_id}/notify")
 async def notify_status(course_id: str, user: Optional[User] = Depends(get_current_user)):
     return {"notified": bool(user and await db.wsti_notify.find_one({"course_id": course_id, "email": user.email.lower()}))}
+
+
+@api_router.get("/institute/admin/waitlist")
+async def waitlist_counts(user: User = Depends(require_admin)):
+    return {"counts": {d["_id"]: d["n"] async for d in db.wsti_notify.aggregate([{"$group": {"_id": "$course_id", "n": {"$sum": 1}}}])}}

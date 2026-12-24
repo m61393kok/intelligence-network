@@ -49,6 +49,7 @@ async def institute_catalog():
     for c in items:
         c["published_lessons"] = counts.get(c["course_id"], 0)
         c.pop("modules", None)
+        c.pop("published_by", None)
     return {"courses": items, "routes": content.ROUTES, "launch_plan": content.LAUNCH_PLAN, "proposed_additions": content.PROPOSED, "intro": content.HOMEPAGE_INTRO,
             "groups": [content.A, content.B, content.C]}
 
@@ -66,7 +67,10 @@ async def institute_course(course_id: str, user: Optional[User] = Depends(get_cu
     for x in lessons:
         x["locked"] = not (admin or enrolled or x["lesson_id"] == preview)
     jobs = await db.wsti_jobs.find({"course_id": course_id}, {"_id": 0}).sort("created_at", -1).to_list(10) if admin else []
-    return {**c, "lessons": lessons, "enrolled": enrolled, "is_admin": admin, "preview_lesson": preview, "jobs": jobs}
+    if not admin:
+        c.pop("published_by", None)
+    waitlist = await db.wsti_notify.count_documents({"course_id": course_id}) if admin else None
+    return {**c, "lessons": lessons, "enrolled": enrolled, "is_admin": admin, "preview_lesson": preview, "jobs": jobs, "waitlist": waitlist}
 
 
 async def _lesson_for(lesson_id: str, user: Optional[User]) -> tuple:
@@ -116,8 +120,8 @@ async def institute_check(lesson_id: str, req: Answers, user: Optional[User] = D
 
 @api_router.post("/institute/courses/{course_id}/checkout")
 async def institute_checkout(course_id: str, request: Request, user: User = Depends(require_auth)):
-    c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0, "title": 1, "price_usd": 1})
-    if not c or not c.get("price_usd"):
+    c = await db.wsti_courses.find_one({"course_id": course_id}, {"_id": 0, "title": 1, "price_usd": 1, "published": 1})
+    if not c or not c.get("price_usd") or not c.get("published"):
         raise HTTPException(400, "This course is not on sale yet")
     if await _enrolled(user, course_id):
         raise HTTPException(409, "You are already enrolled")

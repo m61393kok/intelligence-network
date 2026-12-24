@@ -8,13 +8,14 @@ import { Shell } from '../components/svc/Shell';
 
 const usd = (n) => (n ? `$${n.toLocaleString(undefined, { minimumFractionDigits: 2 })}` : 'Coming soon');
 
-const CourseCard = ({ c }) => (
+const CourseCard = ({ c, waiting }) => (
   <Link to={`/institute/course/${c.course_id}`} className="group border border-white/15 p-5 flex flex-col gap-3 hover:border-white transition-colors" data-testid={`wsti-course-${c.course_id}`}>
     <div className="flex justify-between gap-3 items-start">
       <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-zinc-400">{c.code}</span>
-      <span className="font-mono text-xs" data-testid={`wsti-price-${c.course_id}`}>{usd(c.price_usd)}</span>
+      <span className="font-mono text-xs" data-testid={`wsti-price-${c.course_id}`}>{c.published ? usd(c.price_usd) : 'Coming soon'}</span>
     </div>
     <p className="text-lg font-semibold leading-snug">{c.title}</p>
+    {waiting != null && <span className="self-start text-[10px] uppercase tracking-[0.2em] border border-white/30 px-2 py-0.5" data-testid={`wsti-waitlist-${c.course_id}`}>{waiting} on waitlist</span>}
     <p className="text-sm text-zinc-400 flex-1">{c.summary}</p>
     <p className="text-[11px] text-zinc-500">{c.workload} · Phase {c.launch_phase}{c.published_lessons ? ` · ${c.published_lessons} lessons live` : ' · in development'}</p>
     <span className="text-[11px] uppercase tracking-[0.25em] flex items-center gap-2 group-hover:gap-3 transition-all">View course <ArrowRight className="w-3 h-3" /></span>
@@ -28,6 +29,8 @@ export default function Institute() {
   const [route, setRoute] = useState('');
   const [view, setView] = useState('cards');
   useEffect(() => { call('/institute/catalog').then(setD).catch((e) => toast.error(e.message)); }, []);
+  const [wait, setWait] = useState(null);
+  useEffect(() => { if (user?.is_admin) call('/institute/admin/waitlist').then((r) => setWait(r.counts)).catch(() => {}); }, [user]);
   const shown = useMemo(() => (d?.courses || []).filter((c) => !route || c.routes.includes(route)), [d, route]);
   return (
     <Shell testid="wsti-page">
@@ -48,7 +51,7 @@ export default function Institute() {
           {view === 'cards' && d.groups.map((g) => shown.some((c) => c.group === g) && (
             <section key={g} className="mt-12">
               <h2 className="text-[11px] uppercase tracking-[0.3em] text-zinc-400 border-b border-white/15 pb-3 mb-6">{g}</h2>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{shown.filter((c) => c.group === g).map((c) => <CourseCard key={c.course_id} c={c} />)}</div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{shown.filter((c) => c.group === g).map((c) => <CourseCard key={c.course_id} c={c} waiting={wait ? (wait[c.course_id] || 0) : null} />)}</div>
             </section>
           ))}
           {view === 'table' && (

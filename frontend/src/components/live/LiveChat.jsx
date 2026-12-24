@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Megaphone, MessageSquare, Send, Trash2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Megaphone, MessageSquare, Play, Send, Trash2 } from 'lucide-react';
 import { useAuth } from '../../App';
 import { call } from '../gm/common';
 
@@ -10,6 +11,8 @@ export const LiveChat = () => {
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
   const [err, setErr] = useState('');
+  const [pins, setPins] = useState([]);
+  useEffect(() => { const f = () => fetch(`${BASE}/api/public/live/shoutouts`).then((r) => r.json()).then((d) => setPins(d.shoutouts || [])).catch(() => {}); f(); const id = setInterval(f, 60000); return () => clearInterval(id); }, []);
   const box = useRef(null);
   const last = useRef('');
   const poll = useCallback(() => fetch(`${BASE}/api/public/live/chat${last.current ? `?after=${encodeURIComponent(last.current)}` : ''}`).then((r) => r.json()).then((d) => {
@@ -29,6 +32,17 @@ export const LiveChat = () => {
   return (
     <aside className="border border-white/15 bg-zinc-950 flex flex-col h-[32rem] lg:h-auto lg:min-h-[32rem]" data-testid="live-chat">
       <div className="h-11 px-4 flex items-center gap-2 border-b border-white/10 text-[11px] uppercase tracking-[0.3em]"><MessageSquare className="w-3.5 h-3.5" />Live chat</div>
+      {pins.length > 0 && (
+        <div className="border-b border-white/10 px-4 py-3 space-y-2 bg-white/[0.03]" data-testid="live-chat-pins">
+          <p className="text-[9px] uppercase tracking-[0.3em] text-zinc-500">Answered on air</p>
+          {pins.map((p) => (
+            <Link key={p.msg_id} to={`/episode/${p.episode_id}`} className="flex gap-2 items-start text-xs group" data-testid={`live-chat-pin-${p.msg_id}`}>
+              <Play className="w-3 h-3 mt-0.5 shrink-0" />
+              <span className="min-w-0"><span className="font-semibold">{p.name}:</span> <span className="text-zinc-300">{p.text}</span><span className="block text-[10px] text-zinc-500 group-hover:text-white truncate">{p.episode_title}</span></span>
+            </Link>
+          ))}
+        </div>
+      )}
       <div ref={box} className="flex-1 overflow-y-auto p-4 space-y-3 text-sm" data-testid="live-chat-messages">
         {!msgs.length && <p className="text-zinc-500 text-xs">No messages yet — say hello to Alex, Sophie and everyone watching.</p>}
         {msgs.map((m) => (
