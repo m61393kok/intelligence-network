@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { Badge } from '../components/ui/badge';
 import { toast } from 'sonner';
 import { XCard, FollowersCard } from '../components/SocialAdmin';
+import { DriveScriptsCard } from '../components/DriveScriptsCard';
 import { motion } from 'framer-motion';
 import { Send, Play, Music, Youtube, Radio, RefreshCw, ExternalLink, Check, Clock, Copy, Mic, Rss, Unplug } from 'lucide-react';
 
@@ -270,6 +271,7 @@ const Publishing = () => {
           {isAdmin && <YouTubeCard yt={yt} onConnect={connectYt} onDisconnect={disconnectYt} />}
           {isAdmin && <XCard />}
           {isAdmin && <FollowersCard />}
+          {isAdmin && <DriveScriptsCard />}
           {isAdmin && <ClipRefreshCard />}
           <Card className="bg-card border-white/10">
             <CardHeader><SectionTitle icon={Clock}>Publishing activity</SectionTitle></CardHeader>

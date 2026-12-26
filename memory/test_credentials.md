@@ -1,13 +1,16 @@
 # Test Credentials
 
-Auth = Emergent Google OAuth (no passwords). Seeded sessions (use as cookie `session_token` on the preview domain, or header `Authorization: Bearer <token>`):
+Auth = Emergent-managed Clerk, email + password (preview uses Clerk's development instance). No Emergent/Google redirect, no session_token table.
 
-| Role | user_id | email | session_token |
+| Role | Clerk test email | Password | Linked app user_id |
 |---|---|---|---|
-| Admin (ADMIN_EMAILS) | admin-m61393 | m61393@gmail.com | `test_admin_token` |
-| Paying member (Insider monthly, active Stripe sub) | test-pay-user | delivered@resend.dev (Resend test inbox) | `test_pay_token` |
-| Free user (no membership) | test-free-user | freetest@example.com | `test_free_token` |
+| Admin (owner email m61393@gmail.com is in ADMIN_EMAILS; preview DB links this Clerk test user to it via users.clerk_id) | admin+clerk_test@example.com | Test-pass-12345! | admin-m61393 |
+| Paying member (Insider monthly, active Stripe sub) | pay+clerk_test@example.com | Test-pass-12345! | test-pay-user (email delivered@resend.dev) |
+| Free user (auto-linked by verified email) | freetest@example.com | Test-pass-12345! | test-free-user |
+| New member | member+clerk_test@example.com | Test-pass-12345! | created on first sign-in |
 
-Re-seed via mongosh test_database (collections `users`, `user_sessions`) if expired.
+Browser sign-in: type email + password on /sign-in; if Clerk asks for a code, it is 424242.
+API: get a session JWT with the Clerk dev secret key (see /app/auth_testing.md, script /tmp/clerk_tok.py <email>) and send `Authorization: Bearer <jwt>`.
+Old tokens test_admin_token / test_pay_token / test_free_token NO LONGER WORK (user_sessions cleared).
 
 Stripe (test sandbox): card 4242 4242 4242 4242, any future expiry, any CVC.

@@ -8,6 +8,10 @@ from pathlib import Path
 from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Dict, Any
 import uuid
+import re
+from pymongo.errors import DuplicateKeyError
+from starlette.concurrency import run_in_threadpool
+import clerk_auth
 from datetime import datetime, timezone, timedelta
 import httpx
 import json
@@ -137,42 +141,46 @@ class SessionRequest(BaseModel):
 
 # ============== AUTH HELPERS ==============
 
+def _clerk_profile(clerk_id: str) -> dict:
+    r = clerk_auth._http.get(f"{clerk_auth.CLERK_BACKEND_API}/users/{clerk_id}", timeout=10,
+                             headers={"Authorization": f"Bearer {clerk_auth._secret_key()}", "User-Agent": "wst-app"})
+    r.raise_for_status()
+    return r.json()
+
+
 async def get_current_user(request: Request) -> Optional[User]:
-    """Get current user from session token (cookie or header)"""
-    session_token = request.cookies.get("session_token")
-    if not session_token:
-        auth_header = request.headers.get("Authorization")
-        if auth_header and auth_header.startswith("Bearer "):
-            session_token = auth_header.split(" ")[1]
-    
-    if not session_token:
+    """Signed-in user from Clerk's session token (Bearer header or __session cookie), mapped to our users collection."""
+    if not clerk_auth._secret_key():
         return None
-    
-    session_doc = await db.user_sessions.find_one(
-        {"session_token": session_token},
-        {"_id": 0}
-    )
-    
-    if not session_doc:
+    auth = request.headers.get("authorization", "")
+    token = auth[7:] if auth.lower().startswith("bearer ") else request.cookies.get("__session", "")
+    if not token or token.count(".") != 2:
         return None
-    
-    expires_at = session_doc["expires_at"]
-    if isinstance(expires_at, str):
-        expires_at = datetime.fromisoformat(expires_at)
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=timezone.utc)
-    if expires_at < datetime.now(timezone.utc):
+    try:
+        clerk_id = clerk_auth.verify_session_token(token)["sub"]
+    except HTTPException:
         return None
-    
-    user_doc = await db.users.find_one(
-        {"user_id": session_doc["user_id"]},
-        {"_id": 0}
-    )
-    
-    if not user_doc:
+    user_doc = await db.users.find_one({"clerk_id": clerk_id}, {"_id": 0})
+    if user_doc:
+        return User(**user_doc)
+    prof = await run_in_threadpool(_clerk_profile, clerk_id)
+    primary = next((e for e in prof.get("email_addresses", []) if e["id"] == prof.get("primary_email_address_id")), None)
+    if not primary or (primary.get("verification") or {}).get("status") != "verified":
         return None
-    
-    return User(**user_doc)
+    email = primary["email_address"].lower()
+    name = " ".join(x for x in (prof.get("first_name"), prof.get("last_name")) if x) or email.split("@")[0]
+    # Existing members (from the earlier Google sign-in) keep their account, plan and data: linked by verified email.
+    existing = await db.users.find_one({"email": {"$regex": f"^{re.escape(email)}$", "$options": "i"}, "clerk_id": {"$exists": False}}, {"_id": 0})
+    if existing:
+        await db.users.update_one({"user_id": existing["user_id"]}, {"$set": {"clerk_id": clerk_id}})
+    else:
+        try:
+            await db.users.insert_one({"user_id": f"user_{uuid.uuid4().hex[:12]}", "clerk_id": clerk_id, "email": email, "name": name,
+                                       "picture": prof.get("image_url"), "role": "user", "created_at": datetime.now(timezone.utc).isoformat()})
+        except DuplicateKeyError:
+            pass
+    user_doc = await db.users.find_one({"clerk_id": clerk_id}, {"_id": 0})
+    return User(**user_doc) if user_doc else None
 
 async def require_auth(request: Request) -> User:
     """Require authentication"""
@@ -189,88 +197,14 @@ async def studio_admin(user: User = Depends(require_auth)) -> User:
 
 # ============== AUTH ENDPOINTS ==============
 
-@api_router.post("/auth/session")
-async def exchange_session(req: SessionRequest, response: Response):
-    """Exchange Emergent session_id for user data and set cookie"""
-    try:
-        async with httpx.AsyncClient() as client_http:
-            resp = await client_http.get(
-                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                headers={"X-Session-ID": req.session_id}
-            )
-            
-            if resp.status_code != 200:
-                raise HTTPException(status_code=401, detail="Invalid session")
-            
-            session_data = resp.json()
-        
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        existing_user = await db.users.find_one(
-            {"email": session_data["email"]},
-            {"_id": 0}
-        )
-        
-        if existing_user:
-            user_id = existing_user["user_id"]
-            await db.users.update_one(
-                {"user_id": user_id},
-                {"$set": {
-                    "name": session_data["name"],
-                    "picture": session_data.get("picture")
-                }}
-            )
-        else:
-            user_doc = {
-                "user_id": user_id,
-                "email": session_data["email"],
-                "name": session_data["name"],
-                "picture": session_data.get("picture"),
-                "role": "user",
-                "created_at": datetime.now(timezone.utc).isoformat()
-            }
-            await db.users.insert_one(user_doc)
-        
-        session_token = session_data.get("session_token", str(uuid.uuid4()))
-        expires_at = datetime.now(timezone.utc) + timedelta(days=7)
-        
-        session_doc = {
-            "session_id": str(uuid.uuid4()),
-            "user_id": user_id,
-            "session_token": session_token,
-            "expires_at": expires_at.isoformat(),
-            "created_at": datetime.now(timezone.utc).isoformat()
-        }
-        await db.user_sessions.insert_one(session_doc)
-        
-        response.set_cookie(
-            key="session_token",
-            value=session_token,
-            httponly=True,
-            secure=True,
-            samesite="none",
-            path="/",
-            max_age=7 * 24 * 60 * 60
-        )
-        
-        user_doc = await db.users.find_one({"user_id": user_id}, {"_id": 0})
-        return {**user_doc, "is_admin": is_admin(User(**user_doc))}
-        
-    except httpx.HTTPError as e:
-        logger.error(f"HTTP error during session exchange: {e}")
-        raise HTTPException(status_code=500, detail="Session exchange failed")
-
 @api_router.get("/auth/me")
 async def get_me(user: User = Depends(require_auth)):
     """Get current authenticated user"""
     return {**user.model_dump(), "is_admin": is_admin(user)}
 
 @api_router.post("/auth/logout")
-async def logout(request: Request, response: Response):
-    """Logout user"""
-    session_token = request.cookies.get("session_token")
-    if session_token:
-        await db.user_sessions.delete_many({"session_token": session_token})
-    
+async def logout(response: Response):
+    """Sign-out happens in Clerk on the frontend; clear any cookie left from the old sign-in."""
     response.delete_cookie(key="session_token", path="/")
     return {"message": "Logged out successfully"}
 
@@ -1405,6 +1339,8 @@ async def run_briefing(slot: str, run_key: str, base_url: str = ""):
         if sponsor and "supported by" in data["script"].lower() and sponsor["name"].lower() in data["script"].lower():
             episode["sponsor_id"] = sponsor["listing_id"]
         await db.episodes.insert_one(episode)
+        import drive_archive
+        asyncio.create_task(drive_archive.save_script_quietly(episode["episode_id"]))
         await _produce_audio(episode["episode_id"])
         ep = await db.episodes.find_one({"episode_id": episode["episode_id"]}, {"_id": 0})
         if ep.get("audio_status") != "ready":
@@ -2206,6 +2142,7 @@ import catalog  # noqa: E402,F401
 import live  # noqa: E402,F401
 import institute_launch  # noqa: E402,F401
 import wsti_certs  # noqa: E402,F401
+import drive_archive  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 
@@ -2245,6 +2182,7 @@ async def youtube_latest():
 
 
 app.include_router(api_router)
+app.include_router(clerk_auth.clerk_router)
 
 from urllib.parse import urlparse as _urlparse  # noqa: E402
 from starlette.responses import JSONResponse as _JSONResponse  # noqa: E402
@@ -2319,6 +2257,7 @@ async def wsti_startup():
 
 @app.on_event("startup")
 async def recover_interrupted_jobs():
+    await db.users.create_index("clerk_id", unique=True, partialFilterExpression={"clerk_id": {"$type": "string"}})
     await db.automation_runs.create_index("key", unique=True)
     await db.directory_seen.create_index("at", expireAfterSeconds=2 * 86400)
     await db.automation_runs.update_many({"status": "running"}, {"$set": {"status": "failed", "error": "Interrupted by a server restart"}})

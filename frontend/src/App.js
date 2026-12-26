@@ -1,8 +1,10 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { Toaster } from './components/ui/sonner';
-import { toast } from 'sonner';
 import { GlobalSearch } from './components/nav/GlobalSearch';
+import { useAuth as useClerkAuth } from '@clerk/react';
+import ClerkAuthProvider from './components/auth/ClerkAuthProvider';
+import { SignInPage, SignUpPage } from './pages/AuthPages';
 
 // API Configuration
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
@@ -19,29 +21,33 @@ export const useAuth = () => {
   return context;
 };
 
+// Every call to our API carries the Clerk session token, so no page depends on cookie timing.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (input, init = {}) => {
+  const url = typeof input === 'string' ? input : input?.url || '';
+  if (url.startsWith(API) && window.Clerk?.session) {
+    const headers = new Headers(init.headers || (typeof input !== 'string' ? input.headers : undefined));
+    if (!headers.has('Authorization')) {
+      try { const t = await window.Clerk.session.getToken(); if (t) headers.set('Authorization', `Bearer ${t}`); } catch {}
+    }
+    return nativeFetch(input, { ...init, headers });
+  }
+  return nativeFetch(input, init);
+};
+
+const safeNext = (n) => (typeof n === 'string' && n.startsWith('/') && !n.startsWith('//') ? n : null);
+
 // Auth Provider Component
 const AuthProvider = ({ children }) => {
+  const { isLoaded, isSignedIn, signOut, userId } = useClerkAuth();
+  const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const checkAuth = useCallback(async () => {
-    // CRITICAL: If returning from OAuth callback, skip the /me check.
-    // AuthCallback will exchange the session_id and establish the session first.
-    if (window.location.hash?.includes('session_id=')) {
-      setLoading(false);
-      return;
-    }
-
     try {
-      const response = await fetch(`${API}/auth/me`, {
-        credentials: 'include'
-      });
-      if (response.ok) {
-        const userData = await response.json();
-        setUser(userData);
-      } else {
-        setUser(null);
-      }
+      const response = await fetch(`${API}/auth/me`, { credentials: 'include' });
+      setUser(response.ok ? await response.json() : null);
     } catch (error) {
       console.error('Auth check failed:', error);
       setUser(null);
@@ -51,94 +57,28 @@ const AuthProvider = ({ children }) => {
   }, []);
 
   useEffect(() => {
+    if (!isLoaded) return;
+    if (!isSignedIn) { setUser(null); setLoading(false); return; }
+    setLoading(true);
     checkAuth();
-  }, [checkAuth]);
+  }, [isLoaded, isSignedIn, userId, checkAuth]);
 
   const login = (next) => {
-    if (typeof next === 'string' && next.startsWith('/') && !next.startsWith('//')) sessionStorage.setItem('post_login_redirect', next);
-    else sessionStorage.removeItem('post_login_redirect');
-    // REMINDER: DO NOT HARDCODE THE URL, OR ADD ANY FALLBACKS OR REDIRECT URLS, THIS BREAKS THE AUTH
-    const redirectUrl = window.location.origin + '/dashboard';
-    window.location.href = `https://auth.emergentagent.com/?redirect=${encodeURIComponent(redirectUrl)}`;
+    const target = safeNext(next) || safeNext(sessionStorage.getItem('post_login_redirect')) || '/dashboard';
+    sessionStorage.removeItem('post_login_redirect');
+    navigate(`/sign-in?next=${encodeURIComponent(target)}`);
   };
 
   const logout = async () => {
-    try {
-      await fetch(`${API}/auth/logout`, {
-        method: 'POST',
-        credentials: 'include'
-      });
-    } catch (error) {
-      console.error('Logout error:', error);
-    }
+    try { await fetch(`${API}/auth/logout`, { method: 'POST', credentials: 'include' }); } catch {}
     setUser(null);
-    window.location.href = '/';
+    await signOut({ redirectUrl: '/' });
   };
 
   return (
     <AuthContext.Provider value={{ user, setUser, loading, login, logout, checkAuth }}>
       {children}
     </AuthContext.Provider>
-  );
-};
-
-// Auth Callback Component
-const AuthCallback = () => {
-  const { setUser } = useAuth();
-  const navigate = useNavigate();
-  const hasProcessed = React.useRef(false);
-
-  useEffect(() => {
-    if (hasProcessed.current) return;
-    hasProcessed.current = true;
-
-    const processAuth = async () => {
-      const hash = window.location.hash;
-      const sessionIdMatch = hash.match(/session_id=([^&]+)/);
-      
-      if (sessionIdMatch) {
-        const sessionId = sessionIdMatch[1];
-        
-        try {
-          const response = await fetch(`${API}/auth/session`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ session_id: sessionId }),
-            credentials: 'include'
-          });
-          
-          if (response.ok) {
-            const userData = await response.json();
-            setUser(userData);
-            toast.success('Welcome to WALL STREET TERMINAL');
-            const next = sessionStorage.getItem('post_login_redirect');
-            sessionStorage.removeItem('post_login_redirect');
-            const target = next && next.startsWith('/') && !next.startsWith('//') ? next : '/dashboard';
-            navigate(target, { replace: true, state: { user: userData } });
-          } else {
-            toast.error('Authentication failed');
-            navigate('/', { replace: true });
-          }
-        } catch (error) {
-          console.error('Auth callback error:', error);
-          toast.error('Authentication failed');
-          navigate('/', { replace: true });
-        }
-      } else {
-        navigate('/', { replace: true });
-      }
-    };
-
-    processAuth();
-  }, [navigate, setUser]);
-
-  return (
-    <div className="min-h-screen bg-obsidian flex items-center justify-center">
-      <div className="text-center">
-        <div className="w-12 h-12 border-2 border-gold border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-        <p className="text-zinc-400 font-mono text-sm">Authenticating...</p>
-      </div>
-    </div>
   );
 };
 
@@ -155,8 +95,8 @@ const ProtectedRoute = ({ children }) => {
     );
   }
 
-  if (!user && !location.state?.user) {
-    return <Navigate to="/" replace />;
+  if (!user) {
+    return <Navigate to={`/sign-in?next=${encodeURIComponent(location.pathname + location.search)}`} replace />;
   }
 
   return children;
@@ -211,17 +151,12 @@ const PageLoader = () => (
 
 // App Router
 const AppRouter = () => {
-  const location = useLocation();
-
-  // Check URL fragment for session_id during render (not in useEffect)
-  if (location.hash?.includes('session_id=')) {
-    return <AuthCallback />;
-  }
-
   return (
     <React.Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/" element={<Landing />} />
+        <Route path="/sign-in/*" element={<SignInPage />} />
+        <Route path="/sign-up/*" element={<SignUpPage />} />
         <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
         <Route path="/topics" element={<ProtectedRoute><Topics /></ProtectedRoute>} />
         <Route path="/scripts" element={<ProtectedRoute><Scripts /></ProtectedRoute>} />
@@ -266,6 +201,7 @@ const AppRouter = () => {
 function App() {
   return (
     <BrowserRouter>
+      <ClerkAuthProvider>
       <AuthProvider>
         <AppRouter />
         <GlobalSearch />
@@ -280,6 +216,7 @@ function App() {
           }}
         />
       </AuthProvider>
+      </ClerkAuthProvider>
     </BrowserRouter>
   );
 }
