@@ -26,7 +26,7 @@ export const DriveScriptsCard = () => {
     <Card className="bg-black border-white/15" data-testid="drive-scripts-card">
       <CardHeader><CardTitle className="text-white text-base flex items-center gap-2"><FolderOpen className="w-4 h-4" />Episode scripts in Google Drive</CardTitle></CardHeader>
       <CardContent className="space-y-3 text-sm text-zinc-400">
-        <p>Every daily briefing script is saved automatically as a Google Doc in your Drive folder.</p>
+        <p>Every daily briefing, Friday Weekly Wrap and daily crypto briefing script is saved automatically as a Google Doc in your Drive folder.</p>
         <p className="font-mono text-white" data-testid="drive-scripts-count">{s.saved} script{s.saved === 1 ? '' : 's'} saved</p>
         <div className="flex flex-wrap gap-2">
           {s.folder_link && <a href={s.folder_link} target="_blank" rel="noreferrer" className="h-9 px-4 inline-flex items-center border border-white/30 text-white text-xs uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors" data-testid="drive-scripts-open">Open folder</a>}

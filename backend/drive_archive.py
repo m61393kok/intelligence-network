@@ -39,14 +39,15 @@ async def save_script(episode_id: str) -> dict:
         return {"skipped": "Google Drive is not connected"}
     async with _lock:
         ep = await db.episodes.find_one({"episode_id": episode_id}, {"_id": 0, "episode_id": 1, "title": 1, "full_script": 1, "summary": 1,
-                                                                      "briefing_date": 1, "created_at": 1, "drive_file_id": 1})
+                                                                      "briefing_date": 1, "digest_date": 1, "week_start": 1, "kind": 1, "created_at": 1, "drive_file_id": 1})
         if not ep or not ep.get("full_script"):
             return {"skipped": "no script"}
         if ep.get("drive_file_id"):
             return {"file_id": ep["drive_file_id"], "existing": True}
-        date = ep.get("briefing_date") or ep["created_at"][:10]
+        date = ep.get("briefing_date") or ep.get("digest_date") or ep.get("week_start") or ep["created_at"][:10]
+        label = {"weekly_wrap": "Weekly Wrap — ", "crypto_briefing": "Crypto — "}.get(ep.get("kind"), "")
         body = f"{ep['title']}\n{date}\n\n" + (f"Summary: {ep['summary']}\n\n" if ep.get("summary") else "") + ep["full_script"]
-        meta = {"name": f"{date} — {ep['title']}"[:200], "parents": [await _folder_id()], "mimeType": "application/vnd.google-apps.document"}
+        meta = {"name": f"{date} — {label}{ep['title']}"[:200], "parents": [await _folder_id()], "mimeType": "application/vnd.google-apps.document"}
         boundary = "wst_boundary_7c1e"
         payload = (f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n{json.dumps(meta)}\r\n"
                    f"--{boundary}\r\nContent-Type: text/plain; charset=UTF-8\r\n\r\n{body}\r\n--{boundary}--").encode()
@@ -67,7 +68,7 @@ async def save_script_quietly(episode_id: str):
 
 @api_router.post("/admin/drive/scripts/backfill")
 async def backfill(limit: int = 30, user: User = Depends(require_admin)):
-    eps = await db.episodes.find({"kind": "briefing", "drive_file_id": {"$exists": False}, "full_script": {"$nin": [None, ""]}},
+    eps = await db.episodes.find({"kind": {"$in": ["briefing", "weekly_wrap", "crypto_briefing"]}, "drive_file_id": {"$exists": False}, "full_script": {"$nin": [None, ""]}},
                                  {"_id": 0, "episode_id": 1}).sort("created_at", -1).to_list(min(limit, 100))
     saved = 0
     failed = 0

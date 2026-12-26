@@ -279,6 +279,8 @@ async def run_crypto_briefing(run_key: str):
         ep.update(created_at=ep["created_at"].isoformat(), kind="crypto_briefing", digest_date=ny_now.date().isoformat(),
                   summary=data.get("summary", ""), audio_status="processing")
         await db.episodes.insert_one(ep)
+        import drive_archive
+        asyncio.create_task(drive_archive.save_script_quietly(ep["episode_id"]))
         await _produce_audio(ep["episode_id"])
         await db.episodes.update_one({"episode_id": ep["episode_id"]}, {"$set": {"status": "published"}})
         await _finish_run(run_key, "done", episode_id=ep["episode_id"])

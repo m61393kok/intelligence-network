@@ -1976,6 +1976,8 @@ async def run_weekly_wrap(run_key: str):
         episode.update(created_at=episode["created_at"].isoformat(), kind="weekly_wrap", week_start=week_start,
                        summary=data.get("summary", ""), audio_status="processing")
         await db.episodes.insert_one(episode)
+        import drive_archive
+        asyncio.create_task(drive_archive.save_script_quietly(episode["episode_id"]))
         await _produce_audio(episode["episode_id"])
         ep = await db.episodes.find_one({"episode_id": episode["episode_id"]}, {"_id": 0})
         if ep.get("audio_status") != "ready":
