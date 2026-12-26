@@ -9,8 +9,9 @@ const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
 export const DriveScriptsCard = () => {
   const [s, setS] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState(null);
   const load = () => fetch(`${API}/admin/drive/scripts`, { credentials: 'include' }).then((r) => r.json()).then(setS).catch(() => {});
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); fetch(`${API}/admin/team-sheet`, { credentials: 'include' }).then((r) => r.json()).then(setSheet).catch(() => {}); }, []);
   const backfill = async () => {
     setBusy(true);
     try {
@@ -30,6 +31,7 @@ export const DriveScriptsCard = () => {
         <p className="font-mono text-white" data-testid="drive-scripts-count">{s.saved} script{s.saved === 1 ? '' : 's'} saved</p>
         <div className="flex flex-wrap gap-2">
           {s.folder_link && <a href={s.folder_link} target="_blank" rel="noreferrer" className="h-9 px-4 inline-flex items-center border border-white/30 text-white text-xs uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors" data-testid="drive-scripts-open">Open folder</a>}
+          {sheet?.link && <a href={sheet.link} target="_blank" rel="noreferrer" className="h-9 px-4 inline-flex items-center border border-white/30 text-white text-xs uppercase tracking-[0.2em] hover:bg-white hover:text-black transition-colors" data-testid="team-sheet-open">Open team sheet</a>}
           <Button onClick={backfill} disabled={busy || !s.connected} variant="outline" className="h-9 text-xs uppercase tracking-[0.2em]" data-testid="drive-scripts-backfill">{busy ? 'Saving…' : 'Save past 30 scripts'}</Button>
         </div>
       </CardContent>

@@ -143,6 +143,9 @@ async def agency_enquiry(req: Enquiry, request: Request):
     doc = {"enquiry_id": f"ae_{uuid.uuid4().hex[:10]}", **req.model_dump(exclude={"website"}), "user_id": viewer.user_id if viewer else None,
            "status": "new", "created_at": _now()}
     await db.agency_enquiries.insert_one(dict(doc))
+    import team_sheet
+    team_sheet.quote_request("AI Automation Agency", ", ".join(req.services) or "Enquiry", req.name, f"{req.organisation} ({req.org_type})", req.email, req.phone,
+                             f"Budget: {req.budget}\n{req.message}")
     asyncio.create_task(_alert_owner(f"AI Agency enquiry — {req.organisation} ({req.org_type})", {
         "Name": req.name, "Organisation": req.organisation, "Type": req.org_type, "Email": req.email, "Phone": req.phone,
         "Services": ", ".join(req.services), "Budget": req.budget, "Message": req.message}))
@@ -234,6 +237,9 @@ async def submit_rfq(req: RFQ, request: Request):
     doc = {"rfq_id": f"rfq_{uuid.uuid4().hex[:10]}", **req.model_dump(exclude={"website"}), "user_id": viewer.user_id if viewer else None,
            "status": "new", "created_at": _now()}
     await db.commodity_rfqs.insert_one(dict(doc))
+    import team_sheet
+    team_sheet.quote_request("Commodity RFQ", f"{req.side.upper()} {req.quantity:g} {req.unit} {req.commodity}", req.contact_name, f"{req.company} ({req.country})",
+                             req.email, req.phone, f"{req.specification} · {req.incoterm} {req.location} · {req.delivery_window} · target {req.target_price}\n{req.notes}")
     asyncio.create_task(_alert_owner(f"Commodity RFQ — {req.side.upper()} {req.quantity:g} {req.unit} {req.commodity}", {
         "Side": req.side, "Commodity": req.commodity, "Quantity": f"{req.quantity:g} {req.unit}", "Spec": req.specification,
         "Incoterm": f"{req.incoterm} {req.location}", "Window": req.delivery_window, "Target price": req.target_price,

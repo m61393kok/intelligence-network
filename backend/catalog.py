@@ -82,6 +82,8 @@ async def catalog_enquiry(req: Enquiry, request: Request):
     eid = f"enq_{uuid.uuid4().hex[:10]}"
     await db.catalog_enquiries.insert_one({"enquiry_id": eid, **req.model_dump(exclude={"website"}), "service_name": item["name"],
                                            "status": "new", "created_at": datetime.now(timezone.utc).isoformat()})
+    import team_sheet
+    team_sheet.quote_request("All Services", item["name"], req.name, req.company, req.email, req.phone, req.message)
     await _alert_owner(f"Quote request — {item['name']}", {"Service": item["name"], "Name": req.name, "Email": req.email, "Company": req.company or "—",
                                                            "Phone": req.phone or "—", "Message": req.message})
     return {"ok": True, "enquiry_id": eid}

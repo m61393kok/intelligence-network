@@ -582,6 +582,9 @@ async def activate_spotlight(session_id: str, base_url: str = "") -> dict:
         {"session_id": session_id, "activated": False},
         {"$set": {"activated": True, "payment_status": "paid", "paid_at": _now(), "payment_intent": s.payment_intent,
                   "spotlight_from": start, "spotlight_until": until}})
+    if claimed:
+        import team_sheet
+        await team_sheet.spotlight_sale(rec, until)
     if claimed and base_url:
         asyncio.create_task(_receipt_email(rec, until, base_url))
     return await db.spotlight_payments.find_one({"session_id": session_id}, {"_id": 0})

@@ -177,6 +177,8 @@ async def get_current_user(request: Request) -> Optional[User]:
         try:
             await db.users.insert_one({"user_id": f"user_{uuid.uuid4().hex[:12]}", "clerk_id": clerk_id, "email": email, "name": name,
                                        "picture": prof.get("image_url"), "role": "user", "created_at": datetime.now(timezone.utc).isoformat()})
+            import team_sheet
+            team_sheet.new_account(name, email)
         except DuplicateKeyError:
             pass
     user_doc = await db.users.find_one({"clerk_id": clerk_id}, {"_id": 0})
@@ -792,9 +794,12 @@ async def payment_status(session_id: str):
         try:
             s = stripe.checkout.Session.retrieve(session_id)
             if s.status == "complete" and s.payment_status in ("paid", "no_payment_required"):
-                await db.payment_transactions.update_one(
+                res = await db.payment_transactions.update_one(
                     {"session_id": session_id, "payment_status": {"$ne": "paid"}},
                     {"$set": _mark_paid(s)})
+                if res.modified_count:
+                    import team_sheet
+                    await team_sheet.paid_membership(session_id)
                 record = await db.payment_transactions.find_one({"session_id": session_id}, {"_id": 0})
             elif s.status == "expired":
                 await db.payment_transactions.update_one(
@@ -869,8 +874,11 @@ async def stripe_webhook(request: Request):
     if t == "charge.refunded" and obj.get("refunded") and obj.get("payment_intent"):
         await matchmaking.mark_spotlight_refunded(payment_intent=obj["payment_intent"], base_url=public_base(request))
     if t == "checkout.session.completed" and obj.get("payment_status") in ("paid", "no_payment_required"):
-        await db.payment_transactions.update_one(
+        res = await db.payment_transactions.update_one(
             {"session_id": obj["id"], "payment_status": {"$ne": "paid"}}, {"$set": _mark_paid(obj)})
+        if res.modified_count:
+            import team_sheet
+            await team_sheet.paid_membership(obj["id"])
     elif t == "checkout.session.async_payment_succeeded":
         await db.payment_transactions.update_one({"session_id": obj["id"]},
             {"$set": {"payment_status": "paid", "updated_at": now}})
@@ -2144,6 +2152,7 @@ import live  # noqa: E402,F401
 import institute_launch  # noqa: E402,F401
 import wsti_certs  # noqa: E402,F401
 import drive_archive  # noqa: E402,F401
+import team_sheet  # noqa: E402,F401
 
 # ============== HEALTH CHECK ==============
 
