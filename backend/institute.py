@@ -170,6 +170,10 @@ async def confirm_payment(session_id: str) -> Optional[dict]:
     if pay:
         await db.wsti_enrollments.update_one({"user_id": pay["user_id"], "course_id": pay["course_id"]},
                                              {"$set": {"status": "active", "session_id": session_id, "enrolled_at": _now(), "email": pay["email"]}}, upsert=True)
+        import team_sheet
+        c = await db.wsti_courses.find_one({"course_id": pay["course_id"]}, {"_id": 0, "title": 1})
+        u = await db.users.find_one({"user_id": pay["user_id"]}, {"_id": 0, "name": 1})
+        team_sheet.course_sale(pay, (c or {}).get("title", pay["course_id"]), (u or {}).get("name", ""))
     return await db.wsti_payments.find_one({"session_id": session_id}, {"_id": 0})
 
 

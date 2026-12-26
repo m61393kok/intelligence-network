@@ -662,7 +662,7 @@ class CheckoutRequest(BaseModel):
     origin_url: str
 
 def _mark_paid(s) -> dict:
-    return {"status": "completed", "payment_status": "paid",
+    return {"status": "completed", "payment_status": "paid", "paid_at": datetime.now(timezone.utc).isoformat(),
             "stripe_subscription_id": s.get("subscription"),
             "stripe_payment_intent_id": s.get("payment_intent"),
             "stripe_customer_id": s.get("customer"),
