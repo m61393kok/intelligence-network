@@ -1,0 +1,40 @@
+{
+  "summary": "Tested Clerk email+password migration (API + browser) and Google Drive scripts archive. Backend: 18/18 pytest pass (/auth/me 401 without/old/garbage tokens, 200 with Clerk JWT via Bearer and __session cookie; admin/pay/free mapped to admin-m61393/test-pay-user/test-free-user; new member got a fresh user_ doc, role user, not admin; drive status admin 200 connected:true, folder_link, saved>=1; pay/free/member 403 on GET and POST backfill; no token 401). Frontend: signed-out protected pages (/dashboard,/membership,/match,/global-markets) redirect to /sign-in?next=<path> on our own domain, no auth.emergentagent.com links; login-btn and hosts-join-members-btn go to /sign-in?next=...; password sign-in plus code 424242 works for pay and admin; dashboard loads Pay Tester data; patched fetch sends Bearer (auth/me 200 from the page); /match, /institute and its course pages, and the live chat post all work signed in, with no 4xx/5xx API calls. Admin sees drive-scripts-card (count, Open folder link). I clicked 'Save past 30 scripts' once: the toast said '1 past script saved to Drive' and the count went from 1 to 2. Admin sees Institute build/review controls; the pay user does not. Sign out goes to / signed out, after which /api/auth/me returns 401 and /dashboard redirects to sign-in. One real bug: after sign-in the user always lands on /dashboard instead of the ?next page (reproduced 3 times with next=/membership, /match and /publishing).",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/drive/scripts/backfill", "issue": "There is no per-episode try/except. One failed Drive upload (raise_for_status) stops the whole backfill with a 500, and the scripts already saved are not reported."},
+      {"endpoint": "get_current_user (email linking)", "issue": "Linking only matches users docs without a clerk_id. On preview, admin-m61393 (m61393@gmail.com) is already linked to the admin+clerk_test Clerk user. If the owner signs in with their real m61393@gmail.com Clerk account, the code creates a new empty users doc. It is still admin because admin is decided by email, but the owner's existing data stays on the old account. Production uses different Clerk ids, so production DB docs must not carry preview clerk_ids."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SignInPage (pages/AuthPages.jsx)", "issue": "The post-sign-in redirect drops ?next. After the password step, Clerk moves to /sign-in/client-trust (the new-device code step) with no query string. SignInPage re-reads q.get('next'), gets null, and sets forceRedirectUrl to '/dashboard'. So /membership -> sign-in -> lands on /dashboard. The same will happen on sign-up's /sign-up/verify-email-address step.", "selector": "[data-testid=sign-in-page]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/sign-in at 375px", "issues": ["Page is 8px wider than the screen (scrollWidth 383 vs 375), so there is a small horizontal scroll. The Clerk card plus p-6 padding is too wide; reduce the padding at small widths or let the card shrink."]},
+      {"screen": "/sign-up", "issues": ["The 'Sign in' footer link href has a duplicated hash: '/sign-in?next=%2Fmembership#/?next=%2Fmembership'. Harmless, but untidy."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_clerk_auth_drive.py", "/app/test_reports/pytest/pytest_clerk.xml"],
+  "action_items": [
+    "Fix the post-sign-in next redirect in AuthPages.jsx. Save next once, for example: useState(() => { const n = safe(q.get('next') || sessionStorage.getItem('auth_next')); sessionStorage.setItem('auth_next', n); return n; }). Clear it after redirect. Or pass the next value along on Clerk's sub-routes. Apply the same fix to SignUpPage.",
+    "Wrap each save_script call in drive backfill in try/except so one failure does not 500 the whole run. Return saved and failed counts.",
+    "/app/backend/tests/clerk_token.py exec()s /tmp/clerk_t.py, which will disappear when the container restarts. Inline the bapi/_dev_secret helpers into clerk_token.py.",
+    "Optional: fix the 8px overflow on /sign-in at 375px."
+  ],
+  "critical_code_review_comments": [
+    "Links and media that use a plain href/src to /api (buyer-finder export, ts invoice, media clip downloads, audio) rely on Clerk's short-lived __session cookie, not the fetch patch. This works while clerk-js keeps refreshing the cookie, but a stale tab may get a 401 on a download. The cookie was present in the browser.",
+    "DriveScriptsCard: load() calls setS(r.json()) even when the response is not ok. It is currently shown only to admins, so this is fine, but a 403/500 would show 'undefined scripts saved'.",
+    "The fetch patch adds Authorization only when the URL starts with API. Relative '/api' calls or other BACKEND_URL prefixes will not get the token. All current calls checked use the absolute API prefix."
+  ],
+  "updated_files": ["/app/backend/tests/test_clerk_auth_drive.py"],
+  "success_rate": {"backend": "100%", "frontend": "92% (next-redirect bug)"},
+  "test_credentials": "Used /app/memory/test_credentials.md as is: admin+clerk_test, pay+clerk_test, freetest, member+clerk_test, all with password Test-pass-12345!, code 424242.",
+  "seed_data_creation": "No new seed data. Posted one live chat message 'TEST_clerk regression hello' (lc_043749018993_1393) and soft-deleted it through the admin API. The single backfill click wrote 1 Google Doc into the owner's Drive folder, as the briefing allowed. The member+clerk_test user doc (user_50c47aa5d2fc) already existed.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Every fresh browser gets the Clerk client-trust code step after the password (type 424242 with the keyboard). Do not click 'Save past 30 scripts' again. Run: python -m pytest tests/test_clerk_auth_drive.py -p no:xdist -o addopts=''. Retest: sign in from /membership and /match and check you land on that page, not /dashboard.",
+  "rca of the issue": "Repro: signed out, open /membership -> /sign-in?next=%2Fmembership -> enter pay+clerk_test email, password, code 424242 -> you land on /dashboard. Cause: Clerk path routing moves to /sign-in/client-trust without keeping the query string. SignInPage computes next from useSearchParams on every render, so forceRedirectUrl falls back to '/dashboard'. Fix: save next (sessionStorage or state set on first mount) and use it on the Clerk sub-route steps."
+}

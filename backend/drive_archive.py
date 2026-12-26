@@ -70,10 +70,15 @@ async def backfill(limit: int = 30, user: User = Depends(require_admin)):
     eps = await db.episodes.find({"kind": "briefing", "drive_file_id": {"$exists": False}, "full_script": {"$nin": [None, ""]}},
                                  {"_id": 0, "episode_id": 1}).sort("created_at", -1).to_list(min(limit, 100))
     saved = 0
+    failed = 0
     for e in eps:
-        if (await save_script(e["episode_id"])).get("file_id"):
-            saved += 1
-    return {"saved": saved}
+        try:
+            if (await save_script(e["episode_id"])).get("file_id"):
+                saved += 1
+        except Exception as ex:
+            failed += 1
+            logger.warning(f"Drive backfill failed for {e['episode_id']}: {ex}")
+    return {"saved": saved, "failed": failed}
 
 
 @api_router.get("/admin/drive/scripts")

@@ -1231,7 +1231,6 @@ async def company_detail(symbol: str, user: User = Depends(require_auth)):
 import hmac
 from html import escape as html_escape
 from zoneinfo import ZoneInfo
-from pymongo.errors import DuplicateKeyError
 import mailer
 
 NY = ZoneInfo("America/New_York")
